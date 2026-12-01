@@ -11,7 +11,10 @@ export const parseKaneoDate = (value?: string | null): Date | null => {
   if (!value) return null;
   const trimmed = value.trim();
   if (!trimmed) return null;
-  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  // Kaneo date fields are calendar dates serialized at midnight UTC. Parse
+  // both the bare date and that timestamp shape as a local calendar date so
+  // negative timezones do not shift it to the previous day.
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.000)?Z)?$/.exec(trimmed);
   if (dateOnly) {
     return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
   }
@@ -31,7 +34,7 @@ export const toKaneoDate = (value?: string | null): string | undefined => {
   if (!value) return undefined;
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return undefined;
-  return new Date(`${match[1]}-${match[2]}-${match[3]}T12:00:00.000Z`).toISOString();
+  return `${match[1]}-${match[2]}-${match[3]}T00:00:00.000Z`;
 };
 
 export const isSameDay = (left: Date, right: Date): boolean =>

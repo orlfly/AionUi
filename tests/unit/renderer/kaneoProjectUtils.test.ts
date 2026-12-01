@@ -54,8 +54,9 @@ describe('Kaneo project utils', () => {
 
   it('round-trips date-only values through the API format', () => {
     const iso = toKaneoDate('2026-03-14');
-    expect(iso).toBe('2026-03-14T12:00:00.000Z');
+    expect(iso).toBe('2026-03-14T00:00:00.000Z');
     expect(toDateInputValue('2026-03-14')).toBe('2026-03-14');
+    expect(toDateInputValue('2026-03-14T00:00:00.000Z')).toBe('2026-03-14');
   });
 
   it('detects overdue dates relative to today', () => {
