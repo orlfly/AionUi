@@ -86,7 +86,7 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - [x] 7.1 Build the list view with sorting, inline status/priority/assignee edits, and bulk status/priority/assignee actions.
 - [x] 7.2 Build the calendar view with month and week modes, date-only placement, and task creation on a selected date.
 - [x] 7.3 Build the timeline view with bars for tasks that have start and due dates and clear markers for missing dates.
-- [ ] 7.4 Build the time-entries view and add/edit/delete time entries from task detail.
+- [x] 7.4 Build the time-entries view and add/edit/delete time entries from task detail. (The task detail Time tab lists entries and supports add, edit, stop, and delete.)
 - [ ] 7.5 Build server-side search and filters for status, priority, assignee, label, and date range.
 - [x] 7.6 Add CSV export of the current filtered task set with stable column headers and localized dates.
 - [x] 7.7 Persist active view, filters, and scroll position per project and restore them on return.
