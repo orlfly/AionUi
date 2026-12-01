@@ -40,7 +40,16 @@ const ProjectWorkspacePage: React.FC = () => {
   const { projectId, taskId } = useParams<{ projectId: string; taskId?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawView = searchParams.get('view') as ViewMode | null;
-  const view: ViewMode = rawView && VIEWS.includes(rawView) ? rawView : 'board';
+  const storedView =
+    typeof localStorage === 'undefined'
+      ? null
+      : (localStorage.getItem(`kaneo.projects.view.${projectId}`) as ViewMode | null);
+  const view: ViewMode =
+    rawView && VIEWS.includes(rawView)
+      ? rawView
+      : storedView && VIEWS.includes(storedView)
+        ? storedView
+        : 'board';
   const [filters, setFilters] = useState<KaneoTaskFilters>(() => loadTaskFilters(projectId));
   const [newTaskDueDate, setNewTaskDueDate] = useState<string | undefined>(undefined);
   const boardQuery = useMemo(() => buildBoardQuery(filters), [filters]);
