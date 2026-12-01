@@ -19,9 +19,8 @@ import {
 import { join } from 'node:path';
 import type { KaneoDiagnosticCheck, KaneoServiceDiagnostics, KaneoServiceStatus } from '@/common/types/kaneoService';
 import { getSystemDir } from '@process/utils/initStorage';
+import { getKaneoServiceConfig, getKaneoServiceSecrets } from './configStore';
 
-const DEFAULT_API_URL = 'http://127.0.0.1:1337';
-const DEFAULT_CHECKOUT = '/opt/workspace/kaneo';
 const LOG_FILE = 'kaneo-service.log';
 const MAX_LOG_BYTES = 5 * 1024 * 1024;
 const MAX_TAIL_LINES = 120;
@@ -127,7 +126,7 @@ class KaneoServiceManager {
       detail: checkout,
     });
 
-    const override = process.env.KANEO_DEV_COMMAND?.trim();
+    const override = getKaneoServiceConfig().devCommand?.trim();
     const packageManager = override?.split(/\s+/)[0] || (process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm');
     const packageManagerCheck = spawnSync(packageManager, ['--version'], {
       timeout: 1_500,
@@ -140,7 +139,7 @@ class KaneoServiceManager {
       detail: packageManager,
     });
 
-    const database = parseNetworkTarget(process.env.DATABASE_URL, 5432);
+    const database = parseNetworkTarget((await getKaneoServiceSecrets()).databaseUrl, 5432);
     if (!database) {
       checks.push({
         id: 'database',
@@ -197,7 +196,8 @@ class KaneoServiceManager {
       return this.fail('checkout_missing', `Kaneo checkout not found at ${checkout}. Set KANEO_DEV_CHECKOUT.`);
     }
 
-    const override = process.env.KANEO_DEV_COMMAND?.trim();
+    const secrets = await getKaneoServiceSecrets();
+    const override = getKaneoServiceConfig().devCommand?.trim();
     const parts = override ? override.split(/\s+/).filter(Boolean) : [];
     const command = parts[0] ?? (process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm');
     const args = parts.length > 1 ? parts.slice(1) : override ? [] : ['--filter', '@kaneo/api', 'dev'];
@@ -212,6 +212,9 @@ class KaneoServiceManager {
           KANEO_API_URL: this.baseUrl(),
           PORT: new URL(this.baseUrl()).port || '1337',
           AUTH_SECRET: this.authSecret(),
+          KANEO_ADMIN_USERNAME: getKaneoServiceConfig().adminUsername,
+          ...(secrets.databaseUrl ? { DATABASE_URL: secrets.databaseUrl } : {}),
+          ...(secrets.adminPassword ? { KANEO_ADMIN_PASSWORD: secrets.adminPassword } : {}),
         },
         stdio: ['ignore', 'pipe', 'pipe'],
         detached: process.platform !== 'win32',
@@ -370,7 +373,7 @@ class KaneoServiceManager {
   }
 
   private baseUrl(): string {
-    return (process.env.KANEO_API_URL || process.env.KANEO_BASE_URL || DEFAULT_API_URL).replace(/\/$/, '');
+    return getKaneoServiceConfig().baseUrl.replace(/\/$/, '');
   }
 
   /** Stable AUTH_SECRET for the managed Kaneo instance. */
@@ -394,7 +397,7 @@ class KaneoServiceManager {
   }
 
   private checkout(): string {
-    return process.env.KANEO_DEV_CHECKOUT || DEFAULT_CHECKOUT;
+    return getKaneoServiceConfig().checkout;
   }
 }
 

@@ -7,6 +7,7 @@
 import { ipcBridge } from '@/common';
 import { app } from 'electron';
 import { kaneoServiceManager } from '@process/kaneo/serviceManager';
+import { getKaneoServiceConfig, saveKaneoServiceConfig } from '@process/kaneo/configStore';
 
 const withPackaged = () => ({ ...kaneoServiceManager.getStatus(), packaged: app.isPackaged });
 
@@ -26,4 +27,6 @@ export function initKaneoServiceBridge(): void {
     packaged: app.isPackaged,
   }));
   ipcBridge.kaneoService.diagnostics.provider(() => kaneoServiceManager.diagnostics());
+  ipcBridge.kaneoService.config.provider(() => getKaneoServiceConfig());
+  ipcBridge.kaneoService.updateConfig.provider(async (update) => saveKaneoServiceConfig(update ?? {}));
 }

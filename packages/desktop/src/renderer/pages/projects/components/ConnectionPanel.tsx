@@ -5,11 +5,15 @@
  */
 
 import React, { useState } from 'react';
-import { Alert, Button, Form, Input, Message, Spin, Tag } from '@arco-design/web-react';
+import { Alert, Button, Checkbox, Drawer, Form, Input, Message, Spin, Tag } from '@arco-design/web-react';
 import { CheckOne, Link, Refresh, SettingTwo } from '@icon-park/react';
 import { useTranslation } from 'react-i18next';
 import type { KaneoLinkStatus } from '@/common/types/kaneoProjects';
-import type { KaneoServiceDiagnostics } from '@/common/types/kaneoService';
+import type {
+  KaneoServiceConfig,
+  KaneoServiceConfigUpdate,
+  KaneoServiceDiagnostics,
+} from '@/common/types/kaneoService';
 import { kaneoErrorMessage } from '@renderer/services/kaneoProject';
 import { useKaneoService } from '../hooks/useKaneoService';
 
@@ -37,7 +41,13 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [diagnostics, setDiagnostics] = useState<KaneoServiceDiagnostics | null>(null);
   const [diagnosing, setDiagnosing] = useState(false);
+  const [configVisible, setConfigVisible] = useState(false);
+  const [config, setConfig] = useState<KaneoServiceConfig | null>(null);
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [clearPassword, setClearPassword] = useState(false);
+  const [clearDatabaseUrl, setClearDatabaseUrl] = useState(false);
   const [form] = Form.useForm();
+  const [configForm] = Form.useForm();
   const service = useKaneoService();
   const serviceStateLabel = {
     stopped: t('projects.service.state.stopped'),
@@ -67,6 +77,59 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
       Message.error(kaneoErrorMessage(err));
     } finally {
       setDiagnosing(false);
+    }
+  };
+
+  const openConfig = async () => {
+    setConfigVisible(true);
+    try {
+      const next = await service.getConfig();
+      setConfig(next);
+      configForm.setFieldsValue({
+        baseUrl: next.baseUrl,
+        checkout: next.checkout,
+        adminUsername: next.adminUsername,
+        devCommand: next.devCommand ?? '',
+        adminPassword: '',
+        databaseUrl: '',
+      });
+      setClearPassword(false);
+      setClearDatabaseUrl(false);
+    } catch (err) {
+      Message.error(kaneoErrorMessage(err));
+    }
+  };
+
+  const saveConfig = async (values: {
+    baseUrl: string;
+    checkout: string;
+    adminUsername: string;
+    devCommand?: string;
+    adminPassword?: string;
+    databaseUrl?: string;
+  }) => {
+    setSavingConfig(true);
+    try {
+      const update: KaneoServiceConfigUpdate = {
+        baseUrl: values.baseUrl,
+        checkout: values.checkout,
+        adminUsername: values.adminUsername,
+        devCommand: values.devCommand?.trim() ? values.devCommand : null,
+      };
+      if (clearPassword) update.adminPassword = null;
+      else if (values.adminPassword) update.adminPassword = values.adminPassword;
+      if (clearDatabaseUrl) update.databaseUrl = null;
+      else if (values.databaseUrl) update.databaseUrl = values.databaseUrl;
+      const next = await service.updateConfig(update);
+      setConfig(next);
+      configForm.setFieldsValue({ adminPassword: '', databaseUrl: '' });
+      setClearPassword(false);
+      setClearDatabaseUrl(false);
+      Message.success(t('projects.service.saved'));
+    } catch (err) {
+      Message.error(kaneoErrorMessage(err));
+    } finally {
+      setSavingConfig(false);
     }
   };
 
@@ -150,6 +213,9 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
               <Button size='small' type='text' loading={diagnosing} onClick={() => void runDiagnostics()}>
                 {t('projects.service.diagnostics')}
               </Button>
+              <Button size='small' type='text' onClick={() => void openConfig()}>
+                {t('projects.service.configure')}
+              </Button>
               {service.status?.state !== 'running' ? (
                 <Button
                   size='small'
@@ -203,6 +269,72 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
             ) : null}
           </div>
         )}
+
+        <Drawer
+          width={420}
+          title={t('projects.service.configTitle')}
+          visible={configVisible}
+          onCancel={() => setConfigVisible(false)}
+          footer={null}
+        >
+          <div className='mb-12px text-12px leading-18px text-t-secondary'>{t('projects.service.configHint')}</div>
+          {config && !config.secretsEncrypted && (
+            <Alert className='mb-12px' type='warning' content={t('projects.service.secretsUnavailable')} showIcon />
+          )}
+          <Form form={configForm} layout='vertical' onSubmit={(values) => void saveConfig(values)}>
+            <Form.Item
+              label={t('projects.service.baseUrl')}
+              field='baseUrl'
+              rules={[{ required: true, message: t('projects.service.baseUrl') }]}
+            >
+              <Input placeholder='http://127.0.0.1:1337' />
+            </Form.Item>
+            <Form.Item
+              label={t('projects.service.checkout')}
+              field='checkout'
+              rules={[{ required: true, message: t('projects.service.checkout') }]}
+            >
+              <Input placeholder='/opt/workspace/kaneo' />
+            </Form.Item>
+            <Form.Item
+              label={t('projects.service.adminUsername')}
+              field='adminUsername'
+              rules={[{ required: true, message: t('projects.service.adminUsername') }]}
+            >
+              <Input placeholder='admin' />
+            </Form.Item>
+            <Form.Item label={t('projects.service.devCommand')} field='devCommand'>
+              <Input placeholder='pnpm --filter @kaneo/api dev' />
+            </Form.Item>
+            <Form.Item
+              label={t('projects.service.adminPassword')}
+              field='adminPassword'
+              extra={config?.hasAdminPassword ? t('projects.service.secretStored') : undefined}
+            >
+              <Input.Password placeholder='••••••••' disabled={Boolean(config && !config.secretsEncrypted)} />
+            </Form.Item>
+            <Checkbox checked={clearPassword} onChange={setClearPassword}>
+              {t('projects.service.clear')}
+            </Checkbox>
+            <Form.Item
+              className='mt-12px'
+              label={t('projects.service.databaseUrl')}
+              field='databaseUrl'
+              extra={config?.hasDatabaseUrl ? t('projects.service.secretStored') : undefined}
+            >
+              <Input.Password
+                placeholder='postgres://user:password@host:5432/kaneo'
+                disabled={Boolean(config && !config.secretsEncrypted)}
+              />
+            </Form.Item>
+            <Checkbox checked={clearDatabaseUrl} onChange={setClearDatabaseUrl}>
+              {t('projects.service.clear')}
+            </Checkbox>
+            <Button className='mt-16px' type='primary' htmlType='submit' loading={savingConfig} long>
+              {t('projects.form.submit')}
+            </Button>
+          </Form>
+        </Drawer>
 
         {status?.warning === 'KANEO_DEFAULT_ADMIN_PASSWORD' && (
           <Alert className='mb-16px' type='warning' content={t('projects.connect.defaultAdminWarning')} showIcon />

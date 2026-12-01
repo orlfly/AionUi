@@ -6,7 +6,7 @@
 
 import useSWR from 'swr';
 import { ipcBridge } from '@/common';
-import type { KaneoServiceStatus } from '@/common/types/kaneoService';
+import type { KaneoServiceConfig, KaneoServiceConfigUpdate, KaneoServiceStatus } from '@/common/types/kaneoService';
 
 const isElectron = typeof window !== 'undefined' && Boolean(window.electronAPI);
 
@@ -39,6 +39,14 @@ export const useKaneoService = () => {
     diagnostics: async () => {
       if (!isElectron) throw new Error('Kaneo diagnostics are only available in the desktop app');
       return ipcBridge.kaneoService.diagnostics.invoke();
+    },
+    getConfig: async (): Promise<KaneoServiceConfig> => {
+      if (!isElectron) throw new Error('Kaneo configuration is only available in the desktop app');
+      return ipcBridge.kaneoService.config.invoke();
+    },
+    updateConfig: async (update: KaneoServiceConfigUpdate): Promise<KaneoServiceConfig> => {
+      if (!isElectron) throw new Error('Kaneo configuration is only available in the desktop app');
+      return ipcBridge.kaneoService.updateConfig.invoke(update);
     },
   };
 };

@@ -50,14 +50,25 @@ Open **Projects** in the sidebar. If the service is stopped, use **Start**. Then
 
 ## Environment variables
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `KANEO_API_URL` | `http://127.0.0.1:1337` | Kaneo API base URL used by AionCore and the renderer status panel. |
-| `KANEO_ADMIN_USERNAME` | `admin` | Kaneo administrator used only for account provisioning. |
-| `KANEO_ADMIN_PASSWORD` | `Kingsware@123` | Kaneo administrator password. Change it for shared instances. |
-| `KANEO_DEV_CHECKOUT` | `/opt/workspace/kaneo` | Local Kaneo checkout started by the desktop service manager. |
-| `KANEO_DEV_COMMAND` | `pnpm --filter @kaneo/api dev` | Reserved override for the dev command. |
-| `AIONUI_BACKEND_BIN` | bundled binary | Local AionCore binary containing the `/api/kaneo/*` routes. |
+| Variable               | Default                        | Purpose                                                            |
+| ---------------------- | ------------------------------ | ------------------------------------------------------------------ |
+| `KANEO_API_URL`        | `http://127.0.0.1:1337`        | Kaneo API base URL used by AionCore and the renderer status panel. |
+| `KANEO_ADMIN_USERNAME` | `admin`                        | Kaneo administrator used only for account provisioning.            |
+| `KANEO_ADMIN_PASSWORD` | `Kingsware@123`                | Kaneo administrator password. Change it for shared instances.      |
+| `KANEO_DEV_CHECKOUT`   | `/opt/workspace/kaneo`         | Local Kaneo checkout started by the desktop service manager.       |
+| `KANEO_DEV_COMMAND`    | `pnpm --filter @kaneo/api dev` | Reserved override for the dev command.                             |
+| `AIONUI_BACKEND_BIN`   | bundled binary                 | Local AionCore binary containing the `/api/kaneo/*` routes.        |
+
+Stored configuration takes precedence over environment variables, which in turn fall back to the defaults above.
+
+## Service configuration
+
+Use **Configure** in the Projects connection panel to store the API base URL, Kaneo checkout, administrator username, and dev command. The administrator password and database URL are optional write-only secrets.
+
+- Settings live in `kaneo-service-config.json` in the AionUi user-data directory with mode `0600`.
+- Secrets are encrypted with the Electron `safeStorage` keychain and never returned over IPC; the UI only reports whether a value exists.
+- When the OS keychain is unavailable, the secret fields are disabled and environment variables remain the fallback.
+- Restart the managed service after changing connection settings so the child process picks up the new environment.
 
 ## Account linking
 
@@ -106,11 +117,11 @@ See the change design for the full mapping: `openspec/changes/integrate-kaneo-pr
 
 ## Troubleshooting
 
-| Symptom | Fix |
-| --- | --- |
-| `KANEO_UNAVAILABLE` | Start Kaneo, or check `KANEO_API_URL`. |
-| `KANEO_LINK_REQUIRED` | Use **Create or reconnect** in the Projects connection panel. |
-| `checkout_missing` | Set `KANEO_DEV_CHECKOUT` to a Kaneo checkout containing `package.json`. |
-| `start_timeout` | Check the recent logs in the connection panel; usually Postgres is unreachable. |
+| Symptom                   | Fix                                                                              |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| `KANEO_UNAVAILABLE`       | Start Kaneo, or check `KANEO_API_URL`.                                           |
+| `KANEO_LINK_REQUIRED`     | Use **Create or reconnect** in the Projects connection panel.                    |
+| `checkout_missing`        | Set `KANEO_DEV_CHECKOUT` to a Kaneo checkout containing `package.json`.          |
+| `start_timeout`           | Check the recent logs in the connection panel; usually Postgres is unreachable.  |
 | Administrator login fails | Set `KANEO_ADMIN_USERNAME` / `KANEO_ADMIN_PASSWORD` to match the Kaneo instance. |
-| `KANEO_INCOMPATIBLE` | The Kaneo API shape changed; check the pinned Kaneo version and the proxy DTOs. |
+| `KANEO_INCOMPATIBLE`      | The Kaneo API shape changed; check the pinned Kaneo version and the proxy DTOs.  |

@@ -117,7 +117,12 @@ import type {
   KaneoUpdateProjectInput,
   KaneoUpdateTaskInput,
 } from '@/common/types/kaneoProjects';
-import type { KaneoServiceDiagnostics, KaneoServiceStatus } from '@/common/types/kaneoService';
+import type {
+  KaneoServiceConfig,
+  KaneoServiceConfigUpdate,
+  KaneoServiceDiagnostics,
+  KaneoServiceStatus,
+} from '@/common/types/kaneoService';
 import type { ChatFileRef, ContentEncoding } from '@/common/types/chatFile';
 import type { ProtocolDetectionRequest, ProtocolDetectionResponse } from '../utils/protocolDetector';
 import {
@@ -2712,4 +2717,6 @@ export const kaneoService = {
   stop: bridge.buildProvider<KaneoServiceStatus, void>('kaneo-service.stop'),
   restart: bridge.buildProvider<KaneoServiceStatus, void>('kaneo-service.restart'),
   diagnostics: bridge.buildProvider<KaneoServiceDiagnostics, void>('kaneo-service.diagnostics'),
+  config: bridge.buildProvider<KaneoServiceConfig, void>('kaneo-service.config'),
+  updateConfig: bridge.buildProvider<KaneoServiceConfig, KaneoServiceConfigUpdate>('kaneo-service.update-config'),
 };

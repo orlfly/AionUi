@@ -34,3 +34,28 @@ export type KaneoDiagnosticCheck = {
 export type KaneoServiceDiagnostics = {
   checks: KaneoDiagnosticCheck[];
 };
+
+/** Public, non-secret configuration for the locally managed Kaneo service. */
+export type KaneoServiceConfig = {
+  baseUrl: string;
+  checkout: string;
+  adminUsername: string;
+  devCommand: string | null;
+  /** True when a database URL is stored; the value itself is never returned. */
+  hasDatabaseUrl: boolean;
+  /** True when an administrator password is stored; the value itself is never returned. */
+  hasAdminPassword: boolean;
+  /** True when secrets are protected by the OS keychain. False means secrets cannot be stored. */
+  secretsEncrypted: boolean;
+  updatedAt: string | null;
+};
+
+/** Write-only patch for the service configuration. `null` clears a stored secret. */
+export type KaneoServiceConfigUpdate = {
+  baseUrl?: string;
+  checkout?: string;
+  adminUsername?: string;
+  devCommand?: string | null;
+  databaseUrl?: string | null;
+  adminPassword?: string | null;
+};
