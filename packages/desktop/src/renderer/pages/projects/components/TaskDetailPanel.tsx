@@ -278,9 +278,11 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
                   <div key={item.id} className='rounded-8px bg-[var(--color-fill-1)] p-10px'>
                     <div className='mb-4px flex items-center gap-6px'>
                       <Avatar size={20} style={{ backgroundColor: 'rgb(var(--primary-6))' }}>
-                        {(item.authorName || '?').slice(0, 1).toUpperCase()}
+                        {(item.user?.name || item.authorName || '?').slice(0, 1).toUpperCase()}
                       </Avatar>
-                      <span className='text-12px font-medium text-t-primary'>{item.authorName || t('projects.task.unknownUser')}</span>
+                      <span className='text-12px font-medium text-t-primary'>
+                        {item.user?.name || item.authorName || t('projects.task.unknownUser')}
+                      </span>
                       <span className='text-10px text-t-tertiary'>{formatDateTime(item.createdAt, i18n.language)}</span>
                       <div className='flex-1' />
                       <Button
@@ -325,7 +327,9 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
                     <div className='min-w-0 flex-1'>
                       <div className='text-t-primary'>{item.content || item.type}</div>
                       <div className='text-10px text-t-tertiary'>
-                        {(item.userName || item.userId || '') + ' · ' + formatDateTime(item.createdAt, i18n.language)}
+                        {(item.externalUserName || item.userName || item.userId || '') +
+                          ' · ' +
+                          formatDateTime(item.createdAt, i18n.language)}
                       </div>
                     </div>
                   </div>

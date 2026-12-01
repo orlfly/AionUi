@@ -140,6 +140,7 @@ export type KaneoComment = {
   userId?: string | null;
   authorName?: string | null;
   authorImage?: string | null;
+  user?: { name: string; image: string | null } | null;
   /** Activity rows use `type`; comments are type `comment`. */
   type?: string;
 };
@@ -154,6 +155,8 @@ export type KaneoActivity = {
   userName?: string | null;
   userImage?: string | null;
   metadata?: Record<string, unknown> | null;
+  eventData?: unknown;
+  externalUserName?: string | null;
 };
 
 export type KaneoMember = {

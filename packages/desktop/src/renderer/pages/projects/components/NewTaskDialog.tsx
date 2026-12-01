@@ -5,7 +5,7 @@
  */
 
 import React, { useEffect } from 'react';
-import { DatePicker, Form, Input, Modal, Select } from '@arco-design/web-react';
+import { Form, Input, Modal, Select } from '@arco-design/web-react';
 import { useTranslation } from 'react-i18next';
 import type { KaneoBoard, KaneoMember } from '@/common/types/kaneoProjects';
 import { PRIORITIES, priorityTranslationKey } from '../utils/tasks';
@@ -101,7 +101,7 @@ const NewTaskDialog: React.FC<NewTaskDialogProps> = ({
             </Select>
           </Form.Item>
           <Form.Item label={t('projects.task.dueDate')} field='dueDate'>
-            <DatePicker className='w-full' />
+            <Input type='date' />
           </Form.Item>
           <Form.Item label={t('projects.task.assignee')} field='userId'>
             <Select allowClear>
