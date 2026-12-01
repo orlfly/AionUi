@@ -76,7 +76,7 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - [x] 6.5 Build the task detail panel with title, description, status, priority, assignee, start date, and due date editing.
 - [x] 6.6 Implement unsaved-change protection and conflict/error recovery in the task detail panel.
 - [x] 6.7 Add Markdown comments with sanitized rendering, edit/delete, and author/date display.
-- [ ] 6.8 Add label management, assignee selection, member avatars, and permission-aware disabled states for 403 responses.
+- [x] 6.8 Add label management, assignee selection, member avatars, and permission-aware disabled states for 403 responses. (Board and list cards show assignee avatars; a 403 disables task mutations and shows a warning banner.)
 - [x] 6.9 Add the task activity feed with actor, action, timestamp, and relevant field changes.
 - [x] 6.10 Add overdue and due-soon indicators using date-only comparisons.
 - [ ] 6.11 Add component tests for board drag/rollback, task editing, comment rendering, and unsaved guards.
@@ -107,7 +107,7 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - [ ] 9.3 Run `bunx tsc --noEmit`, `bun run lint`, `bun run test`, and `node scripts/check-i18n.js`; fix all new failures.
 - [x] 9.4 Update the development documentation with setup, environment variables, troubleshooting, and known limitations.
 - [ ] 9.5 Verify rollback by disabling the feature flag and confirming assistants, navigation, and existing Kaneo credentials are unaffected.
-- [ ] 9.6 Enable the Projects entry by default in development and confirm packaged builds show the external-connection path instead of the dev service path.
+- [x] 9.6 Enable the Projects entry by default in development and confirm packaged builds show the external-connection path instead of the dev service path. (Dev-only service controls are hidden in packaged builds; the build flag can disable the surface entirely.)
 
 ## Verification Notes
 
