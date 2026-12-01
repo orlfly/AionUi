@@ -231,9 +231,9 @@ export type KaneoCreateTaskInput = {
   description?: string;
   status?: string;
   priority?: string;
-  startDate?: string;
-  dueDate?: string;
-  userId?: string;
+  startDate?: string | null;
+  dueDate?: string | null;
+  userId?: string | null;
 };
 
 export type KaneoUpdateTaskInput = {
@@ -241,7 +241,7 @@ export type KaneoUpdateTaskInput = {
   description?: string;
   status?: string;
   priority?: string;
-  startDate?: string;
-  dueDate?: string;
-  userId?: string;
+  startDate?: string | null;
+  dueDate?: string | null;
+  userId?: string | null;
 };

@@ -96,9 +96,9 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
     if (draft.description !== original.description) patch.description = draft.description;
     if (draft.status !== original.status) patch.status = draft.status;
     if (draft.priority !== original.priority) patch.priority = draft.priority;
-    if (draft.startDate !== original.startDate) patch.startDate = toKaneoDate(draft.startDate);
-    if (draft.dueDate !== original.dueDate) patch.dueDate = toKaneoDate(draft.dueDate);
-    if (draft.userId !== original.userId) patch.userId = draft.userId || '';
+    if (draft.startDate !== original.startDate) patch.startDate = toKaneoDate(draft.startDate) ?? null;
+    if (draft.dueDate !== original.dueDate) patch.dueDate = toKaneoDate(draft.dueDate) ?? null;
+    if (draft.userId !== original.userId) patch.userId = draft.userId || null;
     if (Object.keys(patch).length === 1) return;
     setSaving(true);
     try {

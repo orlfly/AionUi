@@ -174,7 +174,7 @@ class KaneoServiceManager {
 
   private async isHealthy(): Promise<boolean> {
     try {
-      const response = await fetch(`${this.baseUrl()}/instance/status`, {
+      const response = await fetch(`${this.baseUrl()}/api/instance/status`, {
         signal: AbortSignal.timeout(1_500),
       });
       return response.ok;
