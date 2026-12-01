@@ -125,7 +125,11 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
       configForm.setFieldsValue({ adminPassword: '', databaseUrl: '' });
       setClearPassword(false);
       setClearDatabaseUrl(false);
-      Message.success(t('projects.service.saved'));
+      Message.success(
+        service.status?.state === 'running'
+          ? `${t('projects.service.saved')} ${t('projects.service.restartHint')}`
+          : t('projects.service.saved')
+      );
     } catch (err) {
       Message.error(kaneoErrorMessage(err));
     } finally {

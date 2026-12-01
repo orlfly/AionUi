@@ -120,6 +120,7 @@
     "secretsUnavailable": "目前系統不支援安全密鑰儲存，無法儲存密碼和資料庫位址，請改用環境變數設定。",
     "saved": "設定已儲存",
     "clear": "清除已儲存值",
+    "restartHint": "重新啟動服務後新設定才會生效。",
     "state": {
       "stopped": "已停止",
       "starting": "啟動中",

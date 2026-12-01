@@ -120,6 +120,7 @@
     "secretsUnavailable": "Le stockage des secrets n'est pas disponible sur ce système ; le mot de passe et l'URL de la base ne peuvent pas être enregistrés. Configurez-les par variables d'environnement.",
     "saved": "Configuration enregistrée",
     "clear": "Effacer la valeur enregistrée",
+    "restartHint": "Redémarrez le service pour appliquer les nouveaux réglages.",
     "state": {
       "stopped": "Arrêté",
       "starting": "Démarrage",

@@ -120,6 +120,7 @@
     "secretsUnavailable": "Secret storage is unavailable on this system, so the password and database URL cannot be saved. Configure them with environment variables instead.",
     "saved": "Configuration saved",
     "clear": "Clear stored value",
+    "restartHint": "Restart the service to apply the new settings.",
     "state": {
       "stopped": "Stopped",
       "starting": "Starting",

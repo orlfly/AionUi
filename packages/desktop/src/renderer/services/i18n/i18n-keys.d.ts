@@ -1541,6 +1541,7 @@ export type I18nKey =
   | 'projects.service.diagnostics'
   | 'projects.service.logs'
   | 'projects.service.restart'
+  | 'projects.service.restartHint'
   | 'projects.service.saved'
   | 'projects.service.secretStored'
   | 'projects.service.secretsUnavailable'

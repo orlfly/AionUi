@@ -120,6 +120,7 @@
     "secretsUnavailable": "El almacén de secretos no está disponible en este sistema, así que la contraseña y la URL de la base de datos no se pueden guardar. Configúralas con variables de entorno.",
     "saved": "Configuración guardada",
     "clear": "Borrar valor guardado",
+    "restartHint": "Reinicia el servicio para aplicar la nueva configuración.",
     "state": {
       "stopped": "Detenido",
       "starting": "Iniciando",

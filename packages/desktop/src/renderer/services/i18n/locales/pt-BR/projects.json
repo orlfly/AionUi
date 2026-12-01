@@ -120,6 +120,7 @@
     "secretsUnavailable": "O armazenamento de segredos não está disponível neste sistema, então a senha e a URL do banco não podem ser salvas. Configure-as por variáveis de ambiente.",
     "saved": "Configuração salva",
     "clear": "Limpar valor salvo",
+    "restartHint": "Reinicie o serviço para aplicar as novas configurações.",
     "state": {
       "stopped": "Parado",
       "starting": "Iniciando",

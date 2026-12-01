@@ -120,6 +120,7 @@
     "secretsUnavailable": "Bu sistemde gizli değer deposu kullanılamıyor; parola ve veritabanı URL'si kaydedilemez. Bunları ortam değişkenleriyle ayarlayın.",
     "saved": "Yapılandırma kaydedildi",
     "clear": "Kayıtlı değeri temizle",
+    "restartHint": "Yeni ayarların geçerli olması için hizmeti yeniden başlatın.",
     "state": {
       "stopped": "Durduruldu",
       "starting": "Başlatılıyor",

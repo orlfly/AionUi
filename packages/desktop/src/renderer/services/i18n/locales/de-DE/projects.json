@@ -120,6 +120,7 @@
     "secretsUnavailable": "Die Geheimnisablage ist auf diesem System nicht verfügbar, daher können Kennwort und Datenbank-URL nicht gespeichert werden. Konfigurieren Sie sie über Umgebungsvariablen.",
     "saved": "Konfiguration gespeichert",
     "clear": "Gespeicherten Wert löschen",
+    "restartHint": "Starte den Dienst neu, damit die neuen Einstellungen gelten.",
     "state": {
       "stopped": "Gestoppt",
       "starting": "Wird gestartet",

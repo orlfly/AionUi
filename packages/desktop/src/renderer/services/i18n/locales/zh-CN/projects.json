@@ -120,6 +120,7 @@
     "secretsUnavailable": "当前系统不支持安全密钥存储，无法保存密码和数据库地址，请改用环境变量配置。",
     "saved": "配置已保存",
     "clear": "清除已保存值",
+    "restartHint": "重启服务后新配置生效。",
     "state": {
       "stopped": "已停止",
       "starting": "启动中",
