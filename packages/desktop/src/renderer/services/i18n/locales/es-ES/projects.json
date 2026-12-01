@@ -229,6 +229,10 @@
     "sortAsc": "Ascendente",
     "sortDesc": "Descendente"
   },
+  "realtime": {
+    "degraded": "Sondeando",
+    "degradedHint": "Las actualizaciones en tiempo real no están disponibles. Los datos se actualizan periódicamente."
+  },
   "priority": {
     "no_priority": "Sin prioridad",
     "low": "Baja",

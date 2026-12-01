@@ -229,6 +229,10 @@
     "sortAsc": "Artan",
     "sortDesc": "Azalan"
   },
+  "realtime": {
+    "degraded": "Yoklanıyor",
+    "degradedHint": "Canlı güncellemeler kullanılamıyor; veriler düzenli olarak yenilenir."
+  },
   "priority": {
     "no_priority": "Öncelik yok",
     "low": "Düşük",

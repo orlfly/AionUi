@@ -22,6 +22,7 @@ import {
 import type { KaneoBoard, KaneoTask } from '@/common/types/kaneoProjects';
 import { formatShortDate, isDueSoon, isOverdue } from '../utils/dates';
 import { priorityColor, priorityTranslationKey, taskDisplayKey } from '../utils/tasks';
+import { usePersistentScroll } from '../hooks/usePersistentScroll';
 
 type BoardViewProps = {
   board: KaneoBoard;
@@ -38,6 +39,7 @@ const BoardView: React.FC<BoardViewProps> = ({ board, loading, onOpenTask, onMov
   const [activeTask, setActiveTask] = useState<KaneoTask | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const projectSlug = board.project.slug;
+  const scrollRef = usePersistentScroll(board.project.id, 'board');
 
   const tasksById = useMemo(() => {
     const map = new Map<string, KaneoTask>();
@@ -62,7 +64,10 @@ const BoardView: React.FC<BoardViewProps> = ({ board, loading, onOpenTask, onMov
 
   return (
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-      <div className='flex h-full min-h-0 gap-12px overflow-x-auto overflow-y-hidden px-20px py-16px md:px-32px'>
+      <div
+        ref={scrollRef}
+        className='flex h-full min-h-0 gap-12px overflow-x-auto overflow-y-hidden px-20px py-16px md:px-32px'
+      >
         {board.columns.map((column) => (
           <BoardColumn
             key={column.id}

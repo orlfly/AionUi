@@ -229,6 +229,10 @@
     "sortAsc": "오름차순",
     "sortDesc": "내림차순"
   },
+  "realtime": {
+    "degraded": "폴링 중",
+    "degradedHint": "실시간 업데이트를 사용할 수 없어 주기적으로 새로 고칩니다."
+  },
   "priority": {
     "no_priority": "우선순위 없음",
     "low": "낮음",

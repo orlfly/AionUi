@@ -229,6 +229,10 @@
     "sortAsc": "昇順",
     "sortDesc": "降順"
   },
+  "realtime": {
+    "degraded": "ポーリング中",
+    "degradedHint": "リアルタイム更新は利用できません。定期的に再取得します。"
+  },
   "priority": {
     "no_priority": "優先度なし",
     "low": "低",

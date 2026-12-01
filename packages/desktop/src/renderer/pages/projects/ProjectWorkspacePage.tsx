@@ -7,13 +7,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Empty, Message, Radio, Spin } from '@arco-design/web-react';
+import { Alert, Button, Empty, Message, Radio, Spin, Tag, Tooltip } from '@arco-design/web-react';
 import { ArrowLeft, Plus, Refresh, SettingTwo, Tag as TagIcon } from '@icon-park/react';
 import type { KaneoBoard, KaneoBulkTaskInput, KaneoTaskFilters } from '@/common/types/kaneoProjects';
 import { kaneoErrorMessage, kaneoProjectApi } from '@renderer/services/kaneoProject';
 import { useLayoutContext } from '@renderer/hooks/context/LayoutContext';
 import { useProjectBoard } from './hooks/useProjectBoard';
 import { useKaneoMembers, useKaneoTeamLabels } from './hooks/useKaneoProjects';
+import { useKaneoRealtime } from './hooks/useKaneoRealtime';
 import BoardView from './components/BoardView';
 import ListView from './components/ListView';
 import CalendarView from './components/CalendarView';
@@ -46,6 +47,9 @@ const ProjectWorkspacePage: React.FC = () => {
   const { board, loading, error, refresh } = useProjectBoard(projectId, boardQuery);
   const { members } = useKaneoMembers(board?.project.teamId);
   const teamLabels = useKaneoTeamLabels(board?.project.teamId);
+  const realtime = useKaneoRealtime(Boolean(projectId), () => {
+    void refresh();
+  });
   const [newTaskVisible, setNewTaskVisible] = useState(false);
   const [newTaskStatus, setNewTaskStatus] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
@@ -230,6 +234,13 @@ const ProjectWorkspacePage: React.FC = () => {
           onClick={() => setLabelsVisible(true)}
         />
         <NotificationBell />
+        {realtime.degraded ? (
+          <Tooltip content={t('projects.realtime.degradedHint')}>
+            <Tag size='small' color='orange'>
+              {t('projects.realtime.degraded')}
+            </Tag>
+          </Tooltip>
+        ) : null}
         <Radio.Group type='button' size='small' value={view} onChange={(value) => setView(value as ViewMode)}>
           <Radio value='board'>{t('projects.view.board')}</Radio>
           <Radio value='list'>{t('projects.view.list')}</Radio>

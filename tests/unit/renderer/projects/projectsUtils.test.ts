@@ -22,6 +22,8 @@ import {
   normalizeNotification,
   type RawKaneoNotification,
 } from '@/renderer/pages/projects/utils/notifications';
+import { loadScrollPosition, saveScrollPosition } from '@/renderer/pages/projects/utils/scroll';
+import { buildTimelineRows, computeTimelineRange, timelinePlacement } from '@/renderer/pages/projects/utils/timeline';
 
 const task = (overrides: Partial<KaneoTask> = {}): KaneoTask => ({
   id: 't1',
@@ -224,5 +226,91 @@ describe('notification normalization', () => {
     ] satisfies KaneoNotification[];
     expect(countUnread(items)).toBe(1);
     expect(countUnread([])).toBe(0);
+  });
+});
+
+describe('scroll persistence', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => store.set(key, value),
+        removeItem: (key: string) => store.delete(key),
+      },
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, 'localStorage');
+  });
+
+  it('stores scroll offsets per project and view', () => {
+    expect(loadScrollPosition('p1', 'board')).toBeNull();
+    saveScrollPosition('p1', 'board', { top: 120, left: 240 });
+    saveScrollPosition('p1', 'list', { top: 8, left: 0 });
+    expect(loadScrollPosition('p1', 'board')).toEqual({ top: 120, left: 240 });
+    expect(loadScrollPosition('p1', 'list')).toEqual({ top: 8, left: 0 });
+    expect(loadScrollPosition('p2', 'board')).toBeNull();
+  });
+
+  it('ignores malformed or negative offsets', () => {
+    localStorage.setItem('kaneo.projects.scroll.p1.board', '{bad json');
+    expect(loadScrollPosition('p1', 'board')).toBeNull();
+
+    localStorage.setItem('kaneo.projects.scroll.p1.board', JSON.stringify({ top: -10, left: 12 }));
+    expect(loadScrollPosition('p1', 'board')).toEqual({ top: 0, left: 12 });
+
+    localStorage.setItem('kaneo.projects.scroll.p1.board', JSON.stringify({ top: '10', left: 12 }));
+    expect(loadScrollPosition('p1', 'board')).toBeNull();
+
+    saveScrollPosition('p1', 'board', { top: -5, left: -6 });
+    expect(loadScrollPosition('p1', 'board')).toEqual({ top: 0, left: 0 });
+  });
+});
+
+describe('timeline layout', () => {
+  it('uses whichever date is available and skips undated tasks', () => {
+    const rows = buildTimelineRows([
+      task({ id: 'both', startDate: '2026-05-10', dueDate: '2026-05-12' }),
+      task({ id: 'due-only', startDate: null, dueDate: '2026-05-20' }),
+      task({ id: 'start-only', startDate: '2026-05-15', dueDate: null }),
+      task({ id: 'undated', startDate: null, dueDate: null }),
+    ]);
+    expect(rows.map((row) => row.task.id)).toEqual(['both', 'due-only', 'start-only']);
+    expect(rows[1].start.toDateString()).toBe(rows[1].end.toDateString());
+    expect(rows[2].start.toDateString()).toBe(rows[2].end.toDateString());
+  });
+
+  it('pads the range by two days on both sides', () => {
+    const rows = buildTimelineRows([
+      task({ startDate: '2026-05-10', dueDate: '2026-05-12' }),
+      task({ startDate: '2026-05-18', dueDate: '2026-05-20' }),
+    ]);
+    const range = computeTimelineRange(rows);
+    expect(range.rangeStart.getDate()).toBe(8);
+    expect(range.rangeEnd.getDate()).toBe(22);
+    expect(range.days).toBe(15);
+  });
+
+  it('keeps at least fourteen days when the range is empty or tiny', () => {
+    const now = new Date(2026, 4, 10);
+    const empty = computeTimelineRange([], now);
+    expect(empty.days).toBeGreaterThanOrEqual(14);
+
+    const tiny = computeTimelineRange(buildTimelineRows([task({ startDate: '2026-05-10', dueDate: '2026-05-10' })]));
+    expect(tiny.days).toBe(14);
+  });
+
+  it('places a row by day offset and clamps it to the visible range', () => {
+    const rows = buildTimelineRows([task({ startDate: '2026-05-10', dueDate: '2026-05-12' })]);
+    const range = computeTimelineRange(rows);
+    expect(timelinePlacement(rows[0], range.rangeStart, range.days)).toEqual({ offset: 2, span: 3 });
+
+    const late = buildTimelineRows([task({ startDate: '2026-12-01', dueDate: '2027-01-30' })]);
+    const placement = timelinePlacement(late[0], range.rangeStart, range.days);
+    expect(placement.offset).toBeLessThan(range.days);
+    expect(placement.span).toBeLessThanOrEqual(range.days);
   });
 });

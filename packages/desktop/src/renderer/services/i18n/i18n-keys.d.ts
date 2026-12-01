@@ -1525,6 +1525,8 @@ export type I18nKey =
   | 'projects.priority.medium'
   | 'projects.priority.no_priority'
   | 'projects.priority.urgent'
+  | 'projects.realtime.degraded'
+  | 'projects.realtime.degradedHint'
   | 'projects.service.adopted'
   | 'projects.service.diagnostics'
   | 'projects.service.logs'

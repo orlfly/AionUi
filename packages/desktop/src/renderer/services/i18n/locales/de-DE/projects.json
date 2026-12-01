@@ -229,6 +229,10 @@
     "sortAsc": "Aufsteigend",
     "sortDesc": "Absteigend"
   },
+  "realtime": {
+    "degraded": "Polling",
+    "degradedHint": "Live-Aktualisierungen sind nicht verfügbar. Daten werden regelmäßig neu geladen."
+  },
   "priority": {
     "no_priority": "Keine Priorität",
     "low": "Niedrig",

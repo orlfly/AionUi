@@ -12,6 +12,7 @@ import type { KaneoBoard, KaneoBulkTaskInput, KaneoMember, KaneoTask } from '@/c
 import { formatShortDate, isOverdue } from '../utils/dates';
 import { PRIORITIES, priorityColor, priorityTranslationKey, taskDisplayKey } from '../utils/tasks';
 import { csvFilename, downloadCsv, tasksToCsv } from '../utils/csv';
+import { usePersistentScroll } from '../hooks/usePersistentScroll';
 
 type ListViewProps = {
   board: KaneoBoard;
@@ -27,6 +28,7 @@ type ListViewProps = {
 const ListView: React.FC<ListViewProps> = ({ board, members, onOpenTask, onUpdateTask, onBulkTasks }) => {
   const { t, i18n } = useTranslation();
   const [selected, setSelected] = useState<string[]>([]);
+  const scrollRef = usePersistentScroll(board.project.id, 'list');
   const rows = useMemo(() => board.columns.flatMap((column) => column.tasks), [board.columns]);
   const selectedRows = useMemo(() => rows.filter((task) => selected.includes(task.id)), [rows, selected]);
   const columnNames = useMemo(
@@ -261,7 +263,7 @@ const ListView: React.FC<ListViewProps> = ({ board, members, onOpenTask, onUpdat
           {t('projects.list.export')}
         </Button>
       </div>
-      <div className='min-h-0 flex-1 overflow-auto px-20px pb-16px md:px-32px'>
+      <div ref={scrollRef} className='min-h-0 flex-1 overflow-auto px-20px pb-16px md:px-32px'>
         <Table
           rowKey='id'
           columns={columns}

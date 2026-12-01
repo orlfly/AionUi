@@ -229,6 +229,10 @@
     "sortAsc": "遞增",
     "sortDesc": "遞減"
   },
+  "realtime": {
+    "degraded": "輪詢中",
+    "degradedHint": "即時更新不可用，資料將定時重新整理。"
+  },
   "priority": {
     "no_priority": "無優先順序",
     "low": "低",

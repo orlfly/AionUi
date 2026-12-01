@@ -229,6 +229,10 @@
     "sortAsc": "Croissant",
     "sortDesc": "Décroissant"
   },
+  "realtime": {
+    "degraded": "Actualisation",
+    "degradedHint": "Les mises à jour en temps réel sont indisponibles. Les données sont actualisées périodiquement."
+  },
   "priority": {
     "no_priority": "Sans priorité",
     "low": "Faible",

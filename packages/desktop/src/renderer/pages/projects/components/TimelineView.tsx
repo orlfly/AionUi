@@ -7,9 +7,11 @@
 import React, { useMemo } from 'react';
 import { Empty } from '@arco-design/web-react';
 import { useTranslation } from 'react-i18next';
-import type { KaneoBoard, KaneoTask } from '@/common/types/kaneoProjects';
-import { addDays, parseKaneoDate, startOfDay } from '../utils/dates';
+import type { KaneoBoard } from '@/common/types/kaneoProjects';
+import { addDays } from '../utils/dates';
 import { priorityColor, taskDisplayKey } from '../utils/tasks';
+import { buildTimelineRows, computeTimelineRange, timelinePlacement } from '../utils/timeline';
+import { usePersistentScroll } from '../hooks/usePersistentScroll';
 
 type TimelineViewProps = {
   board: KaneoBoard;
@@ -18,29 +20,11 @@ type TimelineViewProps = {
 
 const TimelineView: React.FC<TimelineViewProps> = ({ board, onOpenTask }) => {
   const { t, i18n } = useTranslation();
+  const scrollRef = usePersistentScroll(board.project.id, 'timeline');
   const tasks = useMemo(() => board.columns.flatMap((column) => column.tasks), [board.columns]);
 
-  const dated = useMemo(
-    () =>
-      tasks
-        .map((task) => ({
-          task,
-          start: parseKaneoDate(task.startDate) ?? parseKaneoDate(task.dueDate),
-          end: parseKaneoDate(task.dueDate) ?? parseKaneoDate(task.startDate),
-        }))
-        .filter((row): row is { task: KaneoTask; start: Date; end: Date } => Boolean(row.start && row.end)),
-    [tasks]
-  );
-
-  const { rangeStart, rangeEnd, days } = useMemo(() => {
-    const now = startOfDay(new Date());
-    const start = dated.length ? new Date(Math.min(...dated.map((row) => row.start.getTime()))) : addDays(now, -7);
-    const end = dated.length ? new Date(Math.max(...dated.map((row) => row.end.getTime()))) : addDays(now, 21);
-    const paddedStart = addDays(startOfDay(start), -2);
-    const paddedEnd = addDays(startOfDay(end), 2);
-    const totalDays = Math.max(14, Math.round((paddedEnd.getTime() - paddedStart.getTime()) / 86_400_000) + 1);
-    return { rangeStart: paddedStart, rangeEnd: paddedEnd, days: totalDays };
-  }, [dated]);
+  const dated = useMemo(() => buildTimelineRows(tasks), [tasks]);
+  const { rangeStart, rangeEnd, days } = useMemo(() => computeTimelineRange(dated), [dated]);
 
   if (!dated.length) {
     return (
@@ -63,7 +47,7 @@ const TimelineView: React.FC<TimelineViewProps> = ({ board, onOpenTask }) => {
           </div>
         </div>
       </div>
-      <div className='min-h-0 flex-1 overflow-auto'>
+      <div ref={scrollRef} className='min-h-0 flex-1 overflow-auto'>
         <div className='min-w-700px'>
           <div className='mb-2px flex'>
             <div className='w-260px shrink-0' />
@@ -83,11 +67,7 @@ const TimelineView: React.FC<TimelineViewProps> = ({ board, onOpenTask }) => {
           </div>
 
           {dated.map(({ task, start, end }) => {
-            const offset = Math.max(0, Math.round((startOfDay(start).getTime() - rangeStart.getTime()) / 86_400_000));
-            const span = Math.max(
-              1,
-              Math.round((startOfDay(end).getTime() - startOfDay(start).getTime()) / 86_400_000) + 1
-            );
+            const { offset, span } = timelinePlacement({ task, start, end }, rangeStart, days);
             return (
               <div
                 key={task.id}

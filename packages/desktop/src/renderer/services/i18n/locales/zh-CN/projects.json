@@ -229,6 +229,10 @@
     "sortAsc": "升序",
     "sortDesc": "降序"
   },
+  "realtime": {
+    "degraded": "轮询中",
+    "degradedHint": "实时更新不可用，数据将定时刷新。"
+  },
   "priority": {
     "no_priority": "无优先级",
     "low": "低",

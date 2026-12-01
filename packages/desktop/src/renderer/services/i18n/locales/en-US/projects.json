@@ -229,6 +229,10 @@
     "sortAsc": "Ascending",
     "sortDesc": "Descending"
   },
+  "realtime": {
+    "degraded": "Polling",
+    "degradedHint": "Live updates are unavailable. Data refreshes every 20 seconds."
+  },
   "priority": {
     "no_priority": "No priority",
     "low": "Low",
