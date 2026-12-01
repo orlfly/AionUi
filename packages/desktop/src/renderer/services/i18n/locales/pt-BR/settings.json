@@ -1454,6 +1454,8 @@
   "kaneoCreateTab.instancesTitle": "Instâncias de assistentes",
   "kaneoCreateTab.unboundRole": "Sem papel atribuído",
   "kaneoCreateTab.unboundProject": "Sem projeto",
+  "kaneoCreateTab.enginesTitle": "Motor de agente",
+  "kaneoCreateTab.enginePlaceholder": "Escolha um motor de agente",
   "kaneoInstance.workspaceSuffix": "Espaço de trabalho: {{workspace}}",
   "kaneoInstance.workspaceMissing": "Espaço de trabalho não atribuído"
 }

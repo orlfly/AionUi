@@ -1453,6 +1453,8 @@
   "kaneoCreateTab.instancesTitle": "어시스턴트 인스턴스",
   "kaneoCreateTab.unboundRole": "할당되지 않은 역할",
   "kaneoCreateTab.unboundProject": "프로젝트 없음",
+  "kaneoCreateTab.enginesTitle": "에이전트 엔진",
+  "kaneoCreateTab.enginePlaceholder": "에이전트 엔진 선택",
   "kaneoInstance.workspaceSuffix": "작업 공간: {{workspace}}",
   "kaneoInstance.workspaceMissing": "작업 공간 미할당"
 }

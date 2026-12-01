@@ -1451,6 +1451,8 @@
   "kaneoCreateTab.instancesTitle": "Asistan örnekleri",
   "kaneoCreateTab.unboundRole": "Rol atanmadı",
   "kaneoCreateTab.unboundProject": "Proje yok",
+  "kaneoCreateTab.enginesTitle": "Aracı motoru",
+  "kaneoCreateTab.enginePlaceholder": "Bir aracı motoru seçin",
   "kaneoInstance.workspaceSuffix": "Çalışma alanı: {{workspace}}",
   "kaneoInstance.workspaceMissing": "Çalışma alanı atanmadı"
 }

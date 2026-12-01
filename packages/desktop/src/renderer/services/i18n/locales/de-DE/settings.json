@@ -1451,6 +1451,8 @@
   "kaneoCreateTab.instancesTitle": "Assistenten-Instanzen",
   "kaneoCreateTab.unboundRole": "Ohne Rolle",
   "kaneoCreateTab.unboundProject": "Kein Projekt",
+  "kaneoCreateTab.enginesTitle": "Agent-Engine",
+  "kaneoCreateTab.enginePlaceholder": "Agent-Engine auswählen",
   "kaneoInstance.workspaceSuffix": "Arbeitsbereich: {{workspace}}",
   "kaneoInstance.workspaceMissing": "Arbeitsbereich nicht zugewiesen"
 }

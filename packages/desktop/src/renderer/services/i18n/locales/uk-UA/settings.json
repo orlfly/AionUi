@@ -1466,6 +1466,8 @@
   "kaneoCreateTab.instancesTitle": "Екземпляри асистентів",
   "kaneoCreateTab.unboundRole": "Роль не призначено",
   "kaneoCreateTab.unboundProject": "Без проєкту",
+  "kaneoCreateTab.enginesTitle": "Рушій агента",
+  "kaneoCreateTab.enginePlaceholder": "Виберіть рушій агента",
   "kaneoInstance.workspaceSuffix": "Робочий простір: {{workspace}}",
   "kaneoInstance.workspaceMissing": "Робочий простір не виділено"
 }

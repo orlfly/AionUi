@@ -1451,6 +1451,8 @@
   "kaneoCreateTab.instancesTitle": "نمونه‌های دستیار",
   "kaneoCreateTab.unboundRole": "بدون نقش",
   "kaneoCreateTab.unboundProject": "بدون پروژه",
+  "kaneoCreateTab.enginesTitle": "موتور عامل",
+  "kaneoCreateTab.enginePlaceholder": "یک موتور عامل انتخاب کنید",
   "kaneoInstance.workspaceSuffix": "فضای کاری: {{workspace}}",
   "kaneoInstance.workspaceMissing": "فضای کاری اختصاص نیافته"
 }

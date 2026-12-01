@@ -1453,6 +1453,8 @@
   "kaneoCreateTab.instancesTitle": "助手實例",
   "kaneoCreateTab.unboundRole": "未分配角色",
   "kaneoCreateTab.unboundProject": "未綁定專案",
+  "kaneoCreateTab.enginesTitle": "代理引擎",
+  "kaneoCreateTab.enginePlaceholder": "選擇代理引擎",
   "kaneoInstance.workspaceSuffix": "工作區：{{workspace}}",
   "kaneoInstance.workspaceMissing": "工作區未分配"
 }

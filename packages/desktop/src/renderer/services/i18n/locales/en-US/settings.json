@@ -1451,6 +1451,8 @@
   "kaneoCreateTab.instancesTitle": "Assistant instances",
   "kaneoCreateTab.unboundRole": "Unassigned role",
   "kaneoCreateTab.unboundProject": "No project",
+  "kaneoCreateTab.enginesTitle": "Agent engine",
+  "kaneoCreateTab.enginePlaceholder": "Choose an agent engine",
   "kaneoInstance.workspaceSuffix": "Workspace: {{workspace}}",
   "kaneoInstance.workspaceMissing": "Workspace not allocated"
 }
