@@ -108,3 +108,9 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - [x] 9.4 Update the development documentation with setup, environment variables, troubleshooting, and known limitations.
 - [ ] 9.5 Verify rollback by disabling the feature flag and confirming assistants, navigation, and existing Kaneo credentials are unaffected.
 - [ ] 9.6 Enable the Projects entry by default in development and confirm packaged builds show the external-connection path instead of the dev service path.
+
+## Verification Notes
+
+- 2026-12-01: Exercised the proxy against a real local Kaneo API and disposable Postgres: auto-link, manual link, teams, project create/list/get/update/archive/unarchive/delete, board, task create/get/update dates/move/delete, comments create/list/update/delete, activity, labels create/list/attach, time entries, notifications, search, unlink (`428`), and re-link.
+- `cargo test -p aionui-kaneo --offline` (9 passed) and `cargo test -p aionui-api-types --offline` (6 passed).
+- `bunx tsc --noEmit`, targeted Vitest suites (8 passed), `bun run lint` (0 errors), and `node scripts/check-i18n.js` (no new warnings).
