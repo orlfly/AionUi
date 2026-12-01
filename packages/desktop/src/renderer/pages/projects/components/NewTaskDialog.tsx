@@ -61,7 +61,10 @@ const NewTaskDialog: React.FC<NewTaskDialogProps> = ({
       autoFocus={false}
       focusLock
       onOk={() => {
-        void form.validate().then((values) => onSubmit(values));
+        void form
+          .validate()
+          .then((values) => onSubmit(values))
+          .catch(() => {});
       }}
     >
       <Form form={form} layout='vertical'>
