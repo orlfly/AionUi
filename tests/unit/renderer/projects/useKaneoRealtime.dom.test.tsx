@@ -93,6 +93,26 @@ describe('useKaneoRealtime', () => {
     expect(result.current.degraded).toBe(true);
   });
 
+  it('recovers after the relay reconnects', () => {
+    const onEvent = vi.fn();
+    const { result } = renderHook(() => useKaneoRealtime(true, onEvent));
+    const source = FakeEventSource.instances[0];
+
+    act(() => source.emit('open'));
+    act(() => source.emit('error'));
+    expect(result.current.connected).toBe(false);
+
+    act(() => vi.advanceTimersByTime(2_500));
+    act(() => source.emit('open'));
+    expect(result.current.connected).toBe(true);
+    // The server re-announces its realtime state after reconnect.
+    expect(result.current.degraded).toBe(true);
+
+    act(() => source.emit('snapshot'));
+    expect(result.current.degraded).toBe(false);
+    expect(onEvent).toHaveBeenCalledTimes(1);
+  });
+
   it('does not connect while disabled and closes on unmount', () => {
     const disabled = renderHook(() => useKaneoRealtime(false));
     expect(FakeEventSource.instances).toHaveLength(0);

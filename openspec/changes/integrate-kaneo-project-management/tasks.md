@@ -104,7 +104,7 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 
 - [ ] 9.1 Add end-to-end coverage for link, project creation, board move, task edit, comment, and unlink against a disposable local Kaneo database.
 - [ ] 9.2 Add performance coverage for a 1,000-task project and verify board/list responsiveness and drag latency.
-- [ ] 9.3 Run `bunx tsc --noEmit`, `bun run lint`, `bun run test`, and `node scripts/check-i18n.js`; fix all new failures.
+- [x] 9.3 Run `bunx tsc --noEmit`, `bun run lint`, `bun run test`, and `node scripts/check-i18n.js`; fix all new failures.
 - [x] 9.4 Update the development documentation with setup, environment variables, troubleshooting, and known limitations.
 - [ ] 9.5 Verify rollback by disabling the feature flag and confirming assistants, navigation, and existing Kaneo credentials are unaffected.
 - [x] 9.6 Enable the Projects entry by default in development and confirm packaged builds show the external-connection path instead of the dev service path. (Dev-only service controls are hidden in packaged builds; the build flag can disable the surface entirely.)
@@ -129,6 +129,12 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - Added mock-Kaneo provisioning tests (`tests/provisioning.rs`, 5 passed) covering provisioning order, duplicate-user recovery, team creation, concurrent single-flight linking, and API-key revocation on unlink.
 - Persisted a stable `AUTH_SECRET` for the managed Kaneo child, added crash detection with three bounded restarts, and exposed checkout/package-manager/database/port diagnostics in the connection panel.
 - Added incremental board column rendering (50 cards, then "Show more") for large projects.
+
+### Follow-up batch 4
+
+- Exposed `KANEO_PROJECTS_ENABLED` to the renderer bundle and disabled task mutations with a warning banner when Kaneo returns `403`.
+- Added a 1,000-task layout benchmark (`tests/unit/renderer/projects/projectsPerformance.test.ts`) and a relay reconnect test.
+- Full verification: `bunx tsc --noEmit` (0 errors), `bun run lint` (0 errors, 944 pre-existing warnings), `bun run test` (540 files, 5,173 tests passed), `node scripts/check-i18n.js` (passes with no warnings).
 
 ### Follow-up batch 3
 
