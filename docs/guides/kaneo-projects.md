@@ -61,6 +61,8 @@ Open **Projects** in the sidebar. If the service is stopped, use **Start**. Then
 
 Stored configuration takes precedence over environment variables, which in turn fall back to the defaults above.
 
+Set `KANEO_PROJECTS_ENABLED=false` to hide the Projects routes and sidebar entry. Assistants and the existing Kaneo credential flow keep working, which is the rollback path for this feature.
+
 ## Service configuration
 
 Use **Configure** in the Projects connection panel to store the API base URL, Kaneo checkout, administrator username, and dev command. The administrator password and database URL are optional write-only secrets.

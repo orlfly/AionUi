@@ -110,8 +110,12 @@ export const WEBUI_DEFAULT_PORT = (() => {
 
 export const TEAM_MODE_ENABLED = true;
 
-/** Native Kaneo project-management workspace. Disabling hides routes and nav. */
-export const KANEO_PROJECTS_ENABLED = true;
+/**
+ * Native Kaneo project-management workspace. Set `KANEO_PROJECTS_ENABLED=false`
+ * at build or launch time to hide the routes and sidebar entry; assistants and
+ * the existing Kaneo credential flow are unaffected.
+ */
+export const KANEO_PROJECTS_ENABLED = process.env.KANEO_PROJECTS_ENABLED !== 'false';
 
 // ===== AI Provider 相关常量 =====
 
