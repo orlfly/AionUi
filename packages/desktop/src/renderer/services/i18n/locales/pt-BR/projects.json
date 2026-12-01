@@ -106,6 +106,7 @@
     "stop": "Parar",
     "restart": "Reiniciar",
     "logs": "Logs recentes",
+    "diagnostics": "Diagnóstico",
     "state": {
       "stopped": "Parado",
       "starting": "Iniciando",
@@ -118,6 +119,7 @@
     "empty": "Este projeto não tem colunas",
     "addTask": "Adicionar tarefa",
     "dropHere": "Solte as tarefas aqui",
+    "showMore": "Mostrar mais {{count}}",
     "moveTo": "Mover para",
     "moveTask": "Mover tarefa"
   },

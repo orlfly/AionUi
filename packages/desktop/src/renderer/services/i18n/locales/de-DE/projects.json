@@ -106,6 +106,7 @@
     "stop": "Stoppen",
     "restart": "Neu starten",
     "logs": "Letzte Protokolle",
+    "diagnostics": "Diagnose",
     "state": {
       "stopped": "Gestoppt",
       "starting": "Wird gestartet",
@@ -118,6 +119,7 @@
     "empty": "Dieses Projekt hat keine Spalten",
     "addTask": "Aufgabe hinzufügen",
     "dropHere": "Aufgaben hier ablegen",
+    "showMore": "{{count}} weitere anzeigen",
     "moveTo": "Verschieben nach",
     "moveTask": "Aufgabe verschieben"
   },

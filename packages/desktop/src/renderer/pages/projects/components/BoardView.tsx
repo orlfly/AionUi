@@ -31,6 +31,8 @@ type BoardViewProps = {
   onAddTask: (status: string) => void;
 };
 
+const COLUMN_PAGE_SIZE = 50;
+
 const BoardView: React.FC<BoardViewProps> = ({ board, loading, onOpenTask, onMoveTask, onAddTask }) => {
   const { t, i18n } = useTranslation();
   const [activeTask, setActiveTask] = useState<KaneoTask | null>(null);
@@ -122,6 +124,9 @@ const BoardColumn: React.FC<BoardColumnProps> = ({
 }) => {
   const { t } = useTranslation();
   const { setNodeRef, isOver } = useDroppable({ id: column.slug });
+  const [visibleCount, setVisibleCount] = useState(COLUMN_PAGE_SIZE);
+  const visibleTasks = column.tasks.slice(0, visibleCount);
+  const remaining = column.tasks.length - visibleTasks.length;
 
   return (
     <div className='flex h-full w-300px shrink-0 flex-col rounded-12px bg-[var(--color-fill-1)]'>
@@ -147,7 +152,7 @@ const BoardColumn: React.FC<BoardColumnProps> = ({
           isOver ? 'bg-[var(--color-primary-light-1)]' : ''
         }`}
       >
-        {column.tasks.map((task) => (
+        {visibleTasks.map((task) => (
           <DraggableTask
             key={task.id}
             task={task}
@@ -158,6 +163,11 @@ const BoardColumn: React.FC<BoardColumnProps> = ({
             onMove={(status) => void onMoveTask(task.id, status)}
           />
         ))}
+        {remaining > 0 && (
+          <Button size='mini' long type='text' onClick={() => setVisibleCount((count) => count + COLUMN_PAGE_SIZE)}>
+            {t('projects.board.showMore', { count: Math.min(remaining, COLUMN_PAGE_SIZE) })}
+          </Button>
+        )}
         {isOver && <div className='h-40px rounded-8px border border-dashed border-[var(--color-primary-light-4)]' />}
         {column.tasks.length === 0 && !isOver && (
           <div className='flex h-80px items-center justify-center text-12px text-t-tertiary'>

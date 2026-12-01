@@ -4,10 +4,20 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { type ChildProcess, spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
+import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import {
+  appendFileSync,
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
-import type { KaneoServiceStatus } from '@/common/types/kaneoService';
+import type { KaneoDiagnosticCheck, KaneoServiceDiagnostics, KaneoServiceStatus } from '@/common/types/kaneoService';
 import { getSystemDir } from '@process/utils/initStorage';
 
 const DEFAULT_API_URL = 'http://127.0.0.1:1337';
@@ -18,6 +28,8 @@ const MAX_TAIL_LINES = 120;
 const START_TIMEOUT_MS = 90_000;
 const HEALTH_INTERVAL_MS = 1_000;
 const STOP_TIMEOUT_MS = 5_000;
+const MAX_CRASH_RESTARTS = 3;
+const RESTART_BACKOFF_MS = 2_000;
 
 const REDACTION_RULES: { pattern: RegExp; replacement: string }[] = [
   { pattern: /(postgres(?:ql)?:\/\/)[^@\s]+@/gi, replacement: '$1***@' },
@@ -29,6 +41,24 @@ const REDACTION_RULES: { pattern: RegExp; replacement: string }[] = [
 export const redactKaneoLog = (line: string): string =>
   REDACTION_RULES.reduce((result, rule) => result.replace(rule.pattern, rule.replacement), line);
 
+/** Extract `host` and `port` from a postgres or http URL without a URL parser. */
+export const parseNetworkTarget = (
+  value: string | undefined,
+  defaultPort: number
+): { host: string; port: number } | null => {
+  const raw = value?.trim();
+  if (!raw) return null;
+  const authority = raw.includes('://') ? raw.split('://', 2)[1] : raw;
+  const hostAndPort = authority.split('@').pop()?.split('/')[0];
+  if (!hostAndPort) return null;
+  const [host, portText] = hostAndPort.startsWith('[')
+    ? [hostAndPort.slice(1, hostAndPort.indexOf(']')), hostAndPort.split(']:')[1]]
+    : hostAndPort.split(':');
+  if (!host) return null;
+  const port = Number(portText || defaultPort);
+  return Number.isFinite(port) && port > 0 ? { host, port } : null;
+};
+
 class KaneoServiceManager {
   private child: ChildProcess | null = null;
   private state: KaneoServiceStatus['state'] = 'stopped';
@@ -37,6 +67,7 @@ class KaneoServiceManager {
   private tail: string[] = [];
   private logPath: string | null = null;
   private startPromise: Promise<KaneoServiceStatus> | null = null;
+  private crashRestarts = 0;
 
   getStatus(): KaneoServiceStatus {
     return {
@@ -54,6 +85,7 @@ class KaneoServiceManager {
   async start(): Promise<KaneoServiceStatus> {
     if (this.state === 'running') return this.getStatus();
     if (this.startPromise) return this.startPromise;
+    this.crashRestarts = 0;
 
     this.startPromise = this.startInternal().finally(() => {
       this.startPromise = null;
@@ -84,6 +116,62 @@ class KaneoServiceManager {
   async restart(): Promise<KaneoServiceStatus> {
     await this.stop();
     return this.start();
+  }
+
+  async diagnostics(): Promise<KaneoServiceDiagnostics> {
+    const checks: KaneoDiagnosticCheck[] = [];
+    const checkout = this.checkout();
+    checks.push({
+      id: 'checkout',
+      status: existsSync(join(checkout, 'package.json')) ? 'ok' : 'fail',
+      detail: checkout,
+    });
+
+    const override = process.env.KANEO_DEV_COMMAND?.trim();
+    const packageManager = override?.split(/\s+/)[0] || (process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm');
+    const packageManagerCheck = spawnSync(packageManager, ['--version'], {
+      timeout: 1_500,
+      windowsHide: true,
+      encoding: 'utf8',
+    });
+    checks.push({
+      id: 'packageManager',
+      status: packageManagerCheck.status === 0 ? 'ok' : 'fail',
+      detail: packageManager,
+    });
+
+    const database = parseNetworkTarget(process.env.DATABASE_URL, 5432);
+    if (!database) {
+      checks.push({
+        id: 'database',
+        status: 'warn',
+        detail: 'DATABASE_URL is not set; Kaneo may fall back to its own .env',
+      });
+    } else {
+      const reachable = await canConnect(database.host, database.port);
+      checks.push({
+        id: 'database',
+        status: reachable ? 'ok' : 'fail',
+        detail: `${database.host}:${database.port}`,
+      });
+    }
+
+    const api = parseNetworkTarget(this.baseUrl(), 1337);
+    if (!api) {
+      checks.push({ id: 'port', status: 'fail', detail: this.baseUrl() });
+    } else if (await this.isHealthy()) {
+      checks.push({ id: 'port', status: 'ok', detail: `${api.host}:${api.port} responded as Kaneo` });
+    } else if (await canConnect(api.host, api.port)) {
+      checks.push({
+        id: 'port',
+        status: 'warn',
+        detail: `${api.host}:${api.port} is in use but did not respond like Kaneo`,
+      });
+    } else {
+      checks.push({ id: 'port', status: 'warn', detail: `${api.host}:${api.port} is free; Kaneo is not running` });
+    }
+
+    return { checks };
   }
 
   async dispose(): Promise<void> {
@@ -123,6 +211,7 @@ class KaneoServiceManager {
           ...process.env,
           KANEO_API_URL: this.baseUrl(),
           PORT: new URL(this.baseUrl()).port || '1337',
+          AUTH_SECRET: this.authSecret(),
         },
         stdio: ['ignore', 'pipe', 'pipe'],
         detached: process.platform !== 'win32',
@@ -143,8 +232,26 @@ class KaneoServiceManager {
       this.child = null;
       if (this.state === 'stopping') {
         this.state = 'stopped';
+      } else if (this.state === 'running') {
+        const reason = `Kaneo exited (code=${code ?? 'null'}, signal=${signal ?? 'null'})`;
+        if (this.crashRestarts < MAX_CRASH_RESTARTS) {
+          this.crashRestarts += 1;
+          this.state = 'starting';
+          this.lastError = `process_exited: ${reason}`;
+          this.appendLog(
+            `[manager] ${reason}; restart ${this.crashRestarts}/${MAX_CRASH_RESTARTS} in ${RESTART_BACKOFF_MS}ms`
+          );
+          setTimeout(() => {
+            if (this.state !== 'starting' || this.child) return;
+            void this.startInternal().catch((error) => {
+              this.fail('restart_failed', `Kaneo restart failed: ${String(error)}`);
+            });
+          }, RESTART_BACKOFF_MS);
+        } else {
+          this.fail('process_exited', reason);
+        }
       } else if (this.state !== 'failed') {
-        this.fail('process_exited', `Kaneo exited (code=${code ?? 'null'}, signal=${signal ?? 'null'})`);
+        this.fail('process_exited', `Kaneo exited during startup (code=${code ?? 'null'}, signal=${signal ?? 'null'})`);
       }
     });
     child.on('error', (error) => {
@@ -266,12 +373,57 @@ class KaneoServiceManager {
     return (process.env.KANEO_API_URL || process.env.KANEO_BASE_URL || DEFAULT_API_URL).replace(/\/$/, '');
   }
 
+  /** Stable AUTH_SECRET for the managed Kaneo instance. */
+  private authSecret(): string {
+    const fromEnv = process.env.AUTH_SECRET?.trim();
+    if (fromEnv) return fromEnv;
+    const path = join(getSystemDir().workDir, 'kaneo-auth-secret');
+    try {
+      if (existsSync(path)) {
+        const stored = readFileSync(path, 'utf8').trim();
+        if (stored.length >= 32) return stored;
+      }
+      const secret = randomBytes(32).toString('hex');
+      writeFileSync(path, `${secret}\n`, { encoding: 'utf8', mode: 0o600 });
+      chmodSync(path, 0o600);
+      return secret;
+    } catch {
+      // An ephemeral secret still boots Kaneo; only sessions are lost on restart.
+      return randomBytes(32).toString('hex');
+    }
+  }
+
   private checkout(): string {
     return process.env.KANEO_DEV_CHECKOUT || DEFAULT_CHECKOUT;
   }
 }
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+const canConnect = async (host: string, port: number): Promise<boolean> => {
+  try {
+    const socket = await Promise.race([
+      import('node:net').then(
+        ({ Socket }) =>
+          new Promise<boolean>((resolve) => {
+            const client = new Socket();
+            const done = (value: boolean) => {
+              client.destroy();
+              resolve(value);
+            };
+            client.setTimeout(800, () => done(false));
+            client.once('connect', () => done(true));
+            client.once('error', () => done(false));
+            client.connect(port, host);
+          })
+      ),
+      delay(1_000).then(() => false),
+    ]);
+    return socket;
+  } catch {
+    return false;
+  }
+};
 
 const waitForExit = (child: ChildProcess, timeoutMs: number): Promise<boolean> =>
   new Promise((resolve) => {

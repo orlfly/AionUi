@@ -9,6 +9,7 @@ import { Alert, Button, Form, Input, Message, Spin, Tag } from '@arco-design/web
 import { CheckOne, Link, Refresh, SettingTwo } from '@icon-park/react';
 import { useTranslation } from 'react-i18next';
 import type { KaneoLinkStatus } from '@/common/types/kaneoProjects';
+import type { KaneoServiceDiagnostics } from '@/common/types/kaneoService';
 import { kaneoErrorMessage } from '@renderer/services/kaneoProject';
 import { useKaneoService } from '../hooks/useKaneoService';
 
@@ -34,6 +35,8 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
   const { t } = useTranslation();
   const [manual, setManual] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<KaneoServiceDiagnostics | null>(null);
+  const [diagnosing, setDiagnosing] = useState(false);
   const [form] = Form.useForm();
   const service = useKaneoService();
   const serviceStateLabel = {
@@ -53,6 +56,17 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
       Message.error(kaneoErrorMessage(err));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const runDiagnostics = async () => {
+    setDiagnosing(true);
+    try {
+      setDiagnostics(await service.diagnostics());
+    } catch (err) {
+      Message.error(kaneoErrorMessage(err));
+    } finally {
+      setDiagnosing(false);
     }
   };
 
@@ -133,6 +147,9 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
               </Tag>
               {service.status?.adopted && <Tag size='small'>{t('projects.service.adopted')}</Tag>}
               <div className='flex-1' />
+              <Button size='small' type='text' loading={diagnosing} onClick={() => void runDiagnostics()}>
+                {t('projects.service.diagnostics')}
+              </Button>
               {service.status?.state !== 'running' ? (
                 <Button
                   size='small'
@@ -160,6 +177,21 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
             </div>
             {service.status?.lastError && (
               <div className='mt-6px break-all text-11px text-[rgb(var(--danger-6))]'>{service.status.lastError}</div>
+            )}
+            {diagnostics && (
+              <div className='mt-8px space-y-4px'>
+                {diagnostics.checks.map((check) => (
+                  <div key={check.id} className='flex items-start gap-6px text-11px'>
+                    <Tag
+                      size='small'
+                      color={check.status === 'ok' ? 'green' : check.status === 'warn' ? 'orange' : 'red'}
+                    >
+                      {check.id}
+                    </Tag>
+                    <span className='min-w-0 flex-1 break-all text-t-secondary'>{check.detail}</span>
+                  </div>
+                ))}
+              </div>
             )}
             {service.status?.logTail?.length ? (
               <details className='mt-6px'>

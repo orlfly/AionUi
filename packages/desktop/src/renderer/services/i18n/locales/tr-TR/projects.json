@@ -106,6 +106,7 @@
     "stop": "Durdur",
     "restart": "Yeniden başlat",
     "logs": "Son günlükler",
+    "diagnostics": "Tanılama",
     "state": {
       "stopped": "Durduruldu",
       "starting": "Başlatılıyor",
@@ -118,6 +119,7 @@
     "empty": "Bu projede sütun yok",
     "addTask": "Görev ekle",
     "dropHere": "Görevleri buraya bırakın",
+    "showMore": "{{count}} tane daha göster",
     "moveTo": "Şuraya taşı",
     "moveTask": "Görevi taşı"
   },

@@ -25,4 +25,5 @@ export function initKaneoServiceBridge(): void {
     ...(await kaneoServiceManager.restart()),
     packaged: app.isPackaged,
   }));
+  ipcBridge.kaneoService.diagnostics.provider(() => kaneoServiceManager.diagnostics());
 }

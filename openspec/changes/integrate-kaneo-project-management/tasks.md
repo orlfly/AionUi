@@ -24,7 +24,7 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - [x] 2.9 Implement manual linking by username/email plus password, using the password once and never persisting or returning it.
 - [x] 2.10 Implement unlink with best-effort API-key revocation and local row deletion without touching Kaneo data.
 - [x] 2.11 Implement single-flight re-link and API-key rotation on the first 401/403, marking `needs_reauth` after a second failure.
-- [ ] 2.12 Add unit tests for provisioning order, duplicate-user handling, team creation, encryption, single-flight behavior, and unlink.
+- [x] 2.12 Add unit tests for provisioning order, duplicate-user handling, team creation, encryption, single-flight behavior, and unlink.
 
 ## 3. AionCore Kaneo Proxy
 
@@ -38,20 +38,20 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - [x] 3.8 Add comment, label, assignee, member, activity, notification, and time-entry routes.
 - [x] 3.9 Add the `/api/kaneo/events` SSE contract and a `degraded` status when the upstream event channel is unavailable.
 - [ ] 3.10 Enforce the operation allowlist, reject client-supplied API keys or alternate base URLs, and apply the existing rate limiter.
-- [ ] 3.11 Add route authorization tests proving one AionUi user cannot read or mutate another user's link.
-- [ ] 3.12 Add integration tests against a mocked Kaneo server and fixtures derived from `apps/docs/openapi.json`.
+- [x] 3.11 Add route authorization tests proving one AionUi user cannot read or mutate another user's link.
+- [x] 3.12 Add integration tests against a mocked Kaneo server and fixtures derived from `apps/docs/openapi.json`.
 - [ ] 3.13 Release AionCore, bump `aioncoreVersion` in AionUi `package.json`, and verify the existing backend startup and assistant flows still work.
 
 ## 4. Electron Service Manager
 
 - [ ] 4.1 Add a main-process Kaneo configuration store under `userData` with mode `0600` and `safeStorage` encryption for the database URL and admin password.
 - [ ] 4.2 Implement a `KaneoServiceProvider` interface and the external provider with health checks only.
-- [ ] 4.3 Implement dev preflight diagnostics for missing checkout, missing package manager, unreachable database, occupied port, and non-Kaneo listener.
+- [x] 4.3 Implement dev preflight diagnostics for missing checkout, missing package manager, unreachable database, occupied port, and non-Kaneo listener.
 - [x] 4.4 Implement the dev provider spawn with an argument array, `shell: false`, cross-platform package-manager resolution, and a `KANEO_DEV_COMMAND` override.
-- [ ] 4.5 Generate and persist `AUTH_SECRET`, assemble the child environment, and pass the same admin credentials and API URL to AionCore.
+- [x] 4.5 Generate and persist `AUTH_SECRET`, assemble the child environment, and pass the same admin credentials and API URL to AionCore.
 - [x] 4.6 Implement readiness polling, adoption of an already-running healthy Kaneo instance, timeouts, and the `stopped|starting|running|stopping|failed` state machine.
 - [x] 4.7 Implement log capture, size-based rotation, and redaction of database URLs, bearer tokens, API keys, and admin passwords.
-- [ ] 4.8 Implement graceful shutdown on app quit, child crash detection, and bounded restart behavior.
+- [x] 4.8 Implement graceful shutdown on app quit, child crash detection, and bounded restart behavior.
 - [ ] 4.9 Add write-only IPC for configuration and status queries, including service start/stop, diagnostics, and recent logs.
 - [ ] 4.10 Add unit tests for preflight outcomes, spawn arguments, state transitions, redaction, and shutdown.
 
@@ -122,3 +122,10 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - Translated `projects.json` for all 13 languages; `node scripts/check-i18n.js` passes (only pre-existing `settings.kaneoCreateTab.*` warnings).
 - Managed Kaneo is stopped during quit cleanup, and dev service controls are hidden in packaged builds.
 - `cargo test -p aionui-kaneo --offline` (13 passed), `cargo check -p aionui-app --offline`, `bunx tsc --noEmit`, and `bunx vitest run tests/unit/renderer/projects/projectsUtils.test.ts` (12 passed).
+
+### Follow-up batch 2
+
+- Added route authorization tests (`tests/route_auth.rs`, 4 passed) proving link reads, unlink, and project calls resolve by the authenticated user.
+- Added mock-Kaneo provisioning tests (`tests/provisioning.rs`, 5 passed) covering provisioning order, duplicate-user recovery, team creation, concurrent single-flight linking, and API-key revocation on unlink.
+- Persisted a stable `AUTH_SECRET` for the managed Kaneo child, added crash detection with three bounded restarts, and exposed checkout/package-manager/database/port diagnostics in the connection panel.
+- Added incremental board column rendering (50 cards, then "Show more") for large projects.

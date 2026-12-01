@@ -106,6 +106,7 @@
     "stop": "停止",
     "restart": "再起動",
     "logs": "最近のログ",
+    "diagnostics": "診断",
     "state": {
       "stopped": "停止済み",
       "starting": "起動中",
@@ -118,6 +119,7 @@
     "empty": "このプロジェクトには列がありません",
     "addTask": "タスクを追加",
     "dropHere": "ここにタスクをドロップ",
+    "showMore": "さらに {{count}} 件表示",
     "moveTo": "移動先",
     "moveTask": "タスクを移動"
   },

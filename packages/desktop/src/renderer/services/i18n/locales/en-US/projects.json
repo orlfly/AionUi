@@ -106,6 +106,7 @@
     "stop": "Stop",
     "restart": "Restart",
     "logs": "Recent logs",
+    "diagnostics": "Diagnostics",
     "state": {
       "stopped": "Stopped",
       "starting": "Starting",
@@ -118,6 +119,7 @@
     "empty": "This project has no columns",
     "addTask": "Add task",
     "dropHere": "Drop tasks here",
+    "showMore": "Show {{count}} more",
     "moveTo": "Move to",
     "moveTask": "Move task"
   },

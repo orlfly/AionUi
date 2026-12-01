@@ -106,6 +106,7 @@
     "stop": "停止",
     "restart": "重新啟動",
     "logs": "最近的記錄",
+    "diagnostics": "診斷",
     "state": {
       "stopped": "已停止",
       "starting": "啟動中",
@@ -118,6 +119,7 @@
     "empty": "此專案沒有欄位",
     "addTask": "新增任務",
     "dropHere": "將任務拖放到這裡",
+    "showMore": "再顯示 {{count}} 個",
     "moveTo": "移至",
     "moveTask": "移動任務"
   },

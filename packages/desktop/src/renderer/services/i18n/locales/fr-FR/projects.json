@@ -106,6 +106,7 @@
     "stop": "Arrêter",
     "restart": "Redémarrer",
     "logs": "Journaux récents",
+    "diagnostics": "Diagnostic",
     "state": {
       "stopped": "Arrêté",
       "starting": "Démarrage",
@@ -118,6 +119,7 @@
     "empty": "Ce projet n’a aucune colonne",
     "addTask": "Ajouter une tâche",
     "dropHere": "Déposez les tâches ici",
+    "showMore": "Afficher {{count}} de plus",
     "moveTo": "Déplacer vers",
     "moveTask": "Déplacer la tâche"
   },

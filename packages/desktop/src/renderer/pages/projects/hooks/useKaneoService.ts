@@ -36,5 +36,9 @@ export const useKaneoService = () => {
     start: () => run('start'),
     stop: () => run('stop'),
     restart: () => run('restart'),
+    diagnostics: async () => {
+      if (!isElectron) throw new Error('Kaneo diagnostics are only available in the desktop app');
+      return ipcBridge.kaneoService.diagnostics.invoke();
+    },
   };
 };

@@ -106,6 +106,7 @@
     "stop": "중지",
     "restart": "다시 시작",
     "logs": "최근 로그",
+    "diagnostics": "진단",
     "state": {
       "stopped": "중지됨",
       "starting": "시작 중",
@@ -118,6 +119,7 @@
     "empty": "이 프로젝트에는 열이 없습니다",
     "addTask": "작업 추가",
     "dropHere": "여기에 작업을 놓으세요",
+    "showMore": "{{count}}개 더 보기",
     "moveTo": "이동 위치",
     "moveTask": "작업 이동"
   },

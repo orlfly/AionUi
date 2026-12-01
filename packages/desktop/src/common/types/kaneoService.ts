@@ -22,3 +22,15 @@ export type KaneoServiceStatus = {
 };
 
 export type KaneoServiceAction = 'start' | 'stop' | 'restart';
+
+export type KaneoDiagnosticStatus = 'ok' | 'warn' | 'fail';
+
+export type KaneoDiagnosticCheck = {
+  id: string;
+  status: KaneoDiagnosticStatus;
+  detail: string;
+};
+
+export type KaneoServiceDiagnostics = {
+  checks: KaneoDiagnosticCheck[];
+};

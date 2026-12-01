@@ -106,6 +106,7 @@
     "stop": "停止",
     "restart": "重启",
     "logs": "最近日志",
+    "diagnostics": "诊断",
     "state": {
       "stopped": "已停止",
       "starting": "启动中",
@@ -118,6 +119,7 @@
     "empty": "该项目还没有列",
     "addTask": "添加任务",
     "dropHere": "拖放任务到这里",
+    "showMore": "再显示 {{count}} 个",
     "moveTo": "移动到",
     "moveTask": "移动任务"
   },
