@@ -5,12 +5,24 @@
  */
 
 import { ipcBridge } from '@/common';
+import { app } from 'electron';
 import { kaneoServiceManager } from '@process/kaneo/serviceManager';
+
+const withPackaged = () => ({ ...kaneoServiceManager.getStatus(), packaged: app.isPackaged });
 
 /** Register Electron-main control for the locally managed Kaneo dev service. */
 export function initKaneoServiceBridge(): void {
-  ipcBridge.kaneoService.status.provider(() => kaneoServiceManager.getStatus());
-  ipcBridge.kaneoService.start.provider(() => kaneoServiceManager.start());
-  ipcBridge.kaneoService.stop.provider(() => kaneoServiceManager.stop());
-  ipcBridge.kaneoService.restart.provider(() => kaneoServiceManager.restart());
+  ipcBridge.kaneoService.status.provider(() => withPackaged());
+  ipcBridge.kaneoService.start.provider(async () => ({
+    ...(await kaneoServiceManager.start()),
+    packaged: app.isPackaged,
+  }));
+  ipcBridge.kaneoService.stop.provider(async () => ({
+    ...(await kaneoServiceManager.stop()),
+    packaged: app.isPackaged,
+  }));
+  ipcBridge.kaneoService.restart.provider(async () => ({
+    ...(await kaneoServiceManager.restart()),
+    packaged: app.isPackaged,
+  }));
 }

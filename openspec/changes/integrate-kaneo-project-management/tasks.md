@@ -22,7 +22,7 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - [x] 2.7 Implement auto-provisioning: create user via the admin endpoint, handle duplicate users, sign in as the user, and create an API key.
 - [x] 2.8 Implement personal-team provisioning: list teams, create one owned team when empty, and persist the team id on the link.
 - [x] 2.9 Implement manual linking by username/email plus password, using the password once and never persisting or returning it.
-- [ ] 2.10 Implement unlink with best-effort API-key revocation and local row deletion without touching Kaneo data.
+- [x] 2.10 Implement unlink with best-effort API-key revocation and local row deletion without touching Kaneo data.
 - [x] 2.11 Implement single-flight re-link and API-key rotation on the first 401/403, marking `needs_reauth` after a second failure.
 - [ ] 2.12 Add unit tests for provisioning order, duplicate-user handling, team creation, encryption, single-flight behavior, and unlink.
 
@@ -36,7 +36,7 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - [x] 3.6 Add project board, task list, task detail, create, delete, and move routes with pagination and filters.
 - [x] 3.7 Add task field updates using dedicated endpoints where available and current-task merge plus full update otherwise.
 - [x] 3.8 Add comment, label, assignee, member, activity, notification, and time-entry routes.
-- [ ] 3.9 Add the `/api/kaneo/events` SSE contract and a `degraded` status when the upstream event channel is unavailable.
+- [x] 3.9 Add the `/api/kaneo/events` SSE contract and a `degraded` status when the upstream event channel is unavailable.
 - [ ] 3.10 Enforce the operation allowlist, reject client-supplied API keys or alternate base URLs, and apply the existing rate limiter.
 - [ ] 3.11 Add route authorization tests proving one AionUi user cannot read or mutate another user's link.
 - [ ] 3.12 Add integration tests against a mocked Kaneo server and fixtures derived from `apps/docs/openapi.json`.
@@ -61,21 +61,21 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - [x] 5.2 Add `ipcBridge.kaneoProjects` methods for status, link, service control, and project operations.
 - [x] 5.3 Build the Projects list page with loading, empty, error, archived, create, edit, archive, unarchive, and delete states.
 - [x] 5.4 Build the connection/link gate with auto-link, manual-link form, unlink, retry, and service start/stop actions.
-- [ ] 5.5 Build the diagnostics panel showing checkout, database, port, base URL, recent logs, and copyable remediation commands.
+- [x] 5.5 Build the diagnostics panel showing checkout, database, port, base URL, recent logs, and copyable remediation commands.
 - [ ] 5.6 Add service configuration UI for base URL, checkout path, database URL, and admin credentials with write-only secret fields.
 - [x] 5.7 Add the project workspace shell with project header, view switcher, filter bar, and route-driven task panel.
 - [x] 5.8 Add responsive layout behavior for desktop side panel and mobile full-screen task view.
-- [ ] 5.9 Translate all Projects strings across the 13 configured languages and run `node scripts/check-i18n.js`.
+- [x] 5.9 Translate all Projects strings across the 13 configured languages and run `node scripts/check-i18n.js`.
 
 ## 6. Board and Task Collaboration
 
 - [ ] 6.1 Build the Kanban board with columns, task cards, counts, and virtualization for long columns.
-- [ ] 6.2 Implement drag-and-drop across columns and within a column with optimistic cache updates and rollback on failure.
-- [ ] 6.3 Implement an accessible non-drag move action and focus restoration after moves and modal closes.
+- [x] 6.2 Implement drag-and-drop across columns and within a column with optimistic cache updates and rollback on failure.
+- [x] 6.3 Implement an accessible non-drag move action and focus restoration after moves and modal closes.
 - [x] 6.4 Implement task creation from a column and task deletion with confirmation.
 - [x] 6.5 Build the task detail panel with title, description, status, priority, assignee, start date, and due date editing.
-- [ ] 6.6 Implement unsaved-change protection and conflict/error recovery in the task detail panel.
-- [ ] 6.7 Add Markdown comments with sanitized rendering, edit/delete, and author/date display.
+- [x] 6.6 Implement unsaved-change protection and conflict/error recovery in the task detail panel.
+- [x] 6.7 Add Markdown comments with sanitized rendering, edit/delete, and author/date display.
 - [ ] 6.8 Add label management, assignee selection, member avatars, and permission-aware disabled states for 403 responses.
 - [x] 6.9 Add the task activity feed with actor, action, timestamp, and relevant field changes.
 - [x] 6.10 Add overdue and due-soon indicators using date-only comparisons.
@@ -83,14 +83,14 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 
 ## 7. Work Views
 
-- [ ] 7.1 Build the list view with sorting, inline status/priority/assignee edits, and bulk status/priority/assignee actions.
-- [ ] 7.2 Build the calendar view with month and week modes, date-only placement, and task creation on a selected date.
+- [x] 7.1 Build the list view with sorting, inline status/priority/assignee edits, and bulk status/priority/assignee actions.
+- [x] 7.2 Build the calendar view with month and week modes, date-only placement, and task creation on a selected date.
 - [x] 7.3 Build the timeline view with bars for tasks that have start and due dates and clear markers for missing dates.
 - [ ] 7.4 Build the time-entries view and add/edit/delete time entries from task detail.
 - [ ] 7.5 Build server-side search and filters for status, priority, assignee, label, and date range.
-- [ ] 7.6 Add CSV export of the current filtered task set with stable column headers and localized dates.
+- [x] 7.6 Add CSV export of the current filtered task set with stable column headers and localized dates.
 - [ ] 7.7 Persist active view, filters, and scroll position per project and restore them on return.
-- [ ] 7.8 Add notifications with unread counts, mark-read actions, and deep links to project/task routes.
+- [x] 7.8 Add notifications with unread counts, mark-read actions, and deep links to project/task routes.
 - [ ] 7.9 Add view tests for filtering, sorting, calendar placement, timeline date handling, and CSV output.
 
 ## 8. Realtime and Consistency
@@ -114,3 +114,11 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - 2026-12-01: Exercised the proxy against a real local Kaneo API and disposable Postgres: auto-link, manual link, teams, project create/list/get/update/archive/unarchive/delete, board, task create/get/update dates/move/delete, comments create/list/update/delete, activity, labels create/list/attach, time entries, notifications, search, unlink (`428`), and re-link.
 - `cargo test -p aionui-kaneo --offline` (9 passed) and `cargo test -p aionui-api-types --offline` (6 passed).
 - `bunx tsc --noEmit`, targeted Vitest suites (8 passed), `bun run lint` (0 errors), and `node scripts/check-i18n.js` (no new warnings).
+
+### Follow-up batch
+
+- Added `PATCH /api/kaneo/tasks/bulk`, best-effort API-key revocation on unlink, and `/api/kaneo/events` with a `degraded` first event plus 15 s notification snapshots.
+- Added renderer filter bar, bulk actions, CSV export, inline assignee editing, notification drawer, calendar week mode with per-day creation, label drawer, comment editing, and time-entry edit/stop/delete.
+- Translated `projects.json` for all 13 languages; `node scripts/check-i18n.js` passes (only pre-existing `settings.kaneoCreateTab.*` warnings).
+- Managed Kaneo is stopped during quit cleanup, and dev service controls are hidden in packaged builds.
+- `cargo test -p aionui-kaneo --offline` (13 passed), `cargo check -p aionui-app --offline`, `bunx tsc --noEmit`, and `bunx vitest run tests/unit/renderer/projects/projectsUtils.test.ts` (12 passed).

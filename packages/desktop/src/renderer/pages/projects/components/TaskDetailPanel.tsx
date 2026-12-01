@@ -8,6 +8,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Avatar,
   Button,
+  ColorPicker,
   Empty,
   Input,
   Message,
@@ -18,13 +19,21 @@ import {
   Tag,
   Tooltip,
 } from '@arco-design/web-react';
-import { Close, Delete, MessageOne, History, Plus, Check } from '@icon-park/react';
+import { Close, Delete, Edit, History, MessageOne, Plus, Check } from '@icon-park/react';
 import { useTranslation } from 'react-i18next';
 import MarkdownView from '@renderer/components/Markdown';
-import type { KaneoBoard, KaneoMember, KaneoTaskDetail, KaneoUpdateTaskInput } from '@/common/types/kaneoProjects';
+import type {
+  KaneoBoard,
+  KaneoLabel,
+  KaneoMember,
+  KaneoTaskDetail,
+  KaneoTimeEntry,
+  KaneoUpdateTaskInput,
+} from '@/common/types/kaneoProjects';
 import { kaneoErrorMessage, kaneoProjectApi } from '@renderer/services/kaneoProject';
 import { useTaskDetail } from '../hooks/useTaskDetail';
-import { formatDateTime, isOverdue, toDateInputValue, toKaneoDate } from '../utils/dates';
+import { useKaneoTeamLabels } from '../hooks/useKaneoProjects';
+import { formatDateTime, isOverdue, toDateInputValue, toDateTimeInputValue, toKaneoDate } from '../utils/dates';
 import { PRIORITIES, priorityColor, priorityTranslationKey, taskDisplayKey } from '../utils/tasks';
 
 type TaskDetailPanelProps = {
@@ -57,12 +66,31 @@ const toDraft = (task: KaneoTaskDetail): Draft => ({
 
 const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, members, onClose, onChanged }) => {
   const { t, i18n } = useTranslation();
-  const { task, comments, activity, labels, timeEntries, loading, refresh, mutateComments, mutateTimeEntries } =
-    useTaskDetail(taskId);
+  const {
+    task,
+    comments,
+    activity,
+    labels,
+    timeEntries,
+    loading,
+    refresh,
+    mutateComments,
+    mutateLabels,
+    mutateTimeEntries,
+  } = useTaskDetail(taskId);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [comment, setComment] = useState('');
+  const [editingComment, setEditingComment] = useState<{ id: string; content: string } | null>(null);
   const [timeDraft, setTimeDraft] = useState({ start: '', end: '', description: '' });
+  const [editingTime, setEditingTime] = useState<{
+    id: string;
+    start: string;
+    end: string;
+    description: string;
+  } | null>(null);
+  const [labelDraft, setLabelDraft] = useState({ name: '', color: '#165DFF' });
+  const teamLabels = useKaneoTeamLabels(board.project.teamId);
 
   useEffect(() => {
     if (task) setDraft(toDraft(task));
@@ -126,9 +154,70 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
   };
 
   const deleteComment = async (commentId: string) => {
+    Modal.confirm({
+      title: t('projects.task.deleteComment'),
+      content: t('projects.task.deleteCommentConfirm'),
+      okButtonProps: { status: 'danger' },
+      onOk: async () => {
+        try {
+          await kaneoProjectApi.deleteComment.invoke({ commentId });
+          await mutateComments();
+        } catch (err) {
+          Message.error(kaneoErrorMessage(err));
+          throw err;
+        }
+      },
+    });
+  };
+
+  const saveComment = async () => {
+    if (!editingComment) return;
+    const content = editingComment.content.trim();
+    if (!content) return;
     try {
-      await kaneoProjectApi.deleteComment.invoke({ commentId });
+      await kaneoProjectApi.updateComment.invoke({ commentId: editingComment.id, content });
+      setEditingComment(null);
       await mutateComments();
+    } catch (err) {
+      Message.error(kaneoErrorMessage(err));
+    }
+  };
+
+  const refreshLabels = async () => {
+    await Promise.all([mutateLabels(), teamLabels.refresh()]);
+    await onChanged();
+  };
+
+  const attachLabel = async (label: KaneoLabel) => {
+    try {
+      await kaneoProjectApi.attachLabel.invoke({ labelId: label.id, taskId });
+      await refreshLabels();
+    } catch (err) {
+      Message.error(kaneoErrorMessage(err));
+    }
+  };
+
+  const detachLabel = async (label: KaneoLabel) => {
+    try {
+      await kaneoProjectApi.detachLabel.invoke({ labelId: label.id });
+      await refreshLabels();
+    } catch (err) {
+      Message.error(kaneoErrorMessage(err));
+    }
+  };
+
+  const createLabel = async () => {
+    const name = labelDraft.name.trim();
+    if (!name) return;
+    try {
+      await kaneoProjectApi.createLabel.invoke({
+        name,
+        color: labelDraft.color,
+        teamId: board.project.teamId,
+        taskId,
+      });
+      setLabelDraft({ name: '', color: labelDraft.color });
+      await refreshLabels();
     } catch (err) {
       Message.error(kaneoErrorMessage(err));
     }
@@ -148,6 +237,61 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
     } catch (err) {
       Message.error(kaneoErrorMessage(err));
     }
+  };
+
+  const startEditingTime = (entry: KaneoTimeEntry) => {
+    setEditingTime({
+      id: entry.id,
+      start: toDateTimeInputValue(entry.startTime),
+      end: toDateTimeInputValue(entry.endTime),
+      description: entry.description ?? '',
+    });
+  };
+
+  const saveTimeEntry = async () => {
+    if (!editingTime) return;
+    try {
+      await kaneoProjectApi.updateTimeEntry.invoke({
+        entryId: editingTime.id,
+        startTime: new Date(editingTime.start).toISOString(),
+        ...(editingTime.end ? { endTime: new Date(editingTime.end).toISOString() } : {}),
+        description: editingTime.description || undefined,
+      });
+      setEditingTime(null);
+      await mutateTimeEntries();
+    } catch (err) {
+      Message.error(kaneoErrorMessage(err));
+    }
+  };
+
+  const stopTimeEntry = async (entry: KaneoTimeEntry) => {
+    try {
+      await kaneoProjectApi.updateTimeEntry.invoke({
+        entryId: entry.id,
+        startTime: entry.startTime,
+        endTime: new Date().toISOString(),
+      });
+      await mutateTimeEntries();
+    } catch (err) {
+      Message.error(kaneoErrorMessage(err));
+    }
+  };
+
+  const deleteTimeEntry = async (entryId: string) => {
+    Modal.confirm({
+      title: t('projects.time.delete'),
+      content: t('projects.time.deleteConfirm'),
+      okButtonProps: { status: 'danger' },
+      onOk: async () => {
+        try {
+          await kaneoProjectApi.deleteTimeEntry.invoke({ entryId });
+          await mutateTimeEntries();
+        } catch (err) {
+          Message.error(kaneoErrorMessage(err));
+          throw err;
+        }
+      },
+    });
   };
 
   const deleteTask = () => {
@@ -176,7 +320,13 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
         <Tooltip content={t('projects.task.delete')}>
           <Button type='text' size='mini' status='danger' icon={<Delete size={15} />} onClick={deleteTask} />
         </Tooltip>
-        <Button type='text' size='mini' icon={<Close size={16} />} onClick={close} aria-label={t('projects.task.close')} />
+        <Button
+          type='text'
+          size='mini'
+          icon={<Close size={16} />}
+          onClick={close}
+          aria-label={t('projects.task.close')}
+        />
       </div>
 
       {loading && !task ? (
@@ -223,7 +373,12 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
             </label>
             <label className='flex flex-col gap-4px text-11px text-t-secondary'>
               {t('projects.task.assignee')}
-              <Select size='small' value={draft.userId} onChange={(value) => setDraft({ ...draft, userId: value })} allowClear>
+              <Select
+                size='small'
+                value={draft.userId}
+                onChange={(value) => setDraft({ ...draft, userId: value })}
+                allowClear
+              >
                 {members.map((member) => (
                   <Select.Option key={member.id} value={member.id}>
                     {member.name}
@@ -288,14 +443,44 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
                       <Button
                         type='text'
                         size='mini'
+                        icon={<Edit size={13} />}
+                        onClick={() => setEditingComment({ id: item.id, content: item.content })}
+                        aria-label={t('projects.task.editComment')}
+                      />
+                      <Button
+                        type='text'
+                        size='mini'
                         icon={<Delete size={13} />}
                         onClick={() => void deleteComment(item.id)}
                         aria-label={t('projects.task.deleteComment')}
                       />
                     </div>
-                    <div className='prose prose-sm max-w-none text-12px text-t-primary'>
-                      <MarkdownView>{item.content}</MarkdownView>
-                    </div>
+                    {editingComment?.id === item.id ? (
+                      <div className='flex flex-col gap-6px'>
+                        <Input.TextArea
+                          value={editingComment.content}
+                          onChange={(value) => setEditingComment({ ...editingComment, content: value })}
+                          autoSize={{ minRows: 2, maxRows: 8 }}
+                        />
+                        <div className='flex gap-6px'>
+                          <Button
+                            type='primary'
+                            size='mini'
+                            icon={<Check size={13} />}
+                            onClick={() => void saveComment()}
+                          >
+                            {t('projects.task.saveComment')}
+                          </Button>
+                          <Button size='mini' onClick={() => setEditingComment(null)}>
+                            {t('projects.task.cancel')}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className='prose prose-sm max-w-none text-12px text-t-primary'>
+                        <MarkdownView>{item.content}</MarkdownView>
+                      </div>
+                    )}
                   </div>
                 ))}
                 <div className='flex flex-col gap-6px'>
@@ -344,13 +529,66 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
                 </span>
               }
             >
-              <div className='flex flex-wrap gap-6px'>
-                {labels.length === 0 && <Empty description={t('projects.task.noLabels')} />}
-                {labels.map((label) => (
-                  <Tag key={label.id} style={{ backgroundColor: `${label.color}22`, color: label.color }}>
-                    {label.name}
-                  </Tag>
-                ))}
+              <div className='space-y-10px'>
+                <div className='flex flex-wrap gap-6px'>
+                  {labels.length === 0 && <Empty description={t('projects.task.noLabels')} />}
+                  {labels.map((label) => (
+                    <Tag
+                      key={label.id}
+                      closable
+                      onClose={() => void detachLabel(label)}
+                      style={{ backgroundColor: `${label.color}22`, color: label.color }}
+                    >
+                      {label.name}
+                    </Tag>
+                  ))}
+                </div>
+                {teamLabels.labels.some((label) => !labels.some((attached) => attached.id === label.id)) && (
+                  <div>
+                    <div className='mb-4px text-11px text-t-secondary'>{t('projects.task.addLabel')}</div>
+                    <div className='flex flex-wrap gap-6px'>
+                      {teamLabels.labels
+                        .filter((label) => !labels.some((attached) => attached.id === label.id))
+                        .map((label) => (
+                          <Tag
+                            key={label.id}
+                            className='cursor-pointer'
+                            onClick={() => void attachLabel(label)}
+                            style={{
+                              border: `1px dashed ${label.color}`,
+                              color: label.color,
+                              backgroundColor: 'transparent',
+                            }}
+                          >
+                            + {label.name}
+                          </Tag>
+                        ))}
+                    </div>
+                  </div>
+                )}
+                <div className='flex flex-wrap items-center gap-6px'>
+                  <Input
+                    size='small'
+                    value={labelDraft.name}
+                    onChange={(value) => setLabelDraft({ ...labelDraft, name: value })}
+                    placeholder={t('projects.task.labelName')}
+                    className='w-160px'
+                  />
+                  <ColorPicker
+                    size='small'
+                    mode='single'
+                    value={labelDraft.color}
+                    onChange={(value) =>
+                      setLabelDraft({
+                        ...labelDraft,
+                        color: typeof value === 'string' ? value : labelDraft.color,
+                      })
+                    }
+                  />
+                  <Button size='small' icon={<Plus size={13} />} onClick={() => void createLabel()}>
+                    {t('projects.task.addLabel')}
+                  </Button>
+                </div>
               </div>
             </Tabs.TabPane>
             <Tabs.TabPane
@@ -364,13 +602,78 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
               <div className='space-y-8px'>
                 {timeEntries.length === 0 && <Empty description={t('projects.task.noTimeEntries')} />}
                 {timeEntries.map((entry) => (
-                  <div key={entry.id} className='flex items-center gap-8px rounded-6px bg-[var(--color-fill-1)] px-8px py-5px text-11px'>
-                    <span className='text-t-primary'>
-                      {formatDateTime(entry.startTime, i18n.language)} →{' '}
-                      {entry.endTime ? formatDateTime(entry.endTime, i18n.language) : t('projects.time.running')}
-                    </span>
-                    <div className='flex-1' />
-                    {entry.description && <span className='truncate text-t-secondary'>{entry.description}</span>}
+                  <div key={entry.id} className='rounded-6px bg-[var(--color-fill-1)] px-8px py-5px text-11px'>
+                    {editingTime?.id === entry.id ? (
+                      <div className='flex flex-col gap-6px'>
+                        <div className='grid grid-cols-2 gap-6px'>
+                          <Input
+                            size='small'
+                            type='datetime-local'
+                            value={editingTime.start}
+                            onChange={(value) => setEditingTime({ ...editingTime, start: value })}
+                          />
+                          <Input
+                            size='small'
+                            type='datetime-local'
+                            value={editingTime.end}
+                            onChange={(value) => setEditingTime({ ...editingTime, end: value })}
+                          />
+                        </div>
+                        <Input
+                          size='small'
+                          value={editingTime.description}
+                          onChange={(value) => setEditingTime({ ...editingTime, description: value })}
+                          placeholder={t('projects.time.description')}
+                        />
+                        <div className='flex gap-6px'>
+                          <Button
+                            type='primary'
+                            size='mini'
+                            icon={<Check size={13} />}
+                            onClick={() => void saveTimeEntry()}
+                          >
+                            {t('projects.time.save')}
+                          </Button>
+                          <Button size='mini' onClick={() => setEditingTime(null)}>
+                            {t('projects.task.cancel')}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className='flex items-center gap-8px'>
+                        <span className='text-t-primary'>
+                          {formatDateTime(entry.startTime, i18n.language)} →{' '}
+                          {entry.endTime ? formatDateTime(entry.endTime, i18n.language) : t('projects.time.running')}
+                        </span>
+                        <div className='flex-1' />
+                        {entry.description && (
+                          <span className='max-w-140px truncate text-t-secondary'>{entry.description}</span>
+                        )}
+                        {!entry.endTime && (
+                          <Button
+                            type='text'
+                            size='mini'
+                            icon={<Check size={13} />}
+                            aria-label={t('projects.time.stop')}
+                            onClick={() => void stopTimeEntry(entry)}
+                          />
+                        )}
+                        <Button
+                          type='text'
+                          size='mini'
+                          icon={<Edit size={13} />}
+                          aria-label={t('projects.time.edit')}
+                          onClick={() => startEditingTime(entry)}
+                        />
+                        <Button
+                          type='text'
+                          size='mini'
+                          icon={<Delete size={13} />}
+                          aria-label={t('projects.time.delete')}
+                          onClick={() => void deleteTimeEntry(entry.id)}
+                        />
+                      </div>
+                    )}
                   </div>
                 ))}
                 <div className='mt-8px grid grid-cols-2 gap-6px'>
@@ -405,7 +708,13 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
 
       <div className='flex items-center justify-end gap-8px border-t border-solid border-[var(--color-border-2)] px-16px py-10px'>
         <Button onClick={close}>{t('projects.task.cancel')}</Button>
-        <Button type='primary' icon={<Check size={14} />} loading={saving} disabled={!dirty} onClick={() => void save()}>
+        <Button
+          type='primary'
+          icon={<Check size={14} />}
+          loading={saving}
+          disabled={!dirty}
+          onClick={() => void save()}
+        >
           {t('projects.task.save')}
         </Button>
       </div>

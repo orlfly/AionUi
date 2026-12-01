@@ -58,12 +58,8 @@ const TimelineView: React.FC<TimelineViewProps> = ({ board, onOpenTask }) => {
         <div className='w-260px shrink-0'>{t('projects.timeline.task')}</div>
         <div className='relative flex-1'>
           <div className='flex justify-between'>
-            <span>
-              {new Intl.DateTimeFormat(i18n.language, { month: 'short', day: 'numeric' }).format(rangeStart)}
-            </span>
-            <span>
-              {new Intl.DateTimeFormat(i18n.language, { month: 'short', day: 'numeric' }).format(rangeEnd)}
-            </span>
+            <span>{new Intl.DateTimeFormat(i18n.language, { month: 'short', day: 'numeric' }).format(rangeStart)}</span>
+            <span>{new Intl.DateTimeFormat(i18n.language, { month: 'short', day: 'numeric' }).format(rangeEnd)}</span>
           </div>
         </div>
       </div>
@@ -88,9 +84,15 @@ const TimelineView: React.FC<TimelineViewProps> = ({ board, onOpenTask }) => {
 
           {dated.map(({ task, start, end }) => {
             const offset = Math.max(0, Math.round((startOfDay(start).getTime() - rangeStart.getTime()) / 86_400_000));
-            const span = Math.max(1, Math.round((startOfDay(end).getTime() - startOfDay(start).getTime()) / 86_400_000) + 1);
+            const span = Math.max(
+              1,
+              Math.round((startOfDay(end).getTime() - startOfDay(start).getTime()) / 86_400_000) + 1
+            );
             return (
-              <div key={task.id} className='flex items-center border-b border-solid border-[var(--color-border-2)] py-6px'>
+              <div
+                key={task.id}
+                className='flex items-center border-b border-solid border-[var(--color-border-2)] py-6px'
+              >
                 <button
                   type='button'
                   className='w-260px shrink-0 truncate border-0 bg-transparent p-0 text-left text-12px text-t-primary hover:text-[rgb(var(--primary-6))]'

@@ -15,8 +15,7 @@ export const useKaneoService = () => {
     isElectron ? 'kaneo-service.status' : null,
     () => ipcBridge.kaneoService.status.invoke(),
     {
-      refreshInterval: (latest) =>
-        latest?.state === 'starting' || latest?.state === 'stopping' ? 1_000 : 5_000,
+      refreshInterval: (latest) => (latest?.state === 'starting' || latest?.state === 'stopping' ? 1_000 : 5_000),
       shouldRetryOnError: false,
     }
   );

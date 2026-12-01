@@ -5,8 +5,8 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { Avatar, Button, Empty, Spin, Tag, Tooltip } from '@arco-design/web-react';
-import { Plus } from '@icon-park/react';
+import { Avatar, Button, Dropdown, Empty, Menu, Spin, Tag, Tooltip } from '@arco-design/web-react';
+import { More, Plus } from '@icon-park/react';
 import { useTranslation } from 'react-i18next';
 import {
   DndContext,
@@ -67,8 +67,10 @@ const BoardView: React.FC<BoardViewProps> = ({ board, loading, onOpenTask, onMov
             column={column}
             projectSlug={projectSlug}
             locale={i18n.language}
+            columns={board.columns}
             onOpenTask={onOpenTask}
             onAddTask={() => onAddTask(column.slug)}
+            onMoveTask={onMoveTask}
           />
         ))}
         {board.columns.length === 0 && (
@@ -88,7 +90,9 @@ const BoardView: React.FC<BoardViewProps> = ({ board, loading, onOpenTask, onMov
             task={activeTask}
             projectSlug={projectSlug}
             locale={i18n.language}
+            columns={board.columns}
             onOpen={() => undefined}
+            onMove={() => undefined}
             overlay
           />
         ) : null}
@@ -101,11 +105,21 @@ type BoardColumnProps = {
   column: KaneoBoard['columns'][number];
   projectSlug: string;
   locale: string;
+  columns: KaneoBoard['columns'];
   onOpenTask: (taskId: string) => void;
   onAddTask: () => void;
+  onMoveTask: (taskId: string, status: string) => Promise<void>;
 };
 
-const BoardColumn: React.FC<BoardColumnProps> = ({ column, projectSlug, locale, onOpenTask, onAddTask }) => {
+const BoardColumn: React.FC<BoardColumnProps> = ({
+  column,
+  projectSlug,
+  locale,
+  columns,
+  onOpenTask,
+  onAddTask,
+  onMoveTask,
+}) => {
   const { t } = useTranslation();
   const { setNodeRef, isOver } = useDroppable({ id: column.slug });
 
@@ -139,7 +153,9 @@ const BoardColumn: React.FC<BoardColumnProps> = ({ column, projectSlug, locale, 
             task={task}
             projectSlug={projectSlug}
             locale={locale}
+            columns={columns}
             onOpen={() => onOpenTask(task.id)}
+            onMove={(status) => void onMoveTask(task.id, status)}
           />
         ))}
         {isOver && <div className='h-40px rounded-8px border border-dashed border-[var(--color-primary-light-4)]' />}
@@ -157,8 +173,10 @@ const DraggableTask: React.FC<{
   task: KaneoTask;
   projectSlug: string;
   locale: string;
+  columns: KaneoBoard['columns'];
   onOpen: () => void;
-}> = ({ task, projectSlug, locale, onOpen }) => {
+  onMove: (status: string) => void;
+}> = ({ task, projectSlug, locale, columns, onOpen, onMove }) => {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: task.id });
   const style: React.CSSProperties = transform
     ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
@@ -176,7 +194,14 @@ const DraggableTask: React.FC<{
         onOpen();
       }}
     >
-      <TaskCard task={task} projectSlug={projectSlug} locale={locale} onOpen={onOpen} />
+      <TaskCard
+        task={task}
+        projectSlug={projectSlug}
+        locale={locale}
+        columns={columns}
+        onOpen={onOpen}
+        onMove={onMove}
+      />
     </div>
   );
 };
@@ -185,12 +210,15 @@ const TaskCard: React.FC<{
   task: KaneoTask;
   projectSlug: string;
   locale: string;
+  columns: KaneoBoard['columns'];
   onOpen: () => void;
+  onMove: (status: string) => void;
   overlay?: boolean;
-}> = ({ task, projectSlug, locale, onOpen, overlay }) => {
+}> = ({ task, projectSlug, locale, columns, onOpen, onMove, overlay }) => {
   const { t } = useTranslation();
   const overdue = isOverdue(task.dueDate);
   const dueSoon = !overdue && isDueSoon(task.dueDate);
+  const otherColumns = columns.filter((column) => column.slug !== task.status);
   return (
     <div
       className={`cursor-grab rounded-10px border border-solid border-[var(--color-border-2)] bg-[var(--color-bg-2)] p-10px shadow-sm transition-shadow hover:shadow-md ${
@@ -234,6 +262,32 @@ const TaskCard: React.FC<{
           </span>
         )}
         <div className='flex-1' />
+        {!overlay && otherColumns.length > 0 && (
+          <div onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
+            <Dropdown
+              trigger='click'
+              position='br'
+              droplist={
+                <Menu onClickMenuItem={(key) => onMove(key)}>
+                  <Menu.Item key='__label__' disabled>
+                    {t('projects.board.moveTo')}
+                  </Menu.Item>
+                  {otherColumns.map((column) => (
+                    <Menu.Item key={column.slug}>{column.name}</Menu.Item>
+                  ))}
+                </Menu>
+              }
+            >
+              <Button
+                type='text'
+                size='mini'
+                icon={<More size={13} />}
+                aria-label={t('projects.board.moveTask')}
+                title={t('projects.board.moveTask')}
+              />
+            </Dropdown>
+          </div>
+        )}
         {task.assigneeName && (
           <Tooltip content={task.assigneeName}>
             <Avatar size={20} style={{ backgroundColor: 'rgb(var(--primary-6))' }}>

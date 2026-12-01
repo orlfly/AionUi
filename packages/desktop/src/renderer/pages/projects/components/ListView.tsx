@@ -4,22 +4,73 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useMemo } from 'react';
-import { Avatar, Empty, Select, Table, Tag } from '@arco-design/web-react';
+import React, { useMemo, useState } from 'react';
+import { Avatar, Button, Empty, Message, Modal, Select, Table, Tag } from '@arco-design/web-react';
+import { Delete, Export } from '@icon-park/react';
 import { useTranslation } from 'react-i18next';
-import type { KaneoBoard, KaneoTask } from '@/common/types/kaneoProjects';
+import type { KaneoBoard, KaneoBulkTaskInput, KaneoMember, KaneoTask } from '@/common/types/kaneoProjects';
 import { formatShortDate, isOverdue } from '../utils/dates';
 import { PRIORITIES, priorityColor, priorityTranslationKey, taskDisplayKey } from '../utils/tasks';
+import { csvFilename, downloadCsv, tasksToCsv } from '../utils/csv';
 
 type ListViewProps = {
   board: KaneoBoard;
+  members: KaneoMember[];
   onOpenTask: (taskId: string) => void;
-  onUpdateTask: (taskId: string, patch: { status?: string; priority?: string }) => Promise<void>;
+  onUpdateTask: (
+    taskId: string,
+    patch: { status?: string; priority?: string; userId?: string | null }
+  ) => Promise<void>;
+  onBulkTasks: (input: KaneoBulkTaskInput) => Promise<void>;
 };
 
-const ListView: React.FC<ListViewProps> = ({ board, onOpenTask, onUpdateTask }) => {
+const ListView: React.FC<ListViewProps> = ({ board, members, onOpenTask, onUpdateTask, onBulkTasks }) => {
   const { t, i18n } = useTranslation();
+  const [selected, setSelected] = useState<string[]>([]);
   const rows = useMemo(() => board.columns.flatMap((column) => column.tasks), [board.columns]);
+  const selectedRows = useMemo(() => rows.filter((task) => selected.includes(task.id)), [rows, selected]);
+  const columnNames = useMemo(
+    () => new Map(board.columns.map((column) => [column.slug, column.name])),
+    [board.columns]
+  );
+
+  const runBulk = async (input: Omit<KaneoBulkTaskInput, 'taskIds'>) => {
+    if (!selected.length) return;
+    await onBulkTasks({ taskIds: selected, ...input });
+    setSelected([]);
+  };
+
+  const exportTasks = () => {
+    const list = selectedRows.length ? selectedRows : rows;
+    const csv = tasksToCsv(list, {
+      projectSlug: board.project.slug,
+      locale: i18n.language,
+      statusName: (slug) => columnNames.get(slug) ?? slug,
+      priorityName: (priority) => t(priorityTranslationKey(priority)),
+      headers: {
+        key: t('projects.task.key'),
+        title: t('projects.task.title'),
+        status: t('projects.task.status'),
+        priority: t('projects.task.priority'),
+        assignee: t('projects.task.assignee'),
+        startDate: t('projects.task.startDate'),
+        dueDate: t('projects.task.dueDate'),
+        labels: t('projects.task.labels'),
+        created: t('projects.list.sortCreated'),
+      },
+    });
+    downloadCsv(csvFilename(board.project.slug), csv);
+    Message.success(t('projects.list.exported', { count: list.length }));
+  };
+
+  const confirmDelete = () => {
+    Modal.confirm({
+      title: t('projects.list.bulkDelete'),
+      content: t('projects.list.bulkDeleteConfirm', { count: selected.length }),
+      okButtonProps: { status: 'danger' },
+      onOk: () => runBulk({ operation: 'delete' }),
+    });
+  };
 
   const columns = [
     {
@@ -88,17 +139,26 @@ const ListView: React.FC<ListViewProps> = ({ board, onOpenTask, onUpdateTask }) 
       title: t('projects.task.assignee'),
       dataIndex: 'assigneeName',
       width: 150,
-      render: (_: unknown, task: KaneoTask) =>
-        task.assigneeName ? (
-          <span className='inline-flex items-center gap-6px'>
-            <Avatar size={20} style={{ backgroundColor: 'rgb(var(--primary-6))' }}>
-              {task.assigneeName.slice(0, 1).toUpperCase()}
-            </Avatar>
-            <span className='truncate text-12px'>{task.assigneeName}</span>
-          </span>
-        ) : (
-          <span className='text-12px text-t-tertiary'>{t('projects.task.unassigned')}</span>
-        ),
+      render: (_: unknown, task: KaneoTask) => (
+        <Select
+          size='mini'
+          value={task.assigneeId ?? '__none__'}
+          onChange={(value) => void onUpdateTask(task.id, { userId: value === '__none__' ? null : value })}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <Select.Option value='__none__'>{t('projects.task.unassigned')}</Select.Option>
+          {members.map((member) => (
+            <Select.Option key={member.id} value={member.id}>
+              <span className='inline-flex items-center gap-6px'>
+                <Avatar size={18} style={{ backgroundColor: 'rgb(var(--primary-6))' }}>
+                  {member.name.slice(0, 1).toUpperCase()}
+                </Avatar>
+                <span className='truncate'>{member.name}</span>
+              </span>
+            </Select.Option>
+          ))}
+        </Select>
+      ),
     },
     {
       title: t('projects.task.dueDate'),
@@ -137,20 +197,89 @@ const ListView: React.FC<ListViewProps> = ({ board, onOpenTask, onUpdateTask }) 
   }
 
   return (
-    <div className='h-full min-h-0 overflow-auto px-20px py-16px md:px-32px'>
-      <Table
-        rowKey='id'
-        columns={columns}
-        data={rows}
-        pagination={false}
-        stripe
-        border={false}
-        scroll={{ x: 900 }}
-        onRow={(record) => ({
-          onClick: () => onOpenTask(record.id),
-          style: { cursor: 'pointer' },
-        })}
-      />
+    <div className='flex h-full min-h-0 flex-col'>
+      <div className='flex flex-wrap items-center gap-8px px-20px py-8px md:px-32px'>
+        {selected.length > 0 ? (
+          <>
+            <span className='text-12px text-t-secondary'>
+              {t('projects.list.selected', { count: selected.length })}
+            </span>
+            <Select
+              size='small'
+              placeholder={t('projects.list.bulkStatus')}
+              value={undefined}
+              onChange={(value) => void runBulk({ operation: 'updateStatus', value })}
+              className='w-130px'
+            >
+              {board.columns.map((column) => (
+                <Select.Option key={column.slug} value={column.slug}>
+                  {column.name}
+                </Select.Option>
+              ))}
+            </Select>
+            <Select
+              size='small'
+              placeholder={t('projects.list.bulkPriority')}
+              value={undefined}
+              onChange={(value) => void runBulk({ operation: 'updatePriority', value })}
+              className='w-130px'
+            >
+              {PRIORITIES.map((priority) => (
+                <Select.Option key={priority} value={priority}>
+                  {t(priorityTranslationKey(priority))}
+                </Select.Option>
+              ))}
+            </Select>
+            <Select
+              size='small'
+              placeholder={t('projects.list.bulkAssignee')}
+              value={undefined}
+              onChange={(value) =>
+                void runBulk({ operation: 'updateAssignee', value: value === '__none__' ? null : value })
+              }
+              className='w-150px'
+            >
+              <Select.Option value='__none__'>{t('projects.task.unassigned')}</Select.Option>
+              {members.map((member) => (
+                <Select.Option key={member.id} value={member.id}>
+                  {member.name}
+                </Select.Option>
+              ))}
+            </Select>
+            <Button size='small' status='danger' icon={<Delete size={13} />} onClick={confirmDelete}>
+              {t('projects.list.bulkDelete')}
+            </Button>
+            <Button size='small' type='text' onClick={() => setSelected([])}>
+              {t('projects.filters.clear')}
+            </Button>
+          </>
+        ) : (
+          <span className='text-12px text-t-tertiary'>{t('projects.list.selectHint')}</span>
+        )}
+        <div className='flex-1' />
+        <Button size='small' icon={<Export size={13} />} onClick={exportTasks}>
+          {t('projects.list.export')}
+        </Button>
+      </div>
+      <div className='min-h-0 flex-1 overflow-auto px-20px pb-16px md:px-32px'>
+        <Table
+          rowKey='id'
+          columns={columns}
+          data={rows}
+          pagination={false}
+          stripe
+          border={false}
+          scroll={{ x: 900 }}
+          rowSelection={{
+            selectedRowKeys: selected,
+            onChange: (keys) => setSelected(keys as string[]),
+          }}
+          onRow={(record) => ({
+            onClick: () => onOpenTask(record.id),
+            style: { cursor: 'pointer' },
+          })}
+        />
+      </div>
     </div>
   );
 };

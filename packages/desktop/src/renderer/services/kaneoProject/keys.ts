@@ -11,12 +11,13 @@ export const kaneoKeys = {
   teamLabels: (teamId: string) => ['kaneo', 'labels', teamId] as const,
   projects: (teamId?: string | null, includeArchived?: boolean) =>
     ['kaneo', 'projects', teamId ?? 'default', includeArchived ? 'archived' : 'active'] as const,
-  board: (projectId: string) => ['kaneo', 'board', projectId] as const,
+  board: (projectId: string, query?: string) => ['kaneo', 'board', projectId, query ?? ''] as const,
   task: (taskId: string) => ['kaneo', 'task', taskId] as const,
   comments: (taskId: string) => ['kaneo', 'comments', taskId] as const,
   activity: (taskId: string) => ['kaneo', 'activity', taskId] as const,
   taskLabels: (taskId: string) => ['kaneo', 'task-labels', taskId] as const,
   timeEntries: (taskId: string) => ['kaneo', 'time-entries', taskId] as const,
   notifications: () => ['kaneo', 'notifications'] as const,
+  unreadNotifications: () => ['kaneo', 'notifications', 'unread'] as const,
   search: (query: string) => ['kaneo', 'search', query] as const,
 };

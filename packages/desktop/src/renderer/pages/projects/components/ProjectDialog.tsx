@@ -79,7 +79,10 @@ const ProjectDialog: React.FC<ProjectDialogProps> = ({
           <Input placeholder={t('projects.form.namePlaceholder')} maxLength={80} showWordLimit />
         </Form.Item>
         <Form.Item label={t('projects.form.description')} field='description'>
-          <Input.TextArea placeholder={t('projects.form.descriptionPlaceholder')} autoSize={{ minRows: 3, maxRows: 6 }} />
+          <Input.TextArea
+            placeholder={t('projects.form.descriptionPlaceholder')}
+            autoSize={{ minRows: 3, maxRows: 6 }}
+          />
         </Form.Item>
         <div className='grid grid-cols-2 gap-12px'>
           <Form.Item label={t('projects.form.icon')} field='icon'>

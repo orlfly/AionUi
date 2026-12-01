@@ -6,7 +6,13 @@
 
 import useSWR from 'swr';
 import { kaneoKeys, kaneoProjectApi } from '@renderer/services/kaneoProject';
-import type { KaneoActivity, KaneoComment, KaneoLabel, KaneoTaskDetail, KaneoTimeEntry } from '@/common/types/kaneoProjects';
+import type {
+  KaneoActivity,
+  KaneoComment,
+  KaneoLabel,
+  KaneoTaskDetail,
+  KaneoTimeEntry,
+} from '@/common/types/kaneoProjects';
 
 export const useTaskDetail = (taskId?: string | null) => {
   const task = useSWR(taskId ? kaneoKeys.task(taskId) : null, () => kaneoProjectApi.task.invoke({ taskId: taskId! }));

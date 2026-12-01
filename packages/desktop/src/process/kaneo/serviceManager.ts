@@ -40,6 +40,7 @@ class KaneoServiceManager {
 
   getStatus(): KaneoServiceStatus {
     return {
+      packaged: process.env.IS_PACKAGED === 'true',
       state: this.state,
       baseUrl: this.baseUrl(),
       checkout: this.checkout(),

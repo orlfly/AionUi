@@ -85,14 +85,19 @@ The renderer calls `/api/kaneo/*`; AionCore forwards only the allowlisted operat
 - `GET /api/kaneo/projects/{id}/board`
 - `POST /api/kaneo/projects/{id}/tasks`
 - `GET/PATCH/DELETE /api/kaneo/tasks/{id}`
+- `PATCH /api/kaneo/tasks/bulk`
 - `POST /api/kaneo/tasks/{id}/move`
+- `GET /api/kaneo/events` (SSE)
 - Comments, labels, activity, notifications, time entries, and search.
 
 See the change design for the full mapping: `openspec/changes/integrate-kaneo-project-management/design.md`.
 
 ## Behaviour notes
 
-- **Realtime** currently uses SWR focus/reconnect/interval revalidation. The event contract is reserved for a follow-up SSE milestone.
+- **Realtime**: Kaneo exposes changes through an internal emitter rather than an HTTP event channel, so AionCore's `/api/kaneo/events` stream reports `degraded` and relays notification snapshots every 15 seconds. The renderer keeps using SWR focus/reconnect/interval revalidation (board 20 s, notifications 30 s), so the UI does not depend on the stream.
+- **Views** include board, list, calendar (month/week), and timeline. The list view supports inline status/priority/assignee edits, bulk actions, and CSV export of the selected or filtered set.
+- **Filters** for status, priority, assignee, and date range are sent to Kaneo; text search and label filters are applied to the loaded board because Kaneo's task list endpoint does not accept them. Filters persist per project.
+- **Labels** can be created and reviewed from the label drawer in the project header and attached or detached from task detail.
 - **Task descriptions**: Kaneo rejects API-key-created descriptions without an Acceptance Criteria section. The UI and AionCore both add a minimal section when one is missing at creation time; edit the description afterwards to replace it.
 - **Dates** are stored as calendar dates, sent to Kaneo at midnight UTC, and parsed without timezone conversion to avoid drift.
 - **Feature flag**: `KANEO_PROJECTS_ENABLED` in `packages/desktop/src/common/config/constants.ts` hides the routes and nav when disabled.

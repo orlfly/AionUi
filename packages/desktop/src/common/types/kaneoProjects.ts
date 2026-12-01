@@ -175,6 +175,10 @@ export type KaneoNotification = {
   content?: string | null;
   taskId?: string | null;
   projectId?: string | null;
+  isRead?: boolean;
+  resourceId?: string | null;
+  resourceType?: string | null;
+  eventData?: { projectId?: string | null; taskId?: string | null } | null;
   read: boolean;
   createdAt: string;
 };
@@ -244,4 +248,37 @@ export type KaneoUpdateTaskInput = {
   startDate?: string | null;
   dueDate?: string | null;
   userId?: string | null;
+};
+
+/** Operations accepted by Kaneo's single-request bulk task endpoint. */
+export type KaneoBulkOperation =
+  | 'updateStatus'
+  | 'updatePriority'
+  | 'updateAssignee'
+  | 'delete'
+  | 'addLabel'
+  | 'removeLabel'
+  | 'updateDueDate';
+
+export type KaneoBulkTaskInput = {
+  taskIds: string[];
+  operation: KaneoBulkOperation;
+  /** Unused by `delete`; `null` clears an assignee or due date. */
+  value?: string | null;
+};
+
+export type KaneoDueFilter = 'any' | 'overdue' | 'week' | 'month';
+
+export type KaneoSortBy = 'position' | 'createdAt' | 'priority' | 'dueDate' | 'title' | 'number';
+
+/** Filters persisted per project and translated into board query parameters. */
+export type KaneoTaskFilters = {
+  search: string;
+  status: string;
+  priority: string;
+  assigneeId: string;
+  labelId: string;
+  due: KaneoDueFilter;
+  sortBy: KaneoSortBy;
+  sortOrder: 'asc' | 'desc';
 };

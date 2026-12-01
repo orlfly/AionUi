@@ -6,12 +6,16 @@
 
 import useSWR from 'swr';
 import { kaneoKeys, kaneoProjectApi } from '@renderer/services/kaneoProject';
-import type { KaneoProject, KaneoProjectList, KaneoTeam } from '@/common/types/kaneoProjects';
+import type { KaneoLabel, KaneoProject, KaneoProjectList, KaneoTeam } from '@/common/types/kaneoProjects';
 
 export const useKaneoTeams = (enabled = true) => {
-  const { data, error, isLoading, mutate } = useSWR(enabled ? kaneoKeys.teams() : null, () => kaneoProjectApi.teams.invoke(), {
-    revalidateOnFocus: false,
-  });
+  const { data, error, isLoading, mutate } = useSWR(
+    enabled ? kaneoKeys.teams() : null,
+    () => kaneoProjectApi.teams.invoke(),
+    {
+      revalidateOnFocus: false,
+    }
+  );
   return {
     teams: (data ?? []) as KaneoTeam[],
     loading: isLoading,
@@ -35,11 +39,17 @@ export const useKaneoProjects = (teamId?: string | null, includeArchived = false
 };
 
 export const useKaneoMembers = (teamId?: string | null, enabled = true) => {
-  const { data, error, isLoading } = useSWR(
-    enabled && teamId ? kaneoKeys.members(teamId) : null,
-    () => kaneoProjectApi.members.invoke({ teamId: teamId! })
+  const { data, error, isLoading } = useSWR(enabled && teamId ? kaneoKeys.members(teamId) : null, () =>
+    kaneoProjectApi.members.invoke({ teamId: teamId! })
   );
   return { members: data ?? [], loading: isLoading, error };
+};
+
+export const useKaneoTeamLabels = (teamId?: string | null, enabled = true) => {
+  const { data, error, isLoading, mutate } = useSWR(enabled && teamId ? kaneoKeys.teamLabels(teamId) : null, () =>
+    kaneoProjectApi.teamLabels.invoke({ teamId: teamId! })
+  );
+  return { labels: (data ?? []) as KaneoLabel[], loading: isLoading, error, refresh: mutate };
 };
 
 export type { KaneoProjectList };

@@ -29,6 +29,15 @@ export const toDateInputValue = (value?: string | null): string => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
 
+/** `YYYY-MM-DDTHH:mm` for an `<input type="datetime-local">`. */
+export const toDateTimeInputValue = (value?: string | null): string => {
+  const date = parseKaneoDate(value);
+  if (!date) return '';
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(
+    date.getMinutes()
+  )}`;
+};
+
 /** Convert a date input value to an ISO timestamp Kaneo accepts. */
 export const toKaneoDate = (value?: string | null): string | undefined => {
   if (!value) return undefined;

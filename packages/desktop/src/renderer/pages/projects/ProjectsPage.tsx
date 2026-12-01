@@ -27,6 +27,7 @@ import { useKaneoStatus } from './hooks/useKaneoStatus';
 import { useKaneoProjects, useKaneoTeams } from './hooks/useKaneoProjects';
 import ConnectionPanel from './components/ConnectionPanel';
 import ProjectDialog, { type ProjectFormValues } from './components/ProjectDialog';
+import NotificationBell from './components/NotificationBell';
 
 const ProjectsPage: React.FC = () => {
   const { t } = useTranslation();
@@ -42,11 +43,12 @@ const ProjectsPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
 
   const activeTeamId = teamId ?? status?.teamId ?? teams.find((team) => team.isDefault)?.id ?? teams[0]?.id;
-  const { projects, loading, error, refresh: refreshProjects } = useKaneoProjects(
-    activeTeamId,
-    includeArchived,
-    Boolean(linked)
-  );
+  const {
+    projects,
+    loading,
+    error,
+    refresh: refreshProjects,
+  } = useKaneoProjects(activeTeamId, includeArchived, Boolean(linked));
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -173,6 +175,7 @@ const ProjectsPage: React.FC = () => {
             <Switch size='small' checked={includeArchived} onChange={setIncludeArchived} />
             {t('projects.list.showArchived')}
           </label>
+          <NotificationBell enabled={Boolean(linked)} />
           <Button
             icon={<Refresh size={14} />}
             onClick={() => void refreshProjects()}

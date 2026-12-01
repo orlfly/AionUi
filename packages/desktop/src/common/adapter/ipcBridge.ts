@@ -99,6 +99,7 @@ import type { Theme } from '@/common/theme/types';
 import type { AttachFolderRequest, ProjectDetailDto, ProjectEntryDto } from '@/common/types/project';
 import type {
   KaneoBoard,
+  KaneoBulkTaskInput,
   KaneoComment,
   KaneoCreateProjectInput,
   KaneoCreateTaskInput,
@@ -2592,19 +2593,15 @@ const kaneoId = (value: string): string => encodeURIComponent(value);
 export const kaneoProjects = {
   status: httpGet<KaneoLinkStatus>('/api/kaneo/status'),
   autoLink: httpPost<KaneoLinkStatus>('/api/kaneo/link'),
-  manualLink: httpPost<KaneoLinkStatus, { identifier: string; password: string }>(
-    '/api/kaneo/link/manual',
-    (p) => ({ identifier: p.identifier, password: p.password })
-  ),
+  manualLink: httpPost<KaneoLinkStatus, { identifier: string; password: string }>('/api/kaneo/link/manual', (p) => ({
+    identifier: p.identifier,
+    password: p.password,
+  })),
   unlink: httpDelete<boolean>('/api/kaneo/link'),
 
   teams: httpGet<KaneoTeam[]>('/api/kaneo/teams'),
-  members: httpGet<KaneoMember[], { teamId: string }>(
-    (p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/members`
-  ),
-  teamLabels: httpGet<KaneoLabel[], { teamId: string }>(
-    (p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/labels`
-  ),
+  members: httpGet<KaneoMember[], { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/members`),
+  teamLabels: httpGet<KaneoLabel[], { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/labels`),
 
   projects: httpGet<KaneoProjectList, { teamId?: string; includeArchived?: boolean }>((p) => {
     const query = new URLSearchParams();
@@ -2627,9 +2624,7 @@ export const kaneoProjects = {
   unarchiveProject: httpPost<unknown, { projectId: string }>(
     (p) => `/api/kaneo/projects/${kaneoId(p.projectId)}/unarchive`
   ),
-  deleteProject: httpDelete<unknown, { projectId: string }>(
-    (p) => `/api/kaneo/projects/${kaneoId(p.projectId)}`
-  ),
+  deleteProject: httpDelete<unknown, { projectId: string }>((p) => `/api/kaneo/projects/${kaneoId(p.projectId)}`),
 
   board: httpGet<KaneoBoard, { projectId: string; query?: string }>((p) => {
     const suffix = p?.query ? `?${p.query}` : '';
@@ -2655,11 +2650,10 @@ export const kaneoProjects = {
     (p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}/move`,
     (p) => ({ status: p.status })
   ),
+  bulkTasks: httpPatch<unknown, KaneoBulkTaskInput>('/api/kaneo/tasks/bulk', (p) => p),
   deleteTask: httpDelete<unknown, { taskId: string }>((p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}`),
 
-  comments: httpGet<KaneoComment[], { taskId: string }>(
-    (p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}/comments`
-  ),
+  comments: httpGet<KaneoComment[], { taskId: string }>((p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}/comments`),
   createComment: httpPost<KaneoComment, { taskId: string; content: string }>(
     (p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}/comments`,
     (p) => ({ content: p.content })
@@ -2668,13 +2662,9 @@ export const kaneoProjects = {
     (p) => `/api/kaneo/comments/${kaneoId(p.commentId)}`,
     (p) => ({ content: p.content })
   ),
-  deleteComment: httpDelete<unknown, { commentId: string }>(
-    (p) => `/api/kaneo/comments/${kaneoId(p.commentId)}`
-  ),
+  deleteComment: httpDelete<unknown, { commentId: string }>((p) => `/api/kaneo/comments/${kaneoId(p.commentId)}`),
 
-  taskLabels: httpGet<KaneoLabel[], { taskId: string }>(
-    (p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}/labels`
-  ),
+  taskLabels: httpGet<KaneoLabel[], { taskId: string }>((p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}/labels`),
   createLabel: httpPost<KaneoLabel, { name: string; color: string; teamId: string; taskId?: string }>(
     '/api/kaneo/labels',
     (p) => p
@@ -2683,13 +2673,9 @@ export const kaneoProjects = {
     (p) => `/api/kaneo/labels/${kaneoId(p.labelId)}/task`,
     (p) => ({ taskId: p.taskId })
   ),
-  detachLabel: httpDelete<unknown, { labelId: string }>(
-    (p) => `/api/kaneo/labels/${kaneoId(p.labelId)}/task`
-  ),
+  detachLabel: httpDelete<unknown, { labelId: string }>((p) => `/api/kaneo/labels/${kaneoId(p.labelId)}/task`),
 
-  activity: httpGet<unknown[], { taskId: string }>(
-    (p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}/activity`
-  ),
+  activity: httpGet<unknown[], { taskId: string }>((p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}/activity`),
   notifications: httpGet<KaneoNotification[]>('/api/kaneo/notifications'),
   readNotification: httpPatch<unknown, { notificationId: string }>(
     (p) => `/api/kaneo/notifications/${kaneoId(p.notificationId)}/read`
@@ -2700,10 +2686,10 @@ export const kaneoProjects = {
   timeEntries: httpGet<KaneoTimeEntry[], { taskId: string }>(
     (p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}/time-entries`
   ),
-  createTimeEntry: httpPost<KaneoTimeEntry, { taskId: string; startTime: string; endTime?: string; description?: string }>(
-    '/api/kaneo/time-entries',
-    (p) => p
-  ),
+  createTimeEntry: httpPost<
+    KaneoTimeEntry,
+    { taskId: string; startTime: string; endTime?: string; description?: string }
+  >('/api/kaneo/time-entries', (p) => p),
   updateTimeEntry: httpPut<KaneoTimeEntry, { entryId: string } & Record<string, unknown>>(
     (p) => `/api/kaneo/time-entries/${kaneoId(p.entryId)}`,
     (p) => {
@@ -2711,9 +2697,7 @@ export const kaneoProjects = {
       return body;
     }
   ),
-  deleteTimeEntry: httpDelete<unknown, { entryId: string }>(
-    (p) => `/api/kaneo/time-entries/${kaneoId(p.entryId)}`
-  ),
+  deleteTimeEntry: httpDelete<unknown, { entryId: string }>((p) => `/api/kaneo/time-entries/${kaneoId(p.entryId)}`),
 
   search: httpGet<KaneoSearchResult, { query: string }>((p) => `/api/kaneo/search?q=${encodeURIComponent(p.query)}`),
 };

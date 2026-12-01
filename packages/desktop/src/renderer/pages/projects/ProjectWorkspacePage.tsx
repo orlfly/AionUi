@@ -4,24 +4,28 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Empty, Message, Radio, Spin } from '@arco-design/web-react';
-import { ArrowLeft, Plus, Refresh, SettingTwo } from '@icon-park/react';
-import type { KaneoBoard } from '@/common/types/kaneoProjects';
+import { ArrowLeft, Plus, Refresh, SettingTwo, Tag as TagIcon } from '@icon-park/react';
+import type { KaneoBoard, KaneoBulkTaskInput, KaneoTaskFilters } from '@/common/types/kaneoProjects';
 import { kaneoErrorMessage, kaneoProjectApi } from '@renderer/services/kaneoProject';
 import { useLayoutContext } from '@renderer/hooks/context/LayoutContext';
 import { useProjectBoard } from './hooks/useProjectBoard';
-import { useKaneoMembers } from './hooks/useKaneoProjects';
+import { useKaneoMembers, useKaneoTeamLabels } from './hooks/useKaneoProjects';
 import BoardView from './components/BoardView';
 import ListView from './components/ListView';
 import CalendarView from './components/CalendarView';
 import TimelineView from './components/TimelineView';
+import FilterBar from './components/FilterBar';
+import NotificationBell from './components/NotificationBell';
+import LabelManagerDrawer from './components/LabelManagerDrawer';
 import TaskDetailPanel from './components/TaskDetailPanel';
 import NewTaskDialog, { type NewTaskValues } from './components/NewTaskDialog';
 import { moveTaskInBoard } from './utils/tasks';
-import { toKaneoDate } from './utils/dates';
+import { toDateInputValue, toKaneoDate } from './utils/dates';
+import { EMPTY_TASK_FILTERS, buildBoardQuery, filterTasks, loadTaskFilters, saveTaskFilters } from './utils/filters';
 
 type ViewMode = 'board' | 'list' | 'calendar' | 'timeline';
 
@@ -36,11 +40,27 @@ const ProjectWorkspacePage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const rawView = searchParams.get('view') as ViewMode | null;
   const view: ViewMode = rawView && VIEWS.includes(rawView) ? rawView : 'board';
-  const { board, loading, error, refresh } = useProjectBoard(projectId);
+  const [filters, setFilters] = useState<KaneoTaskFilters>(() => loadTaskFilters(projectId));
+  const [newTaskDueDate, setNewTaskDueDate] = useState<string | undefined>(undefined);
+  const boardQuery = useMemo(() => buildBoardQuery(filters), [filters]);
+  const { board, loading, error, refresh } = useProjectBoard(projectId, boardQuery);
   const { members } = useKaneoMembers(board?.project.teamId);
+  const teamLabels = useKaneoTeamLabels(board?.project.teamId);
   const [newTaskVisible, setNewTaskVisible] = useState(false);
   const [newTaskStatus, setNewTaskStatus] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
+  const [labelsVisible, setLabelsVisible] = useState(false);
+
+  useEffect(() => {
+    setFilters(loadTaskFilters(projectId));
+  }, [projectId]);
+
+  const updateFilters = (next: KaneoTaskFilters) => {
+    setFilters(next);
+    saveTaskFilters(projectId, next);
+  };
+
+  const clearFilters = () => updateFilters({ ...EMPTY_TASK_FILTERS });
 
   const setView = (next: ViewMode) => {
     const params = new URLSearchParams(searchParams);
@@ -77,9 +97,23 @@ const ProjectWorkspacePage: React.FC = () => {
     }
   };
 
-  const updateTaskInline = async (id: string, patch: { status?: string; priority?: string }) => {
+  const updateTaskInline = async (
+    id: string,
+    patch: { status?: string; priority?: string; userId?: string | null }
+  ) => {
     try {
       await kaneoProjectApi.updateTask.invoke({ taskId: id, ...patch });
+      await refresh();
+    } catch (err) {
+      Message.error(kaneoErrorMessage(err));
+      await refresh();
+    }
+  };
+
+  const bulkTasks = async (input: KaneoBulkTaskInput) => {
+    try {
+      await kaneoProjectApi.bulkTasks.invoke(input);
+      Message.success(t('projects.list.bulkDone', { count: input.taskIds.length }));
       await refresh();
     } catch (err) {
       Message.error(kaneoErrorMessage(err));
@@ -114,7 +148,17 @@ const ProjectWorkspacePage: React.FC = () => {
   };
 
   const [optimisticBoard, setOptimisticBoard] = useState<KaneoBoard | null>(null);
-  const displayedBoard = optimisticBoard ?? board;
+  const filteredBoard = useMemo(() => {
+    if (!board) return undefined;
+    return {
+      ...board,
+      columns: board.columns.map((column) => ({
+        ...column,
+        tasks: filterTasks(column.tasks, filters, board.project.slug),
+      })),
+    };
+  }, [board, filters]);
+  const displayedBoard = optimisticBoard ?? filteredBoard;
 
   const refreshAfterChange = () => {
     void refresh();
@@ -179,6 +223,13 @@ const ProjectWorkspacePage: React.FC = () => {
           <div className='text-11px text-t-secondary'>{displayedBoard.project.slug}</div>
         </div>
         <div className='flex-1' />
+        <Button
+          type='text'
+          icon={<TagIcon size={15} />}
+          aria-label={t('projects.task.labels')}
+          onClick={() => setLabelsVisible(true)}
+        />
+        <NotificationBell />
         <Radio.Group type='button' size='small' value={view} onChange={(value) => setView(value as ViewMode)}>
           <Radio value='board'>{t('projects.view.board')}</Radio>
           <Radio value='list'>{t('projects.view.list')}</Radio>
@@ -193,6 +244,7 @@ const ProjectWorkspacePage: React.FC = () => {
           icon={<Plus size={14} />}
           onClick={() => {
             setNewTaskStatus(displayedBoard.columns[0]?.slug);
+            setNewTaskDueDate(undefined);
             setNewTaskVisible(true);
           }}
         >
@@ -206,6 +258,25 @@ const ProjectWorkspacePage: React.FC = () => {
         />
       </div>
 
+      {displayedBoard.project.teamId && (
+        <LabelManagerDrawer
+          teamId={displayedBoard.project.teamId}
+          board={displayedBoard}
+          visible={labelsVisible}
+          onClose={() => setLabelsVisible(false)}
+          onChanged={refreshAfterChange}
+        />
+      )}
+
+      <FilterBar
+        filters={filters}
+        columns={displayedBoard.columns}
+        members={members}
+        labels={teamLabels.labels}
+        onChange={updateFilters}
+        onClear={clearFilters}
+      />
+
       <div className='flex min-h-0 flex-1'>
         <div className='min-w-0 flex-1'>
           {view === 'board' && (
@@ -216,14 +287,31 @@ const ProjectWorkspacePage: React.FC = () => {
               onMoveTask={moveTask}
               onAddTask={(status) => {
                 setNewTaskStatus(status);
+                setNewTaskDueDate(undefined);
                 setNewTaskVisible(true);
               }}
             />
           )}
           {view === 'list' && (
-            <ListView board={displayedBoard} onOpenTask={openTask} onUpdateTask={updateTaskInline} />
+            <ListView
+              board={displayedBoard}
+              members={members}
+              onOpenTask={openTask}
+              onUpdateTask={updateTaskInline}
+              onBulkTasks={bulkTasks}
+            />
           )}
-          {view === 'calendar' && <CalendarView board={displayedBoard} onOpenTask={openTask} />}
+          {view === 'calendar' && (
+            <CalendarView
+              board={displayedBoard}
+              onOpenTask={openTask}
+              onCreateTask={(date) => {
+                setNewTaskStatus(displayedBoard.columns[0]?.slug);
+                setNewTaskDueDate(toDateInputValue(date.toISOString()));
+                setNewTaskVisible(true);
+              }}
+            />
+          )}
           {view === 'timeline' && <TimelineView board={displayedBoard} onOpenTask={openTask} />}
         </div>
         {taskId && !isMobile && (
@@ -242,6 +330,7 @@ const ProjectWorkspacePage: React.FC = () => {
         board={displayedBoard}
         members={members}
         initialStatus={newTaskStatus}
+        initialDueDate={newTaskDueDate}
         submitting={submitting}
         onCancel={() => setNewTaskVisible(false)}
         onSubmit={createTask}

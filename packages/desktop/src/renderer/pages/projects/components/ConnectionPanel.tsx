@@ -119,11 +119,16 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
           {linked ? t('projects.connect.linkedDescription') : t('projects.connect.description')}
         </div>
 
-        {service.supported && (
+        {service.supported && service.status?.packaged === false && (
           <div className='mb-16px rounded-10px bg-[var(--color-fill-1)] p-12px'>
             <div className='flex flex-wrap items-center gap-8px'>
               <span className='text-12px font-medium text-t-primary'>{t('projects.service.title')}</span>
-              <Tag size='small' color={service.status?.state === 'running' ? 'green' : service.status?.state === 'failed' ? 'red' : 'gray'}>
+              <Tag
+                size='small'
+                color={
+                  service.status?.state === 'running' ? 'green' : service.status?.state === 'failed' ? 'red' : 'gray'
+                }
+              >
                 {serviceStateLabel[service.status?.state ?? 'stopped']}
               </Tag>
               {service.status?.adopted && <Tag size='small'>{t('projects.service.adopted')}</Tag>}
@@ -168,12 +173,7 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
         )}
 
         {status?.warning === 'KANEO_DEFAULT_ADMIN_PASSWORD' && (
-          <Alert
-            className='mb-16px'
-            type='warning'
-            content={t('projects.connect.defaultAdminWarning')}
-            showIcon
-          />
+          <Alert className='mb-16px' type='warning' content={t('projects.connect.defaultAdminWarning')} showIcon />
         )}
 
         {status?.lastError && (
@@ -215,9 +215,7 @@ const ConnectionPanel: React.FC<ConnectionPanelProps> = ({
           </div>
         ) : (
           <div className='flex flex-col gap-12px'>
-            {!status?.reachable && (
-              <Alert type='warning' content={t('projects.connect.unreachableHint')} showIcon />
-            )}
+            {!status?.reachable && <Alert type='warning' content={t('projects.connect.unreachableHint')} showIcon />}
             <div className='flex flex-wrap gap-8px'>
               <Button
                 type='primary'

@@ -8,10 +8,10 @@ import useSWR from 'swr';
 import { kaneoKeys, kaneoProjectApi } from '@renderer/services/kaneoProject';
 import type { KaneoBoard } from '@/common/types/kaneoProjects';
 
-export const useProjectBoard = (projectId?: string | null) => {
+export const useProjectBoard = (projectId?: string | null, query?: string) => {
   const { data, error, isLoading, mutate } = useSWR(
-    projectId ? kaneoKeys.board(projectId) : null,
-    () => kaneoProjectApi.board.invoke({ projectId: projectId! }),
+    projectId ? kaneoKeys.board(projectId, query) : null,
+    () => kaneoProjectApi.board.invoke({ projectId: projectId!, query: query || undefined }),
     {
       refreshInterval: 20_000,
       revalidateOnFocus: true,

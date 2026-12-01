@@ -24,6 +24,7 @@ type NewTaskDialogProps = {
   board: KaneoBoard;
   members: KaneoMember[];
   initialStatus?: string;
+  initialDueDate?: string;
   submitting: boolean;
   onCancel: () => void;
   onSubmit: (values: NewTaskValues) => void | Promise<void>;
@@ -34,6 +35,7 @@ const NewTaskDialog: React.FC<NewTaskDialogProps> = ({
   board,
   members,
   initialStatus,
+  initialDueDate,
   submitting,
   onCancel,
   onSubmit,
@@ -47,8 +49,9 @@ const NewTaskDialog: React.FC<NewTaskDialogProps> = ({
     form.setFieldsValue({
       status: initialStatus ?? board.columns[0]?.slug,
       priority: 'no-priority',
+      dueDate: initialDueDate,
     });
-  }, [visible, initialStatus, board.columns, form]);
+  }, [visible, initialStatus, initialDueDate, board.columns, form]);
 
   return (
     <Modal
@@ -71,10 +74,7 @@ const NewTaskDialog: React.FC<NewTaskDialogProps> = ({
         <Form.Item
           label={t('projects.task.title')}
           field='title'
-          rules={[
-            { required: true },
-            { minLength: 8, message: t('projects.task.titleMin') },
-          ]}
+          rules={[{ required: true }, { minLength: 8, message: t('projects.task.titleMin') }]}
         >
           <Input placeholder={t('projects.task.titlePlaceholder')} maxLength={200} />
         </Form.Item>

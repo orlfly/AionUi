@@ -8,6 +8,8 @@
 export type KaneoServiceState = 'stopped' | 'starting' | 'running' | 'stopping' | 'failed';
 
 export type KaneoServiceStatus = {
+  /** True when running inside a packaged build; dev service control is disabled then. */
+  packaged: boolean;
   state: KaneoServiceState;
   baseUrl: string;
   checkout: string;
