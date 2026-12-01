@@ -166,6 +166,7 @@
     "addComment": "留言",
     "deleteComment": "刪除留言",
     "deleteCommentConfirm": "確定刪除這則留言？",
+    "permissionDenied": "你沒有修改此任務的權限，編輯已停用。",
     "editComment": "編輯留言",
     "saveComment": "儲存留言",
     "unknownUser": "未知使用者",

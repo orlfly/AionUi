@@ -166,6 +166,7 @@
     "addComment": "评论",
     "deleteComment": "删除评论",
     "deleteCommentConfirm": "确定删除这条评论？",
+    "permissionDenied": "你没有修改此任务的权限，编辑已禁用。",
     "editComment": "编辑评论",
     "saveComment": "保存评论",
     "unknownUser": "未知用户",

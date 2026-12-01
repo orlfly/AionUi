@@ -166,6 +166,7 @@
     "addComment": "Kommentieren",
     "deleteComment": "Kommentar löschen",
     "deleteCommentConfirm": "Diesen Kommentar löschen?",
+    "permissionDenied": "Du hast keine Berechtigung, diese Aufgabe zu ändern. Bearbeitung ist deaktiviert.",
     "editComment": "Kommentar bearbeiten",
     "saveComment": "Kommentar speichern",
     "unknownUser": "Unbekannte Person",

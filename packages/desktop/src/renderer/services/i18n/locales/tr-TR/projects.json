@@ -166,6 +166,7 @@
     "addComment": "Yorum yap",
     "deleteComment": "Yorumu sil",
     "deleteCommentConfirm": "Bu yorum silinsin mi?",
+    "permissionDenied": "Bu görevi değiştirme izniniz yok. Düzenleme devre dışı.",
     "editComment": "Yorumu düzenle",
     "saveComment": "Yorumu kaydet",
     "unknownUser": "Bilinmeyen kullanıcı",

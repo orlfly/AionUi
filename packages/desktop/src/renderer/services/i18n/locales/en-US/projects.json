@@ -166,6 +166,7 @@
     "addComment": "Comment",
     "deleteComment": "Delete comment",
     "deleteCommentConfirm": "Delete this comment?",
+    "permissionDenied": "You do not have permission to change this task. Editing is disabled.",
     "editComment": "Edit comment",
     "saveComment": "Save comment",
     "unknownUser": "Unknown user",

@@ -166,6 +166,7 @@
     "addComment": "댓글",
     "deleteComment": "댓글 삭제",
     "deleteCommentConfirm": "이 댓글을 삭제할까요?",
+    "permissionDenied": "이 작업을 변경할 권한이 없습니다. 편집이 비활성화되었습니다.",
     "editComment": "댓글 편집",
     "saveComment": "댓글 저장",
     "unknownUser": "알 수 없는 사용자",

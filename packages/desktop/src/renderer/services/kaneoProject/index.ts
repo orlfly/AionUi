@@ -11,5 +11,6 @@ export {
   isKaneoUnavailable,
   kaneoErrorCode,
   kaneoErrorMessage,
+  isKaneoForbidden,
   kaneoProjectApi,
 } from './api';

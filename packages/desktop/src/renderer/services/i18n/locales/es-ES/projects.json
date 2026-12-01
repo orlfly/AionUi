@@ -166,6 +166,7 @@
     "addComment": "Comentar",
     "deleteComment": "Eliminar comentario",
     "deleteCommentConfirm": "¿Eliminar este comentario?",
+    "permissionDenied": "No tienes permiso para cambiar esta tarea. La edición está deshabilitada.",
     "editComment": "Editar comentario",
     "saveComment": "Guardar comentario",
     "unknownUser": "Usuario desconocido",

@@ -166,6 +166,7 @@
     "addComment": "نظر",
     "deleteComment": "حذف نظر",
     "deleteCommentConfirm": "این نظر حذف شود؟",
+    "permissionDenied": "شما اجازه تغییر این وظیفه را ندارید. ویرایش غیرفعال است.",
     "editComment": "ویرایش نظر",
     "saveComment": "ذخیره نظر",
     "unknownUser": "کاربر ناشناس",

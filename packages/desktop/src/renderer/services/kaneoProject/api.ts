@@ -29,3 +29,9 @@ export const kaneoErrorMessage = (error: unknown): string => {
 
 export const isKaneoUnavailable = (error: unknown): boolean =>
   kaneoErrorCode(error) === 'KANEO_UNAVAILABLE' || kaneoErrorCode(error) === 'KANEO_INCOMPATIBLE';
+
+/** True when Kaneo rejected the operation because the linked account lacks permission. */
+export const isKaneoForbidden = (error: unknown): boolean =>
+  kaneoErrorCode(error) === 'KANEO_FORBIDDEN' ||
+  kaneoErrorCode(error) === 'FORBIDDEN' ||
+  (isBackendHttpError(error) && error.status === 403);

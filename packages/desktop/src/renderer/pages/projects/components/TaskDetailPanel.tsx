@@ -6,6 +6,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   Avatar,
   Button,
   ColorPicker,
@@ -30,7 +31,7 @@ import type {
   KaneoTimeEntry,
   KaneoUpdateTaskInput,
 } from '@/common/types/kaneoProjects';
-import { kaneoErrorMessage, kaneoProjectApi } from '@renderer/services/kaneoProject';
+import { isKaneoForbidden, kaneoErrorMessage, kaneoProjectApi } from '@renderer/services/kaneoProject';
 import { useTaskDetail } from '../hooks/useTaskDetail';
 import { useKaneoTeamLabels } from '../hooks/useKaneoProjects';
 import { formatDateTime, isOverdue, toDateInputValue, toDateTimeInputValue, toKaneoDate } from '../utils/dates';
@@ -80,6 +81,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
   } = useTaskDetail(taskId);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
+  const [forbidden, setForbidden] = useState(false);
   const [comment, setComment] = useState('');
   const [editingComment, setEditingComment] = useState<{ id: string; content: string } | null>(null);
   const [timeDraft, setTimeDraft] = useState({ start: '', end: '', description: '' });
@@ -91,6 +93,11 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
   } | null>(null);
   const [labelDraft, setLabelDraft] = useState({ name: '', color: '#165DFF' });
   const teamLabels = useKaneoTeamLabels(board.project.teamId);
+
+  const reportError = (err: unknown) => {
+    if (isKaneoForbidden(err)) setForbidden(true);
+    Message.error(kaneoErrorMessage(err));
+  };
 
   useEffect(() => {
     if (task) setDraft(toDraft(task));
@@ -135,7 +142,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
       await onChanged();
       Message.success(t('projects.task.saved'));
     } catch (err) {
-      Message.error(kaneoErrorMessage(err));
+      reportError(err);
     } finally {
       setSaving(false);
     }
@@ -149,7 +156,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
       setComment('');
       await mutateComments();
     } catch (err) {
-      Message.error(kaneoErrorMessage(err));
+      reportError(err);
     }
   };
 
@@ -163,7 +170,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
           await kaneoProjectApi.deleteComment.invoke({ commentId });
           await mutateComments();
         } catch (err) {
-          Message.error(kaneoErrorMessage(err));
+          reportError(err);
           throw err;
         }
       },
@@ -179,7 +186,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
       setEditingComment(null);
       await mutateComments();
     } catch (err) {
-      Message.error(kaneoErrorMessage(err));
+      reportError(err);
     }
   };
 
@@ -193,7 +200,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
       await kaneoProjectApi.attachLabel.invoke({ labelId: label.id, taskId });
       await refreshLabels();
     } catch (err) {
-      Message.error(kaneoErrorMessage(err));
+      reportError(err);
     }
   };
 
@@ -202,7 +209,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
       await kaneoProjectApi.detachLabel.invoke({ labelId: label.id });
       await refreshLabels();
     } catch (err) {
-      Message.error(kaneoErrorMessage(err));
+      reportError(err);
     }
   };
 
@@ -219,7 +226,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
       setLabelDraft({ name: '', color: labelDraft.color });
       await refreshLabels();
     } catch (err) {
-      Message.error(kaneoErrorMessage(err));
+      reportError(err);
     }
   };
 
@@ -235,7 +242,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
       setTimeDraft({ start: '', end: '', description: '' });
       await mutateTimeEntries();
     } catch (err) {
-      Message.error(kaneoErrorMessage(err));
+      reportError(err);
     }
   };
 
@@ -260,7 +267,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
       setEditingTime(null);
       await mutateTimeEntries();
     } catch (err) {
-      Message.error(kaneoErrorMessage(err));
+      reportError(err);
     }
   };
 
@@ -273,7 +280,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
       });
       await mutateTimeEntries();
     } catch (err) {
-      Message.error(kaneoErrorMessage(err));
+      reportError(err);
     }
   };
 
@@ -287,7 +294,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
           await kaneoProjectApi.deleteTimeEntry.invoke({ entryId });
           await mutateTimeEntries();
         } catch (err) {
-          Message.error(kaneoErrorMessage(err));
+          reportError(err);
           throw err;
         }
       },
@@ -305,7 +312,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
           await onChanged();
           onClose();
         } catch (err) {
-          Message.error(kaneoErrorMessage(err));
+          reportError(err);
           throw err;
         }
       },
@@ -318,7 +325,14 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
         <span className='text-11px text-t-tertiary'>{task ? taskDisplayKey(task, board.project.slug) : ''}</span>
         <div className='flex-1' />
         <Tooltip content={t('projects.task.delete')}>
-          <Button type='text' size='mini' status='danger' icon={<Delete size={15} />} onClick={deleteTask} />
+          <Button
+            type='text'
+            size='mini'
+            status='danger'
+            icon={<Delete size={15} />}
+            disabled={forbidden}
+            onClick={deleteTask}
+          />
         </Tooltip>
         <Button
           type='text'
@@ -339,6 +353,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
         </div>
       ) : (
         <div className='min-h-0 flex-1 overflow-y-auto px-16px py-14px'>
+          {forbidden && <Alert className='mb-10px' type='warning' content={t('projects.task.permissionDenied')} />}
           <Input
             className='mb-10px'
             value={draft.title}
@@ -490,7 +505,13 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
                     autoSize={{ minRows: 2, maxRows: 6 }}
                     placeholder={t('projects.task.commentPlaceholder')}
                   />
-                  <Button type='primary' size='small' icon={<MessageOne size={14} />} onClick={() => void addComment()}>
+                  <Button
+                    type='primary'
+                    size='small'
+                    icon={<MessageOne size={14} />}
+                    disabled={forbidden}
+                    onClick={() => void addComment()}
+                  >
                     {t('projects.task.addComment')}
                   </Button>
                 </div>
@@ -585,7 +606,12 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
                       })
                     }
                   />
-                  <Button size='small' icon={<Plus size={13} />} onClick={() => void createLabel()}>
+                  <Button
+                    size='small'
+                    icon={<Plus size={13} />}
+                    disabled={forbidden}
+                    onClick={() => void createLabel()}
+                  >
                     {t('projects.task.addLabel')}
                   </Button>
                 </div>
@@ -696,7 +722,12 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
                     onChange={(value) => setTimeDraft({ ...timeDraft, description: value })}
                     placeholder={t('projects.time.description')}
                   />
-                  <Button size='small' icon={<Plus size={13} />} onClick={() => void addTimeEntry()}>
+                  <Button
+                    size='small'
+                    icon={<Plus size={13} />}
+                    disabled={forbidden}
+                    onClick={() => void addTimeEntry()}
+                  >
                     {t('projects.time.add')}
                   </Button>
                 </div>
@@ -712,7 +743,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
           type='primary'
           icon={<Check size={14} />}
           loading={saving}
-          disabled={!dirty}
+          disabled={!dirty || forbidden}
           onClick={() => void save()}
         >
           {t('projects.task.save')}

@@ -166,6 +166,7 @@
     "addComment": "コメント",
     "deleteComment": "コメントを削除",
     "deleteCommentConfirm": "このコメントを削除しますか？",
+    "permissionDenied": "このタスクを変更する権限がありません。編集は無効になっています。",
     "editComment": "コメントを編集",
     "saveComment": "コメントを保存",
     "unknownUser": "不明なユーザー",
