@@ -3,7 +3,7 @@ import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-d
 import AppLoader from '@renderer/components/layout/AppLoader';
 import DocumentTitle from '@renderer/components/layout/DocumentTitle';
 import { useCrossSessionRateLimitNotice } from '@/renderer/hooks/system/useCrossSessionRateLimitNotice';
-import { TEAM_MODE_ENABLED } from '@/common/config/constants';
+import { KANEO_PROJECTS_ENABLED, TEAM_MODE_ENABLED } from '@/common/config/constants';
 const Conversation = React.lazy(() => import('@renderer/pages/conversation'));
 const Guid = React.lazy(() => import('@renderer/pages/guid'));
 const AgentSettings = React.lazy(() => import('@renderer/pages/settings/AgentSettings'));
@@ -23,6 +23,8 @@ const ComponentsShowcase = React.lazy(() => import('@renderer/pages/TestShowcase
 const ScheduledTasksPage = React.lazy(() => import('@renderer/pages/cron/ScheduledTasksPage'));
 const TaskDetailPage = React.lazy(() => import('@renderer/pages/cron/ScheduledTasksPage/TaskDetailPage'));
 const TeamIndex = React.lazy(() => import('@renderer/pages/team'));
+const ProjectsPage = React.lazy(() => import('@renderer/pages/projects/ProjectsPage'));
+const ProjectWorkspacePage = React.lazy(() => import('@renderer/pages/projects/ProjectWorkspacePage'));
 
 const withRouteFallback = (Component: React.LazyExoticComponent<React.ComponentType>) => (
   <Suspense fallback={<AppLoader />}>
@@ -86,6 +88,22 @@ const PanelRoute: React.FC<{ layout: React.ReactElement }> = ({ layout }) => {
           <Route path='/test/components' element={withRouteFallback(ComponentsShowcase)} />
           <Route path='/scheduled' element={withRouteFallback(ScheduledTasksPage)} />
           <Route path='/scheduled/:job_id' element={withRouteFallback(TaskDetailPage)} />
+          <Route
+            path='/projects'
+            element={KANEO_PROJECTS_ENABLED ? withRouteFallback(ProjectsPage) : <Navigate to='/guid' replace />}
+          />
+          <Route
+            path='/projects/:projectId'
+            element={
+              KANEO_PROJECTS_ENABLED ? withRouteFallback(ProjectWorkspacePage) : <Navigate to='/guid' replace />
+            }
+          />
+          <Route
+            path='/projects/:projectId/tasks/:taskId'
+            element={
+              KANEO_PROJECTS_ENABLED ? withRouteFallback(ProjectWorkspacePage) : <Navigate to='/guid' replace />
+            }
+          />
           <Route path='*' element={<Navigate to='/guid' replace />} />
         </Route>
       </Routes>

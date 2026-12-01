@@ -1,0 +1,253 @@
+/**
+ * @license
+ * Copyright 2025 AionUi (aionui.com)
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { Alert, Button, Empty, Message, Radio, Spin } from '@arco-design/web-react';
+import { ArrowLeft, Plus, Refresh, SettingTwo } from '@icon-park/react';
+import type { KaneoBoard } from '@/common/types/kaneoProjects';
+import { kaneoErrorMessage, kaneoProjectApi } from '@renderer/services/kaneoProject';
+import { useLayoutContext } from '@renderer/hooks/context/LayoutContext';
+import { useProjectBoard } from './hooks/useProjectBoard';
+import { useKaneoMembers } from './hooks/useKaneoProjects';
+import BoardView from './components/BoardView';
+import ListView from './components/ListView';
+import CalendarView from './components/CalendarView';
+import TimelineView from './components/TimelineView';
+import TaskDetailPanel from './components/TaskDetailPanel';
+import NewTaskDialog, { type NewTaskValues } from './components/NewTaskDialog';
+import { moveTaskInBoard } from './utils/tasks';
+import { toKaneoDate } from './utils/dates';
+
+type ViewMode = 'board' | 'list' | 'calendar' | 'timeline';
+
+const VIEWS: ViewMode[] = ['board', 'list', 'calendar', 'timeline'];
+
+const ProjectWorkspacePage: React.FC = () => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const layout = useLayoutContext();
+  const isMobile = layout?.isMobile ?? false;
+  const { projectId, taskId } = useParams<{ projectId: string; taskId?: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawView = searchParams.get('view') as ViewMode | null;
+  const view: ViewMode = rawView && VIEWS.includes(rawView) ? rawView : 'board';
+  const { board, loading, error, refresh } = useProjectBoard(projectId);
+  const { members } = useKaneoMembers(board?.project.teamId);
+  const [newTaskVisible, setNewTaskVisible] = useState(false);
+  const [newTaskStatus, setNewTaskStatus] = useState<string | undefined>(undefined);
+  const [submitting, setSubmitting] = useState(false);
+
+  const setView = (next: ViewMode) => {
+    const params = new URLSearchParams(searchParams);
+    params.set('view', next);
+    setSearchParams(params, { replace: true });
+    localStorage.setItem(`kaneo.projects.view.${projectId}`, next);
+  };
+
+  const openTask = (id: string) => {
+    navigate(`/projects/${projectId}/tasks/${id}?view=${view}`);
+  };
+
+  const closeTask = () => {
+    navigate(`/projects/${projectId}?view=${view}`);
+  };
+
+  const moveTask = async (id: string, status: string) => {
+    if (!board) return;
+    const previous = board;
+    const optimistic = moveTaskInBoard(board, id, status);
+    // SWR cache is updated through the hook's mutate function indirectly by
+    // revalidating after the request. The optimistic paint is applied by the
+    // local component state below.
+    setOptimisticBoard(optimistic);
+    try {
+      await kaneoProjectApi.moveTask.invoke({ taskId: id, status });
+      await refresh();
+      setOptimisticBoard(null);
+    } catch (err) {
+      setOptimisticBoard(null);
+      Message.error(kaneoErrorMessage(err));
+      await refresh();
+      void previous;
+    }
+  };
+
+  const updateTaskInline = async (id: string, patch: { status?: string; priority?: string }) => {
+    try {
+      await kaneoProjectApi.updateTask.invoke({ taskId: id, ...patch });
+      await refresh();
+    } catch (err) {
+      Message.error(kaneoErrorMessage(err));
+      await refresh();
+    }
+  };
+
+  const createTask = async (values: NewTaskValues) => {
+    if (!projectId) return;
+    setSubmitting(true);
+    try {
+      const description = values.description?.trim();
+      await kaneoProjectApi.createTask.invoke({
+        projectId,
+        title: values.title,
+        description: description
+          ? `${description}\n\n## Acceptance Criteria\n\n- [ ] Work completed as described.`
+          : undefined,
+        status: values.status,
+        priority: values.priority,
+        dueDate: toKaneoDate(values.dueDate),
+        userId: values.userId,
+      });
+      await refresh();
+      setNewTaskVisible(false);
+      Message.success(t('projects.task.created'));
+    } catch (err) {
+      Message.error(kaneoErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const [optimisticBoard, setOptimisticBoard] = useState<KaneoBoard | null>(null);
+  const displayedBoard = optimisticBoard ?? board;
+
+  const refreshAfterChange = () => {
+    void refresh();
+  };
+
+  if (error && !board) {
+    return (
+      <div className='flex size-full flex-col items-center justify-center gap-12px p-24px'>
+        <Alert type='error' content={kaneoErrorMessage(error)} />
+        <div className='flex gap-8px'>
+          <Button onClick={() => navigate('/projects')}>{t('projects.workspace.back')}</Button>
+          <Button type='primary' icon={<Refresh size={14} />} onClick={() => void refresh()}>
+            {t('projects.list.retry')}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading && !displayedBoard) {
+    return (
+      <div className='flex size-full items-center justify-center'>
+        <Spin size={32} />
+      </div>
+    );
+  }
+
+  if (!displayedBoard) {
+    return (
+      <div className='flex size-full items-center justify-center'>
+        <Empty description={t('projects.workspace.notFound')} />
+      </div>
+    );
+  }
+
+  if (isMobile && taskId) {
+    return (
+      <TaskDetailPanel
+        taskId={taskId}
+        board={displayedBoard}
+        members={members}
+        onClose={closeTask}
+        onChanged={refreshAfterChange}
+      />
+    );
+  }
+
+  return (
+    <div className='flex size-full min-h-0 flex-col'>
+      <div className='flex flex-wrap items-center gap-10px border-b border-solid border-[var(--color-border-2)] px-20px py-12px md:px-32px'>
+        <Button
+          type='text'
+          icon={<ArrowLeft size={16} />}
+          onClick={() => navigate('/projects')}
+          aria-label={t('projects.workspace.back')}
+        />
+        <span className='flex h-30px w-30px items-center justify-center rounded-8px bg-[var(--color-fill-2)] text-16px'>
+          {displayedBoard.project.icon || '📋'}
+        </span>
+        <div className='min-w-0'>
+          <div className='truncate text-16px font-medium text-t-primary'>{displayedBoard.project.name}</div>
+          <div className='text-11px text-t-secondary'>{displayedBoard.project.slug}</div>
+        </div>
+        <div className='flex-1' />
+        <Radio.Group type='button' size='small' value={view} onChange={(value) => setView(value as ViewMode)}>
+          <Radio value='board'>{t('projects.view.board')}</Radio>
+          <Radio value='list'>{t('projects.view.list')}</Radio>
+          <Radio value='calendar'>{t('projects.view.calendar')}</Radio>
+          <Radio value='timeline'>{t('projects.view.timeline')}</Radio>
+        </Radio.Group>
+        <Button icon={<Refresh size={14} />} onClick={() => void refresh()} loading={loading}>
+          {t('projects.list.refresh')}
+        </Button>
+        <Button
+          type='primary'
+          icon={<Plus size={14} />}
+          onClick={() => {
+            setNewTaskStatus(displayedBoard.columns[0]?.slug);
+            setNewTaskVisible(true);
+          }}
+        >
+          {t('projects.task.new')}
+        </Button>
+        <Button
+          type='text'
+          icon={<SettingTwo size={15} />}
+          onClick={() => navigate('/projects')}
+          aria-label={t('projects.workspace.connection')}
+        />
+      </div>
+
+      <div className='flex min-h-0 flex-1'>
+        <div className='min-w-0 flex-1'>
+          {view === 'board' && (
+            <BoardView
+              board={displayedBoard}
+              loading={loading}
+              onOpenTask={openTask}
+              onMoveTask={moveTask}
+              onAddTask={(status) => {
+                setNewTaskStatus(status);
+                setNewTaskVisible(true);
+              }}
+            />
+          )}
+          {view === 'list' && (
+            <ListView board={displayedBoard} onOpenTask={openTask} onUpdateTask={updateTaskInline} />
+          )}
+          {view === 'calendar' && <CalendarView board={displayedBoard} onOpenTask={openTask} />}
+          {view === 'timeline' && <TimelineView board={displayedBoard} onOpenTask={openTask} />}
+        </div>
+        {taskId && !isMobile && (
+          <TaskDetailPanel
+            taskId={taskId}
+            board={displayedBoard}
+            members={members}
+            onClose={closeTask}
+            onChanged={refreshAfterChange}
+          />
+        )}
+      </div>
+
+      <NewTaskDialog
+        visible={newTaskVisible}
+        board={displayedBoard}
+        members={members}
+        initialStatus={newTaskStatus}
+        submitting={submitting}
+        onCancel={() => setNewTaskVisible(false)}
+        onSubmit={createTask}
+      />
+    </div>
+  );
+};
+
+export default ProjectWorkspacePage;

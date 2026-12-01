@@ -1,0 +1,109 @@
+# Kaneo Project Management (Development)
+
+AionUi integrates Kaneo as a native project-management workspace. This guide covers the development setup: a locally managed Kaneo API, the AionCore proxy, and the desktop UI.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Renderer[AionUi renderer\nProjects UI] -->|/api/kaneo/*| AionCore
+  AionCore -->|Bearer API key| KaneoAPI[Kaneo API\nPostgres]
+  Main[Electron main\nKaneoServiceManager] -->|pnpm dev| KaneoAPI
+  AionCore -->|encrypted link| CoreDB[(AionCore SQLite)]
+```
+
+- **AionCore** owns the Kaneo account link, API key encryption, and the allowlisted proxy.
+- **Electron main** can start/stop a local Kaneo dev process.
+- **Renderer** never receives Kaneo API keys or administrator credentials.
+
+## Prerequisites
+
+- AionUi checks out with `bun install`.
+- Rust toolchain for building AionCore from source.
+- A Kaneo checkout (default `/opt/workspace/kaneo`).
+- Node 24 and pnpm for the Kaneo API.
+- PostgreSQL reachable through the Kaneo checkout's `.env.local` or `.env`.
+
+Start Postgres from the Kaneo repository:
+
+```bash
+cd /opt/workspace/kaneo
+docker compose -f compose.local.yml up -d postgres
+```
+
+## Build and run
+
+Build AionCore from the local checkout and point AionUi at the binary:
+
+```bash
+cd /opt/workspace/AionCore
+cargo build -p aionui-app
+
+cd /opt/workspace/AionUi
+AIONUI_BACKEND_BIN=/opt/workspace/AionCore/target/debug/aioncore \
+KANEO_API_URL=http://127.0.0.1:1337 \
+KANEO_DEV_CHECKOUT=/opt/workspace/kaneo \
+bun run dev
+```
+
+Open **Projects** in the sidebar. If the service is stopped, use **Start**. Then use **Create or reconnect** to provision a dedicated Kaneo user for the current AionUi account.
+
+## Environment variables
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `KANEO_API_URL` | `http://127.0.0.1:1337` | Kaneo API base URL used by AionCore and the renderer status panel. |
+| `KANEO_ADMIN_USERNAME` | `admin` | Kaneo administrator used only for account provisioning. |
+| `KANEO_ADMIN_PASSWORD` | `Kingsware@123` | Kaneo administrator password. Change it for shared instances. |
+| `KANEO_DEV_CHECKOUT` | `/opt/workspace/kaneo` | Local Kaneo checkout started by the desktop service manager. |
+| `KANEO_DEV_COMMAND` | `pnpm --filter @kaneo/api dev` | Reserved override for the dev command. |
+| `AIONUI_BACKEND_BIN` | bundled binary | Local AionCore binary containing the `/api/kaneo/*` routes. |
+
+## Account linking
+
+Auto-provisioning:
+
+1. Signs in as the configured Kaneo administrator.
+2. Creates a deterministic Kaneo user (`aionui_<hash>`) if it does not exist.
+3. Signs in as that user and creates an API key.
+4. Creates a personal team when the user has no team.
+5. Stores the API key encrypted in AionCore.
+
+Manual linking accepts an existing Kaneo username/email and password. The password is used once and is never persisted.
+
+## API surface
+
+The renderer calls `/api/kaneo/*`; AionCore forwards only the allowlisted operations. Key routes:
+
+- `GET /api/kaneo/status`
+- `POST /api/kaneo/link`
+- `POST /api/kaneo/link/manual`
+- `DELETE /api/kaneo/link`
+- `GET /api/kaneo/teams`
+- `GET/POST /api/kaneo/projects`
+- `GET/PATCH/DELETE /api/kaneo/projects/{id}`
+- `GET /api/kaneo/projects/{id}/board`
+- `POST /api/kaneo/projects/{id}/tasks`
+- `GET/PATCH/DELETE /api/kaneo/tasks/{id}`
+- `POST /api/kaneo/tasks/{id}/move`
+- Comments, labels, activity, notifications, time entries, and search.
+
+See the change design for the full mapping: `openspec/changes/integrate-kaneo-project-management/design.md`.
+
+## Behaviour notes
+
+- **Realtime** currently uses SWR focus/reconnect/interval revalidation. The event contract is reserved for a follow-up SSE milestone.
+- **Task descriptions**: Kaneo rejects agent-created descriptions without an Acceptance Criteria section. The UI appends a minimal section when a description is supplied at creation time; edit the description afterwards to replace it.
+- **Dates** are stored as date-only values and converted to noon UTC when sent to Kaneo to avoid timezone drift.
+- **Feature flag**: `KANEO_PROJECTS_ENABLED` in `packages/desktop/src/common/config/constants.ts` hides the routes and nav when disabled.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| `KANEO_UNAVAILABLE` | Start Kaneo, or check `KANEO_API_URL`. |
+| `KANEO_LINK_REQUIRED` | Use **Create or reconnect** in the Projects connection panel. |
+| `checkout_missing` | Set `KANEO_DEV_CHECKOUT` to a Kaneo checkout containing `package.json`. |
+| `start_timeout` | Check the recent logs in the connection panel; usually Postgres is unreachable. |
+| Administrator login fails | Set `KANEO_ADMIN_USERNAME` / `KANEO_ADMIN_PASSWORD` to match the Kaneo instance. |
+| `KANEO_INCOMPATIBLE` | The Kaneo API shape changed; check the pinned Kaneo version and the proxy DTOs. |

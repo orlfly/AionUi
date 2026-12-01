@@ -1,0 +1,244 @@
+/**
+ * @license
+ * Copyright 2025 AionUi (aionui.com)
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/** Lifecycle status of the current user's Kaneo link. */
+export type KaneoLinkState = 'unlinked' | 'linked' | 'needs_reauth' | 'error';
+
+/** Link + service status returned by `GET /api/kaneo/status`. */
+export type KaneoLinkStatus = {
+  baseUrl: string;
+  status: KaneoLinkState;
+  username: string | null;
+  email: string | null;
+  teamId: string | null;
+  warning: string | null;
+  lastError: string | null;
+  reachable: boolean;
+};
+
+/** A Kaneo team the linked user belongs to. */
+export type KaneoTeam = {
+  id: string;
+  name: string;
+  slug: string;
+  role: string | null;
+  memberCount: number | null;
+  isDefault: boolean;
+};
+
+export type KaneoProjectStatistics = {
+  completionPercentage: number;
+  totalTasks: number;
+  dueDate: string | null;
+};
+
+/** Normalized project row. */
+export type KaneoProject = {
+  id: string;
+  teamId: string;
+  slug: string;
+  icon: string | null;
+  name: string;
+  description: string | null;
+  createdAt: string | null;
+  isPublic: boolean | null;
+  archivedAt: string | null;
+  position: number | null;
+  lastTaskNumber: number | null;
+  statistics?: KaneoProjectStatistics | null;
+};
+
+export type KaneoProjectList = {
+  projects: KaneoProject[];
+  defaultTeamId: string | null;
+};
+
+export type KaneoPriority = 'no-priority' | 'low' | 'medium' | 'high' | 'urgent';
+
+/** Board task shape returned by Kaneo. */
+export type KaneoTask = {
+  id: string;
+  projectId: string;
+  number: number | null;
+  title: string;
+  description: string | null;
+  descriptionDeferred?: boolean;
+  status: string;
+  priority: KaneoPriority | string;
+  position: number | null;
+  userId: string | null;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  assigneeImage: string | null;
+  startDate: string | null;
+  dueDate: string | null;
+  createdAt: string | null;
+  requiredRole?: string | null;
+  labels?: KaneoLabel[];
+  externalLinks?: unknown[];
+};
+
+export type KaneoTaskDetail = KaneoTask & {
+  pausedReason?: string | null;
+  customFields?: { fieldId: string; value: string }[];
+};
+
+export type KaneoColumn = {
+  id: string;
+  slug: string;
+  name: string;
+  icon: string | null;
+  isFinal: boolean;
+  position?: number;
+  tasks: KaneoTask[];
+};
+
+export type KaneoBoardProject = {
+  id: string;
+  name: string;
+  slug: string;
+  icon: string | null;
+  description: string | null;
+  isPublic: boolean | null;
+  teamId: string;
+};
+
+export type KaneoBoardPagination = {
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  relatedPage?: number;
+  relatedPageSize?: number;
+  relatedTotalPages?: number;
+};
+
+export type KaneoBoard = {
+  project: KaneoBoardProject;
+  columns: KaneoColumn[];
+  archivedTasks: KaneoTask[];
+  plannedTasks: KaneoTask[];
+  pagination: KaneoBoardPagination;
+};
+
+export type KaneoLabel = {
+  id: string;
+  name: string;
+  color: string;
+  teamId?: string | null;
+  taskId?: string | null;
+};
+
+export type KaneoComment = {
+  id: string;
+  taskId?: string;
+  content: string;
+  createdAt: string;
+  userId?: string | null;
+  authorName?: string | null;
+  authorImage?: string | null;
+  /** Activity rows use `type`; comments are type `comment`. */
+  type?: string;
+};
+
+export type KaneoActivity = {
+  id: string;
+  taskId: string;
+  type: string;
+  content: string | null;
+  createdAt: string;
+  userId: string | null;
+  userName?: string | null;
+  userImage?: string | null;
+  metadata?: Record<string, unknown> | null;
+};
+
+export type KaneoMember = {
+  id: string;
+  name: string;
+  email: string;
+  image: string | null;
+  role: string;
+  joinedAt?: string;
+};
+
+export type KaneoNotification = {
+  id: string;
+  type: string;
+  title: string;
+  content?: string | null;
+  taskId?: string | null;
+  projectId?: string | null;
+  read: boolean;
+  createdAt: string;
+};
+
+export type KaneoTimeEntry = {
+  id: string;
+  taskId: string;
+  startTime: string;
+  endTime: string | null;
+  duration: number | null;
+  description: string | null;
+  userId?: string | null;
+  createdAt?: string;
+};
+
+export type KaneoSearchResult = {
+  tasks?: KaneoTask[];
+  projects?: KaneoProject[];
+  teams?: KaneoTeam[];
+  comments?: KaneoActivity[];
+  activities?: KaneoActivity[];
+};
+
+/** Stable error codes shared with AionCore. */
+export type KaneoErrorCode =
+  | 'KANEO_LINK_REQUIRED'
+  | 'KANEO_NEEDS_REAUTH'
+  | 'KANEO_NOT_FOUND'
+  | 'KANEO_INVALID'
+  | 'KANEO_FORBIDDEN'
+  | 'KANEO_CONFLICT'
+  | 'KANEO_RATE_LIMITED'
+  | 'KANEO_UNAVAILABLE'
+  | 'KANEO_INCOMPATIBLE';
+
+export type KaneoCreateProjectInput = {
+  name: string;
+  teamId?: string;
+  icon?: string;
+  slug?: string;
+  description?: string;
+};
+
+export type KaneoUpdateProjectInput = {
+  name?: string;
+  icon?: string;
+  slug?: string;
+  description?: string;
+  isPublic?: boolean;
+};
+
+export type KaneoCreateTaskInput = {
+  title: string;
+  description?: string;
+  status?: string;
+  priority?: string;
+  startDate?: string;
+  dueDate?: string;
+  userId?: string;
+};
+
+export type KaneoUpdateTaskInput = {
+  title?: string;
+  description?: string;
+  status?: string;
+  priority?: string;
+  startDate?: string;
+  dueDate?: string;
+  userId?: string;
+};

@@ -110,6 +110,9 @@ export const WEBUI_DEFAULT_PORT = (() => {
 
 export const TEAM_MODE_ENABLED = true;
 
+/** Native Kaneo project-management workspace. Disabling hides routes and nav. */
+export const KANEO_PROJECTS_ENABLED = true;
+
 // ===== AI Provider 相关常量 =====
 
 // Stable ID for the Google Auth virtual provider.

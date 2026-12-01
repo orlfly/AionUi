@@ -97,6 +97,26 @@ import type {
 import type { AgentMetadata } from '@/renderer/utils/model/agentTypes';
 import type { Theme } from '@/common/theme/types';
 import type { AttachFolderRequest, ProjectDetailDto, ProjectEntryDto } from '@/common/types/project';
+import type {
+  KaneoBoard,
+  KaneoComment,
+  KaneoCreateProjectInput,
+  KaneoCreateTaskInput,
+  KaneoCreateTaskInput as KaneoTaskCreateBody,
+  KaneoLabel,
+  KaneoLinkStatus,
+  KaneoMember,
+  KaneoNotification,
+  KaneoProject,
+  KaneoProjectList,
+  KaneoSearchResult,
+  KaneoTaskDetail,
+  KaneoTeam,
+  KaneoTimeEntry,
+  KaneoUpdateProjectInput,
+  KaneoUpdateTaskInput,
+} from '@/common/types/kaneoProjects';
+import type { KaneoServiceStatus } from '@/common/types/kaneoService';
 import type { ChatFileRef, ContentEncoding } from '@/common/types/chatFile';
 import type { ProtocolDetectionRequest, ProtocolDetectionResponse } from '../utils/protocolDetector';
 import {
@@ -2558,4 +2578,153 @@ export const kaneoCredentials = {
   remove: httpDelete<boolean, { contextId: string }>(
     (p) => `/api/kaneo-credentials/${encodeURIComponent(p.contextId)}`
   ),
+};
+
+// ---------------------------------------------------------------------------
+// Kaneo project management — routed to /api/kaneo/*
+// AionCore owns the Kaneo credential and proxies an allowlisted operation set.
+// The renderer never sees API keys, administrator credentials, or the base URL
+// override inputs.
+// ---------------------------------------------------------------------------
+
+const kaneoId = (value: string): string => encodeURIComponent(value);
+
+export const kaneoProjects = {
+  status: httpGet<KaneoLinkStatus>('/api/kaneo/status'),
+  autoLink: httpPost<KaneoLinkStatus>('/api/kaneo/link'),
+  manualLink: httpPost<KaneoLinkStatus, { identifier: string; password: string }>(
+    '/api/kaneo/link/manual',
+    (p) => ({ identifier: p.identifier, password: p.password })
+  ),
+  unlink: httpDelete<boolean>('/api/kaneo/link'),
+
+  teams: httpGet<KaneoTeam[]>('/api/kaneo/teams'),
+  members: httpGet<KaneoMember[], { teamId: string }>(
+    (p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/members`
+  ),
+  teamLabels: httpGet<KaneoLabel[], { teamId: string }>(
+    (p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/labels`
+  ),
+
+  projects: httpGet<KaneoProjectList, { teamId?: string; includeArchived?: boolean }>((p) => {
+    const query = new URLSearchParams();
+    if (p?.teamId) query.set('teamId', p.teamId);
+    if (p?.includeArchived) query.set('includeArchived', 'true');
+    const suffix = query.toString();
+    return suffix ? `/api/kaneo/projects?${suffix}` : '/api/kaneo/projects';
+  }),
+  createProject: httpPost<KaneoProject, KaneoCreateProjectInput>('/api/kaneo/projects', (p) => p),
+  updateProject: httpPatch<KaneoProject, { projectId: string } & KaneoUpdateProjectInput>(
+    (p) => `/api/kaneo/projects/${kaneoId(p.projectId)}`,
+    (p) => {
+      const { projectId: _projectId, ...body } = p;
+      return body;
+    }
+  ),
+  archiveProject: httpPost<unknown, { projectId: string }>(
+    (p) => `/api/kaneo/projects/${kaneoId(p.projectId)}/archive`
+  ),
+  unarchiveProject: httpPost<unknown, { projectId: string }>(
+    (p) => `/api/kaneo/projects/${kaneoId(p.projectId)}/unarchive`
+  ),
+  deleteProject: httpDelete<unknown, { projectId: string }>(
+    (p) => `/api/kaneo/projects/${kaneoId(p.projectId)}`
+  ),
+
+  board: httpGet<KaneoBoard, { projectId: string; query?: string }>((p) => {
+    const suffix = p?.query ? `?${p.query}` : '';
+    return `/api/kaneo/projects/${kaneoId(p.projectId)}/board${suffix}`;
+  }),
+
+  createTask: httpPost<KaneoTaskDetail, { projectId: string } & KaneoCreateTaskInput>(
+    (p) => `/api/kaneo/projects/${kaneoId(p.projectId)}/tasks`,
+    (p) => {
+      const { projectId: _projectId, ...body } = p;
+      return body as KaneoTaskCreateBody;
+    }
+  ),
+  task: httpGet<KaneoTaskDetail, { taskId: string }>((p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}`),
+  updateTask: httpPatch<KaneoTaskDetail, { taskId: string } & KaneoUpdateTaskInput>(
+    (p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}`,
+    (p) => {
+      const { taskId: _taskId, ...body } = p;
+      return body;
+    }
+  ),
+  moveTask: httpPost<unknown, { taskId: string; status: string }>(
+    (p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}/move`,
+    (p) => ({ status: p.status })
+  ),
+  deleteTask: httpDelete<unknown, { taskId: string }>((p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}`),
+
+  comments: httpGet<KaneoComment[], { taskId: string }>(
+    (p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}/comments`
+  ),
+  createComment: httpPost<KaneoComment, { taskId: string; content: string }>(
+    (p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}/comments`,
+    (p) => ({ content: p.content })
+  ),
+  updateComment: httpPut<KaneoComment, { commentId: string; content: string }>(
+    (p) => `/api/kaneo/comments/${kaneoId(p.commentId)}`,
+    (p) => ({ content: p.content })
+  ),
+  deleteComment: httpDelete<unknown, { commentId: string }>(
+    (p) => `/api/kaneo/comments/${kaneoId(p.commentId)}`
+  ),
+
+  taskLabels: httpGet<KaneoLabel[], { taskId: string }>(
+    (p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}/labels`
+  ),
+  createLabel: httpPost<KaneoLabel, { name: string; color: string; teamId: string; taskId?: string }>(
+    '/api/kaneo/labels',
+    (p) => p
+  ),
+  attachLabel: httpPut<KaneoLabel, { labelId: string; taskId: string }>(
+    (p) => `/api/kaneo/labels/${kaneoId(p.labelId)}/task`,
+    (p) => ({ taskId: p.taskId })
+  ),
+  detachLabel: httpDelete<unknown, { labelId: string }>(
+    (p) => `/api/kaneo/labels/${kaneoId(p.labelId)}/task`
+  ),
+
+  activity: httpGet<unknown[], { taskId: string }>(
+    (p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}/activity`
+  ),
+  notifications: httpGet<KaneoNotification[]>('/api/kaneo/notifications'),
+  readNotification: httpPatch<unknown, { notificationId: string }>(
+    (p) => `/api/kaneo/notifications/${kaneoId(p.notificationId)}/read`
+  ),
+  readAllNotifications: httpPatch<unknown>('/api/kaneo/notifications/read-all'),
+  clearNotifications: httpDelete<unknown>('/api/kaneo/notifications'),
+
+  timeEntries: httpGet<KaneoTimeEntry[], { taskId: string }>(
+    (p) => `/api/kaneo/tasks/${kaneoId(p.taskId)}/time-entries`
+  ),
+  createTimeEntry: httpPost<KaneoTimeEntry, { taskId: string; startTime: string; endTime?: string; description?: string }>(
+    '/api/kaneo/time-entries',
+    (p) => p
+  ),
+  updateTimeEntry: httpPut<KaneoTimeEntry, { entryId: string } & Record<string, unknown>>(
+    (p) => `/api/kaneo/time-entries/${kaneoId(p.entryId)}`,
+    (p) => {
+      const { entryId: _entryId, ...body } = p;
+      return body;
+    }
+  ),
+  deleteTimeEntry: httpDelete<unknown, { entryId: string }>(
+    (p) => `/api/kaneo/time-entries/${kaneoId(p.entryId)}`
+  ),
+
+  search: httpGet<KaneoSearchResult, { query: string }>((p) => `/api/kaneo/search?q=${encodeURIComponent(p.query)}`),
+};
+
+// ---------------------------------------------------------------------------
+// Locally managed Kaneo dev service (Electron main only)
+// ---------------------------------------------------------------------------
+
+export const kaneoService = {
+  status: bridge.buildProvider<KaneoServiceStatus, void>('kaneo-service.status'),
+  start: bridge.buildProvider<KaneoServiceStatus, void>('kaneo-service.start'),
+  stop: bridge.buildProvider<KaneoServiceStatus, void>('kaneo-service.stop'),
+  restart: bridge.buildProvider<KaneoServiceStatus, void>('kaneo-service.restart'),
 };

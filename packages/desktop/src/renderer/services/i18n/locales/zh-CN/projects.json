@@ -1,0 +1,171 @@
+{
+  "nav": "项目",
+  "title": "项目",
+  "description": "在 {{baseUrl}} 上规划与跟踪工作。",
+  "status": {
+    "linked": "已连接",
+    "unlinked": "未连接",
+    "needs_reauth": "需要重新连接",
+    "error": "连接错误",
+    "unreachable": "服务离线"
+  },
+  "connect": {
+    "title": "连接 Kaneo",
+    "description": "将当前 AionUi 账号绑定到 Kaneo 账号，即可在客户端中管理项目、任务与协作。",
+    "linkedDescription": "当前 AionUi 账号已绑定独立的 Kaneo 身份，项目数据保存在 Kaneo 中。",
+    "success": "Kaneo 账号已连接",
+    "error": {
+      "title": "无法加载 Kaneo 连接"
+    },
+    "retry": "重试",
+    "identifier": "Kaneo 用户名或邮箱",
+    "identifierRequired": "请输入用户名或邮箱",
+    "password": "密码",
+    "passwordRequired": "请输入密码",
+    "submit": "绑定已有账号",
+    "auto": "创建或重新连接",
+    "manual": "绑定已有账号",
+    "refresh": "刷新",
+    "unlink": "解除绑定",
+    "connectedAs": "已连接为 {{username}}",
+    "defaultAdminWarning": "服务仍在使用 Kaneo 默认管理员密码。共享实例前请修改 KANEO_ADMIN_PASSWORD。",
+    "relinkHint": "使用重新连接来刷新已保存的凭证。",
+    "unreachableHint": "Kaneo API 不可达。请启动本地 Kaneo 服务或修改 KANEO_API_URL。"
+  },
+  "list": {
+    "saved": "项目已保存",
+    "deleteTitle": "删除项目",
+    "deleteConfirm": "删除“{{name}}”？这会从 Kaneo 中永久移除该项目及其任务。",
+    "deleted": "项目已删除",
+    "search": "搜索项目",
+    "showArchived": "已归档",
+    "refresh": "刷新",
+    "new": "新建项目",
+    "retry": "重试",
+    "noResults": "没有匹配的项目",
+    "empty": "还没有项目",
+    "noDescription": "暂无描述",
+    "edit": "编辑",
+    "archive": "归档",
+    "unarchive": "取消归档",
+    "delete": "删除",
+    "more": "更多操作",
+    "archived": "已归档",
+    "taskCount": "{{count}} 个任务",
+    "taskCount_one": "{{count}} 个任务",
+    "taskCount_other": "{{count}} 个任务"
+  },
+  "form": {
+    "createTitle": "新建项目",
+    "editTitle": "编辑项目",
+    "name": "名称",
+    "namePlaceholder": "项目名称",
+    "description": "描述",
+    "descriptionPlaceholder": "这个项目用来做什么？",
+    "icon": "图标",
+    "team": "团队",
+    "slug": "标识",
+    "slugHint": "用作任务编号前缀，例如 PROJ-12。",
+    "slugInvalid": "请使用小写字母、数字和连字符",
+    "submit": "保存",
+    "cancel": "取消"
+  },
+  "view": {
+    "board": "看板",
+    "list": "列表",
+    "calendar": "日历",
+    "timeline": "时间线"
+  },
+  "workspace": {
+    "back": "返回项目列表",
+    "notFound": "项目不存在",
+    "connection": "连接设置"
+  },
+  "service": {
+    "title": "本地 Kaneo 服务",
+    "adopted": "外部实例",
+    "start": "启动",
+    "stop": "停止",
+    "restart": "重启",
+    "logs": "最近日志",
+    "state": {
+      "stopped": "已停止",
+      "starting": "启动中",
+      "running": "运行中",
+      "stopping": "停止中",
+      "failed": "启动失败"
+    }
+  },
+  "board": {
+    "empty": "该项目还没有列",
+    "addTask": "添加任务",
+    "dropHere": "拖放任务到这里"
+  },
+  "task": {
+    "new": "新建任务",
+    "title": "标题",
+    "titlePlaceholder": "描述要完成的工作",
+    "titleMin": "标题至少需要 8 个字符",
+    "key": "编号",
+    "status": "状态",
+    "priority": "优先级",
+    "assignee": "负责人",
+    "unassigned": "未分配",
+    "dates": "日期",
+    "startDate": "开始日期",
+    "dueDate": "截止日期",
+    "description": "描述",
+    "descriptionPlaceholder": "补充背景、要求和链接",
+    "save": "保存",
+    "saved": "任务已保存",
+    "cancel": "取消",
+    "create": "创建任务",
+    "created": "任务已创建",
+    "delete": "删除任务",
+    "deleteTitle": "删除任务",
+    "deleteConfirm": "永久删除这个任务？",
+    "notFound": "任务不存在",
+    "comments": "评论",
+    "noComments": "还没有评论",
+    "commentPlaceholder": "写评论（支持 Markdown）",
+    "addComment": "评论",
+    "deleteComment": "删除评论",
+    "unknownUser": "未知用户",
+    "activity": "动态",
+    "noActivity": "还没有动态",
+    "labels": "标签",
+    "noLabels": "没有标签",
+    "timeEntries": "工时",
+    "noTimeEntries": "没有工时记录",
+    "overdue": "该任务已逾期",
+    "discardTitle": "放弃修改？",
+    "discardConfirm": "有未保存的修改，确定放弃吗？",
+    "discard": "放弃",
+    "close": "关闭"
+  },
+  "calendar": {
+    "previous": "上个月",
+    "next": "下个月",
+    "today": "今天",
+    "more": "还有 {{count}} 个",
+    "more_one": "还有 {{count}} 个",
+    "more_other": "还有 {{count}} 个",
+    "empty": "没有带截止日期的任务"
+  },
+  "timeline": {
+    "empty": "没有带开始或截止日期的任务",
+    "task": "任务"
+  },
+  "time": {
+    "running": "进行中",
+    "description": "做了什么工作？",
+    "add": "添加工时"
+  },
+  "priority": {
+    "no_priority": "无优先级",
+    "low": "低",
+    "medium": "中",
+    "high": "高",
+    "urgent": "紧急"
+  }
+}

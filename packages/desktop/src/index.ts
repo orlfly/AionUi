@@ -31,6 +31,7 @@ import { shouldRegisterBackendStartup } from './process/startup/singleInstanceGa
 import { ProcessConfig } from './process/utils/initStorage';
 import type { BackendStartupFailureInfo } from './common/types/platform/electron';
 import { registerWindowMaximizeListeners } from '@process/bridge';
+import { kaneoServiceManager } from './process/kaneo/serviceManager';
 import { BackendLifecycleManager } from '@aionui/web-host';
 import { resolveBinaryPath } from '@process/backend';
 import './process/bridge/feedbackBridge';
@@ -1164,6 +1165,7 @@ installQuitCleanup({
 
 app.on('will-quit', () => {
   console.log('[AionUi] will-quit — all cleanup should be complete');
+  void kaneoServiceManager.dispose();
 });
 
 app.on('quit', (_event, exitCode) => {
