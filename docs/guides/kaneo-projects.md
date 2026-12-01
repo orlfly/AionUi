@@ -93,7 +93,7 @@ See the change design for the full mapping: `openspec/changes/integrate-kaneo-pr
 ## Behaviour notes
 
 - **Realtime** currently uses SWR focus/reconnect/interval revalidation. The event contract is reserved for a follow-up SSE milestone.
-- **Task descriptions**: Kaneo rejects agent-created descriptions without an Acceptance Criteria section. The UI appends a minimal section when a description is supplied at creation time; edit the description afterwards to replace it.
+- **Task descriptions**: Kaneo rejects API-key-created descriptions without an Acceptance Criteria section. The UI and AionCore both add a minimal section when one is missing at creation time; edit the description afterwards to replace it.
 - **Dates** are stored as date-only values and converted to noon UTC when sent to Kaneo to avoid timezone drift.
 - **Feature flag**: `KANEO_PROJECTS_ENABLED` in `packages/desktop/src/common/config/constants.ts` hides the routes and nav when disabled.
 
