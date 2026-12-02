@@ -135,7 +135,7 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - Split the service layer into `KaneoServiceProvider`, the managed development provider, and an external provider for packaged builds that only adopts a healthy instance.
 - Added tests for spawn command/env assembly, external-provider transitions, feature-flag parsing, task-detail editing/comments/403 locks/unsaved guards, optimistic board moves, and independent realtime subscribers.
 - Board cards outside the scrollport now use `content-visibility: auto`, on top of incremental reveal.
-- `bunx tsc --noEmit` and `bun run lint` (0 errors) pass; all targeted suites pass.
+- Full verification: `bunx tsc --noEmit` (0 errors), `bun run lint` (0 errors, 944 pre-existing warnings), `bun run test` (544 files, 5,192 tests passed), `node scripts/check-i18n.js`, and `openspec validate` all pass.
 
 ### Follow-up batch 4
 
