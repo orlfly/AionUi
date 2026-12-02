@@ -1,0 +1,53 @@
+name: aionui-kaneo-api
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-kaneo}
+      POSTGRES_USER: ${POSTGRES_USER:-kaneo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - kaneo_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  kaneo-api:
+    image: ${KANEO_API_IMAGE:-aionui-kaneo-api:2.27.0}
+    build:
+      context: ../../vendor/kaneo
+      dockerfile: deploy/Dockerfile.api
+      args:
+        APK_MIRROR: ${APK_MIRROR:-dl-cdn.alpinelinux.org}
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://${POSTGRES_USER:-kaneo}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-kaneo}
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
+      KANEO_API_URL: ${KANEO_PUBLIC_URL:-http://127.0.0.1:1337}
+      KANEO_CLIENT_URL: ${KANEO_CLIENT_URL:-}
+      KANEO_ADMIN_USERNAME: ${KANEO_ADMIN_USERNAME:-admin}
+      KANEO_ADMIN_PASSWORD: ${KANEO_ADMIN_PASSWORD:?set KANEO_ADMIN_PASSWORD in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      DISABLE_REGISTRATION: ${DISABLE_REGISTRATION:-true}
+      DISABLE_WORKSPACE_CREATION: ${DISABLE_WORKSPACE_CREATION:-false}
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
+    ports:
+      - '${KANEO_API_BIND:-127.0.0.1}:${KANEO_API_PORT:-1337}:1337'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://127.0.0.1:1337/api/health']
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  kaneo_postgres_data:

@@ -238,3 +238,8 @@ graphify-out/
 .analysis/
 temp/
 .playwright-mcp/
+
+# Vendored Kaneo API keeps its own pnpm build output and runtime data.
+vendor/kaneo/.turbo/
+vendor/kaneo/**/.turbo/
+vendor/kaneo/apps/api/data/

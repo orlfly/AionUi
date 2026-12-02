@@ -1,0 +1,71 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    env_file:
+      - .env
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kaneo -d kaneo"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - kaneo-net
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    ports:
+      - "1337:1337"
+    environment:
+      # Explicit; ${POSTGRES_PASSWORD} is interpolated from .env next to this file.
+      - DATABASE_URL=postgres://kaneo:${POSTGRES_PASSWORD}@postgres:5432/kaneo
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - kaneo-net
+
+#  Optional for HA setup
+#  redis:
+#    image: valkey/valkey
+#    ports:
+#      - "6379:6379"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "5173:5173"
+    # KANEO_API_URL and KANEO_CLIENT_URL are baked into the browser bundle when
+    # this container starts (apps/web/env.sh rewrites the built assets), so they
+    # must be the addresses the user's browser uses, not this host's own.
+    # They come from .env only, never through `environment:` interpolation:
+    # docker compose prefers an exported shell variable over .env, and dev
+    # shells export KANEO_API_URL=http://localhost:1337 for agent tooling.
+    env_file:
+      - .env
+    depends_on:
+      - api
+    restart: unless-stopped
+    networks:
+      - kaneo-net
+
+networks:
+  kaneo-net:
+    name: kaneo-net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.89.0.0/24
+volumes:
+  postgres_data:

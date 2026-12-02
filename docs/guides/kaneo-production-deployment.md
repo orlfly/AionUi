@@ -1,0 +1,238 @@
+# Deploying the Kaneo API for AionUi
+
+This guide deploys the Kaneo API that AionUi's Projects workspace uses in production. It runs the API-only image from `vendor/kaneo`, PostgreSQL, and an optional TLS reverse proxy. The Kaneo web frontend is not required: AionCore is the only client.
+
+For local development with a managed Kaneo checkout, see [kaneo-projects.md](./kaneo-projects.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI[AionUi renderer] -->|localhost /api/kaneo/*| Core[AionCore]
+  Core -->|HTTPS + Bearer| Proxy[nginx / load balancer]
+  Proxy --> API[Kaneo API container<br/>port 1337]
+  API --> PG[(PostgreSQL 16)]
+```
+
+- AionCore owns the account link and stores each user's Kaneo API key encrypted in its SQLite database.
+- The renderer never receives the Kaneo API key, the administrator password, or a direct Kaneo URL.
+- The API container has no web frontend. It serves `/api/*` and is built from the vendored Kaneo source at `vendor/kaneo`.
+
+## Requirements
+
+- Docker Engine 24+ with the Compose plugin.
+- A DNS name for the API, for example `kaneo-api.example.com`.
+- 1 vCPU / 1 GB RAM minimum for small teams.
+- A TLS certificate, or a load balancer that terminates TLS.
+- Outbound HTTPS from the AionUi host to the API host.
+
+## 1. Configure the environment
+
+The deployment files live in `deploy/kaneo-api`:
+
+```bash
+cd deploy/kaneo-api
+cp .env.example .env
+```
+
+Edit `.env` and replace every `change-me` value:
+
+```dotenv
+POSTGRES_DB=kaneo
+POSTGRES_USER=kaneo
+POSTGRES_PASSWORD=<openssl rand -hex 24>
+
+AUTH_SECRET=<openssl rand -hex 32>
+KANEO_ADMIN_USERNAME=admin
+KANEO_ADMIN_PASSWORD=<a strong password>
+KANEO_PUBLIC_URL=https://kaneo-api.example.com
+KANEO_API_BIND=127.0.0.1
+KANEO_API_PORT=1337
+CORS_ORIGINS=
+DISABLE_REGISTRATION=true
+KANEO_CLIENT_URL=
+DATABASE_POOL_MAX=10
+```
+
+| Variable                                        | Purpose                                                                                            |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `AUTH_SECRET`                                   | Session signing key. At least 32 characters; must stay stable across restarts.                     |
+| `KANEO_ADMIN_USERNAME` / `KANEO_ADMIN_PASSWORD` | Built-in administrator seeded on first boot only. AionCore uses it to provision per-user accounts. |
+| `KANEO_PUBLIC_URL`                              | Public API origin, without `/api`. AionCore appends `/api`.                                        |
+| `KANEO_API_BIND`                                | Host interface for the published port. Keep `127.0.0.1` and proxy through TLS.                     |
+| `CORS_ORIGINS`                                  | Only needed when a browser talks to this API directly. Leave empty for AionCore-only deployments.  |
+| `DISABLE_REGISTRATION=true`                     | Blocks public sign-up. AionCore provisions accounts with the administrator.                        |
+| `KANEO_CLIENT_URL`                              | Optional Kaneo web frontend URL. Leave empty when only AionUi uses the API.                        |
+
+Keep `.env` at mode `0600` and never commit it.
+
+## 2. Build and start
+
+From the repository root:
+
+```bash
+docker compose --env-file deploy/kaneo-api/.env \
+  -f deploy/kaneo-api/compose.yml up -d --build
+```
+
+The Compose file builds `aionui-kaneo-api:2.27.0` from `vendor/kaneo` using `vendor/kaneo/deploy/Dockerfile.api`, and starts PostgreSQL with a named volume.
+
+Check status and health:
+
+```bash
+docker compose --env-file deploy/kaneo-api/.env -f deploy/kaneo-api/compose.yml ps
+curl -fsS http://127.0.0.1:1337/api/health
+```
+
+Both services should become `healthy`. If the API container restarts, inspect `docker compose logs kaneo-api`; the usual cause is a missing `AUTH_SECRET` or an unreachable database.
+
+On a constrained network, point the build at local mirrors with `APK_MIRROR` and `NPM_REGISTRY` in `.env` (for example `mirrors.aliyun.com` and `https://registry.npmmirror.com`). The Dockerfile defaults to the upstream Alpine and npm registries.
+
+### How the image is built
+
+`vendor/kaneo/deploy/Dockerfile.api` runs three stages:
+
+1. `builder` installs the pnpm workspace, builds `@kaneo/permissions`, and bundles the API with `tsup`.
+2. `prod-deps` installs production dependencies.
+3. `runtime` copies the bundle, migrations, permissions package, and agent templates into a non-root `appuser` image.
+
+The image runs `node dist/index.js` on port `1337`. Migrations run at startup.
+
+## 3. Terminate TLS
+
+Expose only the reverse proxy to the internet. The Compose file binds the published port to loopback by default:
+
+```yaml
+ports:
+  - '${KANEO_API_BIND:-127.0.0.1}:${KANEO_API_PORT:-1337}:1337'
+```
+
+Set `KANEO_API_BIND=0.0.0.0` only when another trusted host must reach the API without a reverse proxy.
+
+Example nginx site for `kaneo-api.example.com`:
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name kaneo-api.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/kaneo-api.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/kaneo-api.example.com/privkey.pem;
+
+    client_max_body_size 25m;
+
+    location / {
+        proxy_pass http://127.0.0.1:1337;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 300s;
+    }
+}
+
+server {
+    listen 80;
+    server_name kaneo-api.example.com;
+    return 301 https://$host$request_uri;
+}
+```
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+curl -fsS https://kaneo-api.example.com/api/health
+```
+
+Do not send the administrator password or session cookies over plain HTTP.
+
+## 4. Point AionCore at the API
+
+AionCore reads the Kaneo settings from its environment once at startup. Set them on the AionUi process (systemd unit, container, or launch shell):
+
+```bash
+export KANEO_API_URL=https://kaneo-api.example.com
+export KANEO_ADMIN_USERNAME=admin
+export KANEO_ADMIN_PASSWORD='<the value from deploy/kaneo-api/.env>'
+export KANEO_PROJECTS_ENABLED=true
+```
+
+For a systemd unit, store the values in an `EnvironmentFile=` with mode `0600`. Restart AionUi after changing them.
+
+| Variable                 | Production value                | Purpose                                                    |
+| ------------------------ | ------------------------------- | ---------------------------------------------------------- |
+| `KANEO_API_URL`          | `https://kaneo-api.example.com` | API origin. AionCore appends `/api`.                       |
+| `KANEO_ADMIN_USERNAME`   | `admin`                         | Administrator used only for account provisioning.          |
+| `KANEO_ADMIN_PASSWORD`   | matching value from `.env`      | Never sent to the renderer.                                |
+| `KANEO_PROJECTS_ENABLED` | `true`                          | Set `false` to hide the Projects UI without deleting data. |
+
+Packaged builds cannot start a managed Kaneo process. The Projects connection panel reports the external API as reachable or unavailable, and **Start** only verifies reachability. The **Configure** drawer stores settings for a development checkout; it does not override the `KANEO_API_URL` that AionCore already received at startup.
+
+Then in AionUi:
+
+1. Open **Projects**.
+2. Use **Create or reconnect** to provision a dedicated Kaneo user for the AionUi account.
+3. Create a project and a task; confirm both appear in the API.
+
+## 5. Operations
+
+### Backups
+
+Back up PostgreSQL and `.env` together:
+
+```bash
+cd deploy/kaneo-api
+docker compose --env-file .env -f compose.yml exec -T postgres \
+  pg_dump -U kaneo -Fc kaneo > "kaneo-$(date +%F).dump"
+```
+
+Restore:
+
+```bash
+docker compose --env-file .env -f compose.yml exec -T postgres \
+  pg_restore -U kaneo -d kaneo --clean --if-exists < kaneo-2026-01-01.dump
+```
+
+AionCore's SQLite database stores API-key links, not project data. After restoring Kaneo from an older dump, links may reference deleted users or revoked keys; use **Create or reconnect** to repair them.
+
+### Upgrades
+
+```bash
+git pull
+docker compose --env-file deploy/kaneo-api/.env \
+  -f deploy/kaneo-api/compose.yml up -d --build
+docker compose --env-file deploy/kaneo-api/.env -f deploy/kaneo-api/compose.yml ps
+curl -fsS https://kaneo-api.example.com/api/health
+```
+
+Update `UPSTREAM.md` in `vendor/kaneo` when bumping the Kaneo version, and re-run the AionCore proxy tests. AionCore returns `KANEO_INCOMPATIBLE` when an upstream API change breaks the proxy contract.
+
+### Logs
+
+```bash
+docker compose --env-file deploy/kaneo-api/.env -f deploy/kaneo-api/compose.yml logs -f --tail=200 kaneo-api
+docker compose --env-file deploy/kaneo-api/.env -f deploy/kaneo-api/compose.yml logs -f --tail=200 postgres
+```
+
+### Security checklist
+
+- Use unique values for `POSTGRES_PASSWORD` and `AUTH_SECRET`; never commit `.env`.
+- Keep PostgreSQL on the Compose network and do not publish `5432`.
+- Terminate TLS before exposing the API.
+- Restrict the administrator account to provisioning. Day-to-day traffic uses per-user API keys.
+- Rotate `KANEO_ADMIN_PASSWORD` in both `.env` and the AionUi environment. Already-linked users keep their own API keys.
+- **Disconnect** in AionUi revokes the Kaneo API key before deleting the local link.
+
+## Troubleshooting
+
+| Symptom                           | Check                                                                                                                                                             |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `KANEO_UNAVAILABLE`               | `curl -fsS https://kaneo-api.example.com/api/health` from the AionUi host.                                                                                        |
+| `KANEO_NEEDS_REAUTH`              | The administrator password changed, or sessions were invalidated. Update the AionUi environment and restart.                                                      |
+| Administrator login fails         | Confirm `KANEO_ADMIN_USERNAME` / `KANEO_ADMIN_PASSWORD` match in both `.env` and the AionUi environment. The account is seeded only when no administrator exists. |
+| `KANEO_INCOMPATIBLE`              | The API version is newer than the proxy contract. Pin `vendor/kaneo` or update AionCore.                                                                          |
+| Sessions drop after every restart | `AUTH_SECRET` is missing or changing. Set it in `.env`.                                                                                                           |
+| `certificate verify failed`       | Use a trusted certificate chain; AionCore validates TLS.                                                                                                          |
+| API container exits at startup    | Check `docker compose logs kaneo-api` for `AUTH_SECRET`, `DATABASE_URL`, or migration errors.                                                                     |

@@ -11,7 +11,10 @@ import { getSystemDir } from '@process/utils/initStorage';
 
 const CONFIG_FILE = 'kaneo-service-config.json';
 const DEFAULT_API_URL = 'http://127.0.0.1:1337';
-const DEFAULT_CHECKOUT = '/opt/workspace/kaneo';
+const DEFAULT_CHECKOUT = (() => {
+  const vendored = join(process.cwd(), 'vendor', 'kaneo');
+  return existsSync(join(vendored, 'package.json')) ? vendored : '/opt/workspace/kaneo';
+})();
 const DEFAULT_ADMIN_USERNAME = 'admin';
 const SECRET_PREFIX = 'safe:';
 

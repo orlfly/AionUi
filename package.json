@@ -72,7 +72,11 @@
     "test:smoke:installer:rstrtmgr-ui": "node scripts/smoke-installer-rstrtmgr-ui.js",
     "prepare": "husky",
     "postinstall": "node scripts/postinstall.js",
-    "test:bun": "bun test packages/desktop/src/process/services/database/drivers/*.bun.test.ts"
+    "test:bun": "bun test packages/desktop/src/process/services/database/drivers/*.bun.test.ts",
+    "kaneo:install": "pnpm --dir vendor/kaneo install --frozen-lockfile",
+    "kaneo:build": "pnpm --dir vendor/kaneo --filter @kaneo/permissions build && pnpm --dir vendor/kaneo --filter @kaneo/mcp build && pnpm --dir vendor/kaneo --filter @kaneo/api build",
+    "kaneo:dev": "pnpm --dir vendor/kaneo --filter @kaneo/api dev",
+    "kaneo:test": "pnpm --dir vendor/kaneo --filter @kaneo/api test"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^0.18.2",

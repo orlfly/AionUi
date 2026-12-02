@@ -2,12 +2,12 @@
 
 ### Requirement: Configurable service mode
 
-The Kaneo service manager SHALL support two modes: `dev`, where AionUi supervises a local Kaneo API process, and `external`, where AionUi only talks to a pre-existing Kaneo API. The active mode, API base URL, local checkout root, and database URL reference SHALL be configurable and persisted. The default dev checkout root SHALL be `/opt/workspace/kaneo` and the default API base URL SHALL be `http://127.0.0.1:1337`.
+The Kaneo service manager SHALL support two modes: `dev`, where AionUi supervises a local Kaneo API process, and `external`, where AionUi only talks to a pre-existing Kaneo API. The active mode, API base URL, local checkout root, and database URL reference SHALL be configurable and persisted. The default dev checkout root SHALL be the repository's `vendor/kaneo` checkout when it exists, otherwise `/opt/workspace/kaneo`. The default API base URL SHALL be `http://127.0.0.1:1337`.
 
 #### Scenario: Default development configuration
 
 - **WHEN** AionUi starts in development with no saved Kaneo service configuration
-- **THEN** the service manager reports mode `dev`, root `/opt/workspace/kaneo`, and API base URL `http://127.0.0.1:1337`
+- **THEN** the service manager reports mode `dev`, root `vendor/kaneo` (or `/opt/workspace/kaneo` when the vendored checkout is absent), and API base URL `http://127.0.0.1:1337`
 
 #### Scenario: External mode does not spawn a process
 

@@ -17,6 +17,7 @@ Documentation is organized by reader intent, not by document type.
 - Setting up a dev environment? See [`contributing/development.md`](contributing/development.md).
 - Writing code? The entry point for code-style, linting, formatting, and commit rules is [`AGENTS.md`](../AGENTS.md) at the repo root.
 - Deploying a server? [`guides/deploy-server.md`](guides/deploy-server.md).
+- Deploying the Kaneo API for Projects? [`guides/kaneo-production-deployment.md`](guides/kaneo-production-deployment.md).
 
 ## Where to put new docs
 

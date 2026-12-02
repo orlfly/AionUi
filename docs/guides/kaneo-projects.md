@@ -1,6 +1,6 @@
-# Kaneo Project Management (Development)
+# Kaneo Project Management
 
-AionUi integrates Kaneo as a native project-management workspace. This guide covers the development setup: a locally managed Kaneo API, the AionCore proxy, and the desktop UI.
+AionUi integrates Kaneo as a native project-management workspace. This guide covers the development setup: a locally managed Kaneo API, the AionCore proxy, and the desktop UI. For a production deployment, see [kaneo-production-deployment.md](./kaneo-production-deployment.md).
 
 ## Architecture
 
@@ -20,14 +20,14 @@ flowchart LR
 
 - AionUi checks out with `bun install`.
 - Rust toolchain for building AionCore from source.
-- A Kaneo checkout (default `/opt/workspace/kaneo`).
+- A Kaneo checkout. The repository vendors the API source at `vendor/kaneo`; set `KANEO_DEV_CHECKOUT` to use another checkout.
 - Node 24 and pnpm for the Kaneo API.
 - PostgreSQL reachable through the Kaneo checkout's `.env.local` or `.env`.
 
 Start Postgres from the Kaneo repository:
 
 ```bash
-cd /opt/workspace/kaneo
+cd vendor/kaneo
 docker compose -f compose.local.yml up -d postgres
 ```
 
@@ -50,14 +50,14 @@ Open **Projects** in the sidebar. If the service is stopped, use **Start**. Then
 
 ## Environment variables
 
-| Variable               | Default                        | Purpose                                                            |
-| ---------------------- | ------------------------------ | ------------------------------------------------------------------ |
-| `KANEO_API_URL`        | `http://127.0.0.1:1337`        | Kaneo API base URL used by AionCore and the renderer status panel. |
-| `KANEO_ADMIN_USERNAME` | `admin`                        | Kaneo administrator used only for account provisioning.            |
-| `KANEO_ADMIN_PASSWORD` | `Kingsware@123`                | Kaneo administrator password. Change it for shared instances.      |
-| `KANEO_DEV_CHECKOUT`   | `/opt/workspace/kaneo`         | Local Kaneo checkout started by the desktop service manager.       |
-| `KANEO_DEV_COMMAND`    | `pnpm --filter @kaneo/api dev` | Reserved override for the dev command.                             |
-| `AIONUI_BACKEND_BIN`   | bundled binary                 | Local AionCore binary containing the `/api/kaneo/*` routes.        |
+| Variable               | Default                                                    | Purpose                                                            |
+| ---------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------ |
+| `KANEO_API_URL`        | `http://127.0.0.1:1337`                                    | Kaneo API base URL used by AionCore and the renderer status panel. |
+| `KANEO_ADMIN_USERNAME` | `admin`                                                    | Kaneo administrator used only for account provisioning.            |
+| `KANEO_ADMIN_PASSWORD` | `Kingsware@123`                                            | Kaneo administrator password. Change it for shared instances.      |
+| `KANEO_DEV_CHECKOUT`   | `vendor/kaneo` (when present), else `/opt/workspace/kaneo` | Local Kaneo checkout started by the desktop service manager.       |
+| `KANEO_DEV_COMMAND`    | `pnpm --filter @kaneo/api dev`                             | Reserved override for the dev command.                             |
+| `AIONUI_BACKEND_BIN`   | bundled binary                                             | Local AionCore binary containing the `/api/kaneo/*` routes.        |
 
 Stored configuration takes precedence over environment variables, which in turn fall back to the defaults above.
 

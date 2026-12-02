@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,6 +44,12 @@ describe('Kaneo service config store', () => {
     expect(config.hasAdminPassword).toBe(false);
     expect(config.secretsEncrypted).toBe(Boolean(process.versions.electron));
     expect(config.updatedAt).toBeNull();
+  });
+
+  it('defaults to the vendored checkout when it exists', () => {
+    const vendored = join(process.cwd(), 'vendor', 'kaneo');
+    const expected = existsSync(join(vendored, 'package.json')) ? vendored : '/opt/workspace/kaneo';
+    expect(getKaneoServiceConfig().checkout).toBe(expected);
   });
 
   it('saves public fields and writes the file with owner-only permissions', async () => {
