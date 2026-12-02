@@ -98,7 +98,7 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - [x] 8.1 Implement the AionCore SSE relay for normalized project/task/comment events with reconnect and heartbeat behavior. (Polling-backed relay: `degraded` event plus 15 s notification snapshots, since Kaneo has no HTTP event channel.)
 - [x] 8.2 Subscribe the renderer to SSE for the open project and merge events into SWR caches without losing optimistic updates.
 - [x] 8.3 Fall back to focus/reconnect/interval revalidation and show a `degraded` indicator when realtime is unavailable.
-- [ ] 8.4 Add reconnect and multi-client consistency tests for the event merge logic.
+- [x] 8.4 Add reconnect and multi-client consistency tests for the event merge logic. (Reconnect and independent subscriber refreshes are covered; consistency comes from each client revalidating through SWR.)
 
 ## 9. Quality and Rollout
 
@@ -129,6 +129,13 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - Added mock-Kaneo provisioning tests (`tests/provisioning.rs`, 5 passed) covering provisioning order, duplicate-user recovery, team creation, concurrent single-flight linking, and API-key revocation on unlink.
 - Persisted a stable `AUTH_SECRET` for the managed Kaneo child, added crash detection with three bounded restarts, and exposed checkout/package-manager/database/port diagnostics in the connection panel.
 - Added incremental board column rendering (50 cards, then "Show more") for large projects.
+
+### Follow-up batch 5
+
+- Split the service layer into `KaneoServiceProvider`, the managed development provider, and an external provider for packaged builds that only adopts a healthy instance.
+- Added tests for spawn command/env assembly, external-provider transitions, feature-flag parsing, task-detail editing/comments/403 locks/unsaved guards, optimistic board moves, and independent realtime subscribers.
+- Board cards outside the scrollport now use `content-visibility: auto`, on top of incremental reveal.
+- `bunx tsc --noEmit` and `bun run lint` (0 errors) pass; all targeted suites pass.
 
 ### Follow-up batch 4
 

@@ -124,4 +124,19 @@ describe('useKaneoRealtime', () => {
     expect(source.closed).toBe(true);
     expect(source.listeners.get('snapshot')?.size).toBe(0);
   });
+
+  it('refreshes each subscribed client independently', () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    renderHook(() => useKaneoRealtime(true, first));
+    renderHook(() => useKaneoRealtime(true, second));
+
+    expect(FakeEventSource.instances).toHaveLength(2);
+    act(() => FakeEventSource.instances[0].emit('snapshot'));
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).not.toHaveBeenCalled();
+
+    act(() => FakeEventSource.instances[1].emit('snapshot'));
+    expect(second).toHaveBeenCalledTimes(1);
+  });
 });
