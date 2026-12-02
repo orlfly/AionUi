@@ -14,8 +14,9 @@ flowchart LR
   API --> PG[(PostgreSQL 16)]
 ```
 
-- AionCore owns the account link and stores each user's Kaneo API key encrypted in its SQLite database.
-- The renderer never receives the Kaneo API key, the administrator password, or a direct Kaneo URL.
+- Users sign in with a Kaneo account. AionCore stores the encrypted better-auth session cookie and proxies every project call server-side.
+- The renderer never receives the Kaneo cookie, the administrator password, or a direct Kaneo URL.
+- Assistants receive 15-minute agent JWTs minted by AionCore and verified by Kaneo with the shared `KANEO_AGENT_TOKEN_SECRET`.
 - The API container has no web frontend. It serves `/api/*` and is built from the vendored Kaneo source at `vendor/kaneo`.
 
 ## Requirements
@@ -43,6 +44,7 @@ POSTGRES_USER=kaneo
 POSTGRES_PASSWORD=<openssl rand -hex 24>
 
 AUTH_SECRET=<openssl rand -hex 32>
+KANEO_AGENT_TOKEN_SECRET=<openssl rand -hex 32>
 KANEO_ADMIN_USERNAME=admin
 KANEO_ADMIN_PASSWORD=<a strong password>
 KANEO_PUBLIC_URL=https://kaneo-api.example.com
@@ -57,6 +59,7 @@ DATABASE_POOL_MAX=10
 | Variable                                        | Purpose                                                                                            |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `AUTH_SECRET`                                   | Session signing key. At least 32 characters; must stay stable across restarts.                     |
+| `KANEO_AGENT_TOKEN_SECRET`                      | Shared HS256 key. Must exactly match AionCore's `KANEO_AGENT_TOKEN_SECRET`; rotates agent tokens.   |
 | `KANEO_ADMIN_USERNAME` / `KANEO_ADMIN_PASSWORD` | Built-in administrator seeded on first boot only. AionCore uses it to provision per-user accounts. |
 | `KANEO_PUBLIC_URL`                              | Public API origin, without `/api`. AionCore appends `/api`.                                        |
 | `KANEO_API_BIND`                                | Host interface for the published port. Keep `127.0.0.1` and proxy through TLS.                     |
@@ -218,12 +221,12 @@ docker compose --env-file deploy/kaneo-api/.env -f deploy/kaneo-api/compose.yml 
 
 ### Security checklist
 
-- Use unique values for `POSTGRES_PASSWORD` and `AUTH_SECRET`; never commit `.env`.
+- Use unique values for `POSTGRES_PASSWORD`, `AUTH_SECRET`, and `KANEO_AGENT_TOKEN_SECRET`; never commit `.env`.
 - Keep PostgreSQL on the Compose network and do not publish `5432`.
 - Terminate TLS before exposing the API.
-- Restrict the administrator account to provisioning. Day-to-day traffic uses per-user API keys.
-- Rotate `KANEO_ADMIN_PASSWORD` in both `.env` and the AionUi environment. Already-linked users keep their own API keys.
-- **Disconnect** in AionUi revokes the Kaneo API key before deleting the local link.
+- Day-to-day traffic uses each user's Kaneo login session; no API keys are issued.
+- Rotating `KANEO_AGENT_TOKEN_SECRET` invalidates every live assistant token; users sign in again on their next refresh.
+- **Sign out** in AionUi deletes the stored Kaneo session and revokes every agent refresh credential.
 
 ## Troubleshooting
 
