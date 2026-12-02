@@ -7,8 +7,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Empty, Message, Radio, Spin, Tag, Tooltip } from '@arco-design/web-react';
-import { ArrowLeft, Plus, Refresh, SettingTwo, Tag as TagIcon } from '@icon-park/react';
+import { Alert, Button, Empty, Message, Radio, Spin, Tag as ArcoTag, Tooltip } from '@arco-design/web-react';
+import { ArrowLeft, Plus, Refresh, SettingTwo, Tag } from '@icon-park/react';
 import type { KaneoBoard, KaneoBulkTaskInput, KaneoTaskFilters } from '@/common/types/kaneoProjects';
 import { kaneoErrorMessage, kaneoProjectApi } from '@renderer/services/kaneoProject';
 import { useLayoutContext } from '@renderer/hooks/context/LayoutContext';
@@ -238,16 +238,16 @@ const ProjectWorkspacePage: React.FC = () => {
         <div className='flex-1' />
         <Button
           type='text'
-          icon={<TagIcon size={15} />}
+          icon={<Tag size={15} />}
           aria-label={t('projects.task.labels')}
           onClick={() => setLabelsVisible(true)}
         />
         <NotificationBell />
         {realtime.degraded ? (
           <Tooltip content={t('projects.realtime.degradedHint')}>
-            <Tag size='small' color='orange'>
+            <ArcoTag size='small' color='orange'>
               {t('projects.realtime.degraded')}
-            </Tag>
+            </ArcoTag>
           </Tooltip>
         ) : null}
         <Radio.Group type='button' size='small' value={view} onChange={(value) => setView(value as ViewMode)}>
