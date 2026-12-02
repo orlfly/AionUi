@@ -149,3 +149,10 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - Subscribed the workspace to `/api/kaneo/events`, refreshing the board on snapshots and showing a polling tag when the relay reports `degraded`.
 - Persisted per-project scroll offsets (with unmount flush and post-render restore), restored the last active view, and extracted timeline layout math.
 - Added unit coverage for the configuration store, view filters, CSV output, notifications, scroll persistence, and timeline placement; `bunx vitest run tests/unit/process/kaneoConfigStore.test.ts` (6 passed), `bunx tsc --noEmit`, and `bun run lint` (0 errors) pass.
+
+### Follow-up batch 6
+
+- Vendored the Kaneo API source at `vendor/kaneo` (2.27.0, MIT) and added an API-only production image in `vendor/kaneo/deploy/Dockerfile.api`; the image builds the permissions and MCP workspace packages before bundling the API.
+- Added `deploy/kaneo-api/compose.yml` and `.env.example` with PostgreSQL, health checks, loopback port binding, and optional APK/npm mirrors for constrained networks.
+- Added `docs/guides/kaneo-production-deployment.md` covering environment setup, image build, TLS, AionCore configuration, backups, upgrades, and troubleshooting.
+- Docker verification: built `aionui-kaneo-api:2.27.0`, started the Compose stack, confirmed `/api/health` returned `{"status":"ok"}`, `/api/instance/status` reported `hasUsers`/`hasAdmin`, and administrator password sign-in returned a session; the stack was then torn down.
