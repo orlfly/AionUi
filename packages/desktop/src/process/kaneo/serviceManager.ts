@@ -20,6 +20,8 @@ import { join } from 'node:path';
 import type { KaneoDiagnosticCheck, KaneoServiceDiagnostics, KaneoServiceStatus } from '@/common/types/kaneoService';
 import { getSystemDir } from '@process/utils/initStorage';
 import { getKaneoServiceConfig, getKaneoServiceSecrets } from './configStore';
+import { ExternalKaneoProvider } from './externalProvider';
+import type { KaneoServiceProvider } from './provider';
 
 const LOG_FILE = 'kaneo-service.log';
 const MAX_LOG_BYTES = 5 * 1024 * 1024;
@@ -58,7 +60,46 @@ export const parseNetworkTarget = (
   return Number.isFinite(port) && port > 0 ? { host, port } : null;
 };
 
-class KaneoServiceManager {
+export type KaneoSpawnCommand = {
+  command: string;
+  args: string[];
+  shell: boolean;
+};
+
+/**
+ * Resolve the executable and argument array for the managed Kaneo checkout.
+ *
+ * `override` is a dev-only escape hatch (`KANEO_DEV_COMMAND` or the service
+ * configuration). It is split on whitespace and never passed through a shell
+ * on POSIX; Windows needs shell mode only for `pnpm.cmd`.
+ */
+export const resolveSpawnCommand = (override: string | undefined, platform: NodeJS.Platform): KaneoSpawnCommand => {
+  const trimmed = override?.trim();
+  const parts = trimmed ? trimmed.split(/\s+/).filter(Boolean) : [];
+  const command = parts[0] ?? (platform === 'win32' ? 'pnpm.cmd' : 'pnpm');
+  const args = parts.length > 1 ? parts.slice(1) : trimmed ? [] : ['--filter', '@kaneo/api', 'dev'];
+  return { command, args, shell: platform === 'win32' && !trimmed };
+};
+
+/** Assemble the environment for the managed Kaneo child process. */
+export const buildKaneoEnv = (params: {
+  baseEnv: NodeJS.ProcessEnv;
+  baseUrl: string;
+  authSecret: string;
+  adminUsername: string;
+  databaseUrl?: string;
+  adminPassword?: string;
+}): NodeJS.ProcessEnv => ({
+  ...params.baseEnv,
+  KANEO_API_URL: params.baseUrl,
+  PORT: new URL(params.baseUrl).port || '1337',
+  AUTH_SECRET: params.authSecret,
+  KANEO_ADMIN_USERNAME: params.adminUsername,
+  ...(params.databaseUrl ? { DATABASE_URL: params.databaseUrl } : {}),
+  ...(params.adminPassword ? { KANEO_ADMIN_PASSWORD: params.adminPassword } : {}),
+});
+
+export class KaneoServiceManager implements KaneoServiceProvider {
   private child: ChildProcess | null = null;
   private state: KaneoServiceStatus['state'] = 'stopped';
   private adopted = false;
@@ -197,31 +238,28 @@ class KaneoServiceManager {
     }
 
     const secrets = await getKaneoServiceSecrets();
-    const override = getKaneoServiceConfig().devCommand?.trim();
-    const parts = override ? override.split(/\s+/).filter(Boolean) : [];
-    const command = parts[0] ?? (process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm');
-    const args = parts.length > 1 ? parts.slice(1) : override ? [] : ['--filter', '@kaneo/api', 'dev'];
+    const override = getKaneoServiceConfig().devCommand;
+    const { command, args, shell } = resolveSpawnCommand(override, process.platform);
     this.appendLog(`[manager] starting: ${command} ${args.join(' ')} (cwd=${checkout})`);
 
     let child: ChildProcess;
     try {
       child = spawn(command, args, {
         cwd: checkout,
-        env: {
-          ...process.env,
-          KANEO_API_URL: this.baseUrl(),
-          PORT: new URL(this.baseUrl()).port || '1337',
-          AUTH_SECRET: this.authSecret(),
-          KANEO_ADMIN_USERNAME: getKaneoServiceConfig().adminUsername,
-          ...(secrets.databaseUrl ? { DATABASE_URL: secrets.databaseUrl } : {}),
-          ...(secrets.adminPassword ? { KANEO_ADMIN_PASSWORD: secrets.adminPassword } : {}),
-        },
+        env: buildKaneoEnv({
+          baseEnv: process.env,
+          baseUrl: this.baseUrl(),
+          authSecret: this.authSecret(),
+          adminUsername: getKaneoServiceConfig().adminUsername,
+          databaseUrl: secrets.databaseUrl,
+          adminPassword: secrets.adminPassword,
+        }),
         stdio: ['ignore', 'pipe', 'pipe'],
         detached: process.platform !== 'win32',
         windowsHide: true,
         // Fixed argument list: shell mode is only needed so Windows can run
         // pnpm.cmd. No user input is interpolated into the command line.
-        shell: process.platform === 'win32' && !override,
+        shell,
       });
     } catch (error) {
       return this.fail('spawn_failed', `Failed to spawn Kaneo: ${String(error)}`);
@@ -445,4 +483,5 @@ const waitForExit = (child: ChildProcess, timeoutMs: number): Promise<boolean> =
     child.once('exit', onExit);
   });
 
-export const kaneoServiceManager = new KaneoServiceManager();
+export const kaneoServiceManager: KaneoServiceProvider =
+  process.env.IS_PACKAGED === 'true' ? new ExternalKaneoProvider() : new KaneoServiceManager();

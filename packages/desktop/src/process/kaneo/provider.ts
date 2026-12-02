@@ -1,0 +1,23 @@
+/**
+ * @license
+ * Copyright 2025 AionUi (aionui.com)
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import type { KaneoServiceDiagnostics, KaneoServiceStatus } from '@/common/types/kaneoService';
+
+/**
+ * Control surface for the Kaneo instance used by the Projects feature.
+ *
+ * Development builds use the managed provider, which can spawn a local
+ * checkout. Packaged builds use the external provider, which only checks
+ * whether a Kaneo instance is already reachable.
+ */
+export type KaneoServiceProvider = {
+  getStatus(): KaneoServiceStatus;
+  start(): Promise<KaneoServiceStatus>;
+  stop(): Promise<KaneoServiceStatus>;
+  restart(): Promise<KaneoServiceStatus>;
+  diagnostics(): Promise<KaneoServiceDiagnostics>;
+  dispose(): Promise<void>;
+};

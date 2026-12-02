@@ -23,6 +23,7 @@ import {
   type RawKaneoNotification,
 } from '@/renderer/pages/projects/utils/notifications';
 import { loadScrollPosition, saveScrollPosition } from '@/renderer/pages/projects/utils/scroll';
+import { moveTaskInBoard } from '@/renderer/pages/projects/utils/tasks';
 import { buildTimelineRows, computeTimelineRange, timelinePlacement } from '@/renderer/pages/projects/utils/timeline';
 
 const task = (overrides: Partial<KaneoTask> = {}): KaneoTask => ({
@@ -153,6 +154,31 @@ describe('project task filters', () => {
     const groups = groupTasksByDay(tasks);
     expect(groups.size).toBe(1);
     expect(Array.from(groups.values())[0].map((item) => item.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('optimistic board moves', () => {
+  it('moves a task without mutating the previous board', () => {
+    const board = {
+      columns: [
+        { slug: 'todo', tasks: [task()] },
+        { slug: 'done', tasks: [] },
+      ],
+    };
+
+    const moved = moveTaskInBoard(board, 't1', 'done');
+
+    expect(moved.columns[1].tasks).toHaveLength(1);
+    expect(moved.columns[1].tasks[0]).toMatchObject({ id: 't1', status: 'done' });
+    expect(moved.columns[0].tasks).toHaveLength(0);
+    // The caller keeps the previous board so a failed request can restore it.
+    expect(board.columns[0].tasks).toHaveLength(1);
+    expect(board.columns[1].tasks).toHaveLength(0);
+  });
+
+  it('returns the same board when the task is unknown', () => {
+    const board = { columns: [{ slug: 'todo', tasks: [task()] }] };
+    expect(moveTaskInBoard(board, 'missing', 'done')).toBe(board);
   });
 });
 

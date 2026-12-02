@@ -45,7 +45,7 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 ## 4. Electron Service Manager
 
 - [x] 4.1 Add a main-process Kaneo configuration store under `userData` with mode `0600` and `safeStorage` encryption for the database URL and admin password.
-- [ ] 4.2 Implement a `KaneoServiceProvider` interface and the external provider with health checks only.
+- [x] 4.2 Implement a `KaneoServiceProvider` interface and the external provider with health checks only. (Packaged builds select `ExternalKaneoProvider`, which adopts a healthy instance and never spawns.)
 - [x] 4.3 Implement dev preflight diagnostics for missing checkout, missing package manager, unreachable database, occupied port, and non-Kaneo listener.
 - [x] 4.4 Implement the dev provider spawn with an argument array, `shell: false`, cross-platform package-manager resolution, and a `KANEO_DEV_COMMAND` override.
 - [x] 4.5 Generate and persist `AUTH_SECRET`, assemble the child environment, and pass the same admin credentials and API URL to AionCore.
@@ -53,7 +53,7 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - [x] 4.7 Implement log capture, size-based rotation, and redaction of database URLs, bearer tokens, API keys, and admin passwords.
 - [x] 4.8 Implement graceful shutdown on app quit, child crash detection, and bounded restart behavior.
 - [x] 4.9 Add write-only IPC for configuration and status queries, including service start/stop, diagnostics, and recent logs.
-- [ ] 4.10 Add unit tests for preflight outcomes, spawn arguments, state transitions, redaction, and shutdown.
+- [x] 4.10 Add unit tests for preflight outcomes, spawn arguments, state transitions, redaction, and shutdown. (Covers spawn/env assembly, adoption and failure transitions, detach on stop, redaction, and diagnostics; crash-restart timing stays manual.)
 
 ## 5. Renderer Shell, Projects, and Connection
 
@@ -79,7 +79,7 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - [x] 6.8 Add label management, assignee selection, member avatars, and permission-aware disabled states for 403 responses. (Board and list cards show assignee avatars; a 403 disables task mutations and shows a warning banner.)
 - [x] 6.9 Add the task activity feed with actor, action, timestamp, and relevant field changes.
 - [x] 6.10 Add overdue and due-soon indicators using date-only comparisons.
-- [ ] 6.11 Add component tests for board drag/rollback, task editing, comment rendering, and unsaved guards.
+- [x] 6.11 Add component tests for board drag/rollback, task editing, comment rendering, and unsaved guards. (Task detail covers editing, comments, 403 locks, and unsaved guards; board moves are covered as optimistic helpers rather than pointer-driven drag.)
 
 ## 7. Work Views
 

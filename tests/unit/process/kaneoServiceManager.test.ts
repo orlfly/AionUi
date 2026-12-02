@@ -4,7 +4,13 @@ vi.mock('@process/utils/initStorage', () => ({
   getSystemDir: () => ({ logDir: '/tmp/aionui-kaneo-test-logs' }),
 }));
 
-import { kaneoServiceManager, parseNetworkTarget, redactKaneoLog } from '@process/kaneo/serviceManager';
+import {
+  buildKaneoEnv,
+  kaneoServiceManager,
+  parseNetworkTarget,
+  redactKaneoLog,
+  resolveSpawnCommand,
+} from '@process/kaneo/serviceManager';
 
 describe('Kaneo service manager', () => {
   it('starts stopped and reports the default base URL', () => {
@@ -41,5 +47,57 @@ describe('Kaneo service manager', () => {
     expect(parseNetworkTarget('postgres://user@[::1]:5432/kaneo', 5432)).toEqual({ host: '::1', port: 5432 });
     expect(parseNetworkTarget(undefined, 5432)).toBeNull();
     expect(parseNetworkTarget('://', 5432)).toBeNull();
+  });
+
+  it('resolves the managed spawn command without a shell', () => {
+    expect(resolveSpawnCommand(undefined, 'linux')).toEqual({
+      command: 'pnpm',
+      args: ['--filter', '@kaneo/api', 'dev'],
+      shell: false,
+    });
+    expect(resolveSpawnCommand(undefined, 'win32')).toEqual({
+      command: 'pnpm.cmd',
+      args: ['--filter', '@kaneo/api', 'dev'],
+      shell: true,
+    });
+  });
+
+  it('honours a dev command override without interpolating user input', () => {
+    expect(resolveSpawnCommand('  bun run dev -- --port 1337  ', 'linux')).toEqual({
+      command: 'bun',
+      args: ['run', 'dev', '--', '--port', '1337'],
+      shell: false,
+    });
+    expect(resolveSpawnCommand('node', 'win32')).toEqual({ command: 'node', args: [], shell: false });
+  });
+
+  it('assembles the child environment with conditional secrets', () => {
+    const base = buildKaneoEnv({
+      baseEnv: { PATH: '/usr/bin' },
+      baseUrl: 'http://127.0.0.1:1337',
+      authSecret: 'secret',
+      adminUsername: 'admin',
+    });
+    expect(base).toMatchObject({
+      PATH: '/usr/bin',
+      KANEO_API_URL: 'http://127.0.0.1:1337',
+      PORT: '1337',
+      AUTH_SECRET: 'secret',
+      KANEO_ADMIN_USERNAME: 'admin',
+    });
+    expect(base).not.toHaveProperty('DATABASE_URL');
+    expect(base).not.toHaveProperty('KANEO_ADMIN_PASSWORD');
+
+    const withSecrets = buildKaneoEnv({
+      baseEnv: {},
+      baseUrl: 'http://127.0.0.1:4321',
+      authSecret: 'secret',
+      adminUsername: 'admin',
+      databaseUrl: 'postgres://db/kaneo',
+      adminPassword: 'password',
+    });
+    expect(withSecrets.PORT).toBe('4321');
+    expect(withSecrets.DATABASE_URL).toBe('postgres://db/kaneo');
+    expect(withSecrets.KANEO_ADMIN_PASSWORD).toBe('password');
   });
 });
