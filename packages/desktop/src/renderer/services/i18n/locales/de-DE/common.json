@@ -202,5 +202,22 @@
   "goBack": "Zurück",
   "selectedCount": "{{count}} ausgewählt",
   "selectedSkills": "Ausgewählte Skills",
-  "aiAssistant": "KI-Assistent"
+  "aiAssistant": "KI-Assistent",
+  "kaneoLogin": {
+    "title": "Bei AionUi anmelden",
+    "subtitle": "Mit Ihrem Kaneo-Konto fortfahren",
+    "apiAddress": "Kaneo-API-Adresse",
+    "username": "Benutzername oder E-Mail",
+    "password": "Passwort",
+    "signIn": "Anmelden",
+    "register": "Konto erstellen",
+    "registerHint": "Dieser Kaneo-Server hat noch kein Konto. Erstellen Sie das erste.",
+    "email": "E-Mail",
+    "confirmPassword": "Passwort bestätigen",
+    "passwordMismatch": "Passwörter stimmen nicht überein",
+    "required": "Erforderlich",
+    "invalidEmail": "Gültige E-Mail eingeben",
+    "unreachable": "Kaneo-API nicht erreichbar. Prüfen Sie die Adresse.",
+    "backToSignIn": "Zurück zur Anmeldung"
+  }
 }

@@ -202,5 +202,22 @@
   },
   "selectedCount": "{{count}} انتخاب‌شده",
   "selectedSkills": "مهارت‌های انتخاب‌شده",
-  "aiAssistant": "دستیار هوش مصنوعی"
+  "aiAssistant": "دستیار هوش مصنوعی",
+  "kaneoLogin": {
+    "title": "ورود به AionUi",
+    "subtitle": "با حساب Kaneo خود ادامه دهید",
+    "apiAddress": "نشانی API کانو",
+    "username": "نام کاربری یا ایمیل",
+    "password": "گذرواژه",
+    "signIn": "ورود",
+    "register": "ایجاد حساب",
+    "registerHint": "این سرور Kaneo هنوز حسابی ندارد. اولین حساب را بسازید.",
+    "email": "ایمیل",
+    "confirmPassword": "تأیید گذرواژه",
+    "passwordMismatch": "گذرواژه‌ها یکسان نیستند",
+    "required": "الزامی",
+    "invalidEmail": "ایمیل معتبر وارد کنید",
+    "unreachable": "API کانو در دسترس نیست. نشانی را بررسی کنید.",
+    "backToSignIn": "بازگشت به ورود"
+  }
 }

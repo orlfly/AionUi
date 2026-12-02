@@ -202,5 +202,22 @@
   },
   "selectedCount": "{{count}} sélectionné(s)",
   "selectedSkills": "Compétences sélectionnées",
-  "aiAssistant": "Assistant IA"
+  "aiAssistant": "Assistant IA",
+  "kaneoLogin": {
+    "title": "Connexion à AionUi",
+    "subtitle": "Utilisez votre compte Kaneo pour continuer",
+    "apiAddress": "Adresse de l'API Kaneo",
+    "username": "Nom d'utilisateur ou e-mail",
+    "password": "Mot de passe",
+    "signIn": "Se connecter",
+    "register": "Créer un compte",
+    "registerHint": "Ce serveur Kaneo n'a pas encore de compte. Créez le premier.",
+    "email": "E-mail",
+    "confirmPassword": "Confirmer le mot de passe",
+    "passwordMismatch": "Les mots de passe ne correspondent pas",
+    "required": "Obligatoire",
+    "invalidEmail": "Saisissez un e-mail valide",
+    "unreachable": "L'API Kaneo est inaccessible. Vérifiez l'adresse.",
+    "backToSignIn": "Retour à la connexion"
+  }
 }

@@ -205,5 +205,22 @@
   },
   "selectedCount": "Вибрано {{count}}",
   "selectedSkills": "Вибрані навички",
-  "aiAssistant": "ШІ-асистент"
+  "aiAssistant": "ШІ-асистент",
+  "kaneoLogin": {
+    "title": "Вхід до AionUi",
+    "subtitle": "Продовжте з обліковим записом Kaneo",
+    "apiAddress": "Адреса Kaneo API",
+    "username": "Ім'я користувача або пошта",
+    "password": "Пароль",
+    "signIn": "Увійти",
+    "register": "Створити обліковий запис",
+    "registerHint": "На цьому сервері Kaneo ще немає облікових записів. Створіть перший.",
+    "email": "Пошта",
+    "confirmPassword": "Підтвердьте пароль",
+    "passwordMismatch": "Паролі не збігаються",
+    "required": "Обов'язково",
+    "invalidEmail": "Введіть коректну адресу пошти",
+    "unreachable": "Kaneo API недоступний. Перевірте адресу.",
+    "backToSignIn": "Повернутися до входу"
+  }
 }

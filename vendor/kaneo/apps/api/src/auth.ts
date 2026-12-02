@@ -1,4 +1,3 @@
-import { apiKey } from "@better-auth/api-key";
 import bcrypt from "bcryptjs";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -171,16 +170,6 @@ export const auth = betterAuth({
     lastLoginMethod(),
     username(),
     bearer(),
-    apiKey({
-      enableSessionForAPIKeys: true,
-      enableMetadata: true,
-      apiKeyHeaders: "x-api-key",
-      rateLimit: {
-        enabled: true,
-        maxRequests: 100,
-        timeWindow: 60 * 1000,
-      },
-    }),
     deviceAuthorization({
       verificationUri: getDeviceAuthVerificationUri(),
       validateClient: async (clientId) =>

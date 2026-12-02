@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { refreshSession } from '@/common/adapter/sessionRefresh';
+import { fetchKaneoSession } from '@/renderer/services/kaneo/kaneoAuth';
 
 type AuthStatus = 'checking' | 'authenticated' | 'unauthenticated';
 
@@ -17,48 +17,15 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-const AUTH_USER_ENDPOINT = '/api/auth/user';
-
-const isDesktopRuntime = typeof window !== 'undefined' && Boolean(window.electronAPI);
-
 async function fetchCurrentUser(signal?: AbortSignal): Promise<AuthUser | null> {
   try {
-    let response = await fetch(AUTH_USER_ENDPOINT, {
-      method: 'GET',
-      credentials: 'include',
-      signal,
-    });
-
-    // The access cookie may have expired — attempt one silent session refresh
-    // and re-check before concluding the user is unauthenticated. Without this
-    // the status poll would kick a refreshable session to /login (#4124).
-    // refreshSession() single-flights with the httpBridge refresh path.
-    if (response.status === 401) {
-      const refreshed = await refreshSession();
-      if (refreshed) {
-        response = await fetch(AUTH_USER_ENDPOINT, {
-          method: 'GET',
-          credentials: 'include',
-          signal,
-        });
-      }
-    }
-
-    if (!response.ok) {
+    const session = await fetchKaneoSession();
+    if (!session.authenticated || !session.identity) {
       return null;
     }
-
-    const data = (await response.json()) as {
-      success: boolean;
-      user?: AuthUser;
-    };
-    if (data.success && data.user) {
-      return data.user;
-    }
+    return { id: session.identity.userId, username: session.identity.username };
   } catch (error) {
-    if ((error as Error).name === 'AbortError') {
-      return null;
-    }
+    if (signal?.aborted) return null;
     console.error('Failed to fetch current user:', error);
   }
 
@@ -72,13 +39,6 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
   const abortRef = useRef<AbortController | null>(null);
 
   const refresh = useCallback(async () => {
-    if (isDesktopRuntime) {
-      setStatus('authenticated');
-      setUser(null);
-      setReady(true);
-      return;
-    }
-
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;

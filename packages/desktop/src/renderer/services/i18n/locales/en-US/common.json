@@ -202,5 +202,22 @@
   },
   "selectedCount": "Selected {{count}}",
   "selectedSkills": "Selected skills",
-  "aiAssistant": "AI Assistant"
+  "aiAssistant": "AI Assistant",
+  "kaneoLogin": {
+    "title": "Sign in to AionUi",
+    "subtitle": "Use your Kaneo account to continue",
+    "apiAddress": "Kaneo API address",
+    "username": "Username or email",
+    "password": "Password",
+    "signIn": "Sign in",
+    "register": "Create account",
+    "registerHint": "This Kaneo server has no account yet. Create the first one.",
+    "email": "Email",
+    "confirmPassword": "Confirm password",
+    "passwordMismatch": "Passwords do not match",
+    "required": "Required",
+    "invalidEmail": "Enter a valid email",
+    "unreachable": "Kaneo API is unreachable. Check the address.",
+    "backToSignIn": "Back to sign in"
+  }
 }

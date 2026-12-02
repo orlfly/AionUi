@@ -10,8 +10,7 @@ export function assertWebSocketOrigin(headers: Headers) {
     // authenticateApiRequest still validates them and rejects invalid tokens;
     // a cookie alone must never bypass the browser-origin boundary.
     if (
-      /^Bearer\s+\S+$/i.test(headers.get("authorization") ?? "") ||
-      headers.get("x-api-key")?.trim()
+      /^Bearer\s+\S+$/i.test(headers.get("authorization") ?? "")
     ) {
       return;
     }

@@ -205,6 +205,24 @@ export function resolveCoreCsrfToken(): string {
   return '';
 }
 
+const AUTH_TOKEN_KEY = 'aionui-kaneo-token';
+
+/** Read the AionCore session token issued by the Kaneo login screen. */
+export function getAuthToken(): string | null {
+  if (typeof localStorage === 'undefined') return null;
+  return localStorage.getItem(AUTH_TOKEN_KEY);
+}
+
+/** Persist or clear the AionCore session token. */
+export function setAuthToken(token: string | null): void {
+  if (typeof localStorage === 'undefined') return;
+  if (token) {
+    localStorage.setItem(AUTH_TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+  }
+}
+
 function sendHttpRequest(
   method: string,
   path: string,
@@ -215,6 +233,7 @@ function sendHttpRequest(
   return fetch(url, {
     method,
     headers,
+    credentials: 'include',
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 }
@@ -226,6 +245,11 @@ export async function httpRequest<T>(
   options?: HttpRequestOptions
 ): Promise<T> {
   const headers: Record<string, string> = {};
+
+  const authToken = getAuthToken();
+  if (authToken) {
+    headers.Authorization = `Bearer ${authToken}`;
+  }
 
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';

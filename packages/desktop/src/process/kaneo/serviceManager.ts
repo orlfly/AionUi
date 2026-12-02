@@ -89,6 +89,7 @@ export const buildKaneoEnv = (params: {
   adminUsername: string;
   databaseUrl?: string;
   adminPassword?: string;
+  agentTokenSecret?: string;
 }): NodeJS.ProcessEnv => ({
   ...params.baseEnv,
   KANEO_API_URL: params.baseUrl,
@@ -97,6 +98,7 @@ export const buildKaneoEnv = (params: {
   KANEO_ADMIN_USERNAME: params.adminUsername,
   ...(params.databaseUrl ? { DATABASE_URL: params.databaseUrl } : {}),
   ...(params.adminPassword ? { KANEO_ADMIN_PASSWORD: params.adminPassword } : {}),
+  ...(params.agentTokenSecret ? { KANEO_AGENT_TOKEN_SECRET: params.agentTokenSecret } : {}),
 });
 
 export class KaneoServiceManager implements KaneoServiceProvider {
@@ -253,6 +255,7 @@ export class KaneoServiceManager implements KaneoServiceProvider {
           adminUsername: getKaneoServiceConfig().adminUsername,
           databaseUrl: secrets.databaseUrl,
           adminPassword: secrets.adminPassword,
+          agentTokenSecret: process.env.KANEO_AGENT_TOKEN_SECRET,
         }),
         stdio: ['ignore', 'pipe', 'pipe'],
         detached: process.platform !== 'win32',

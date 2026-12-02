@@ -202,5 +202,22 @@
   },
   "selectedCount": "{{count}} seçili",
   "selectedSkills": "Seçili beceriler",
-  "aiAssistant": "Yapay Zekâ Asistanı"
+  "aiAssistant": "Yapay Zekâ Asistanı",
+  "kaneoLogin": {
+    "title": "AionUi'ye giriş yap",
+    "subtitle": "Devam etmek için Kaneo hesabını kullan",
+    "apiAddress": "Kaneo API adresi",
+    "username": "Kullanıcı adı veya e-posta",
+    "password": "Parola",
+    "signIn": "Giriş yap",
+    "register": "Hesap oluştur",
+    "registerHint": "Bu Kaneo sunucusunda henüz hesap yok. İlk hesabı oluşturun.",
+    "email": "E-posta",
+    "confirmPassword": "Parolayı doğrula",
+    "passwordMismatch": "Parolalar eşleşmiyor",
+    "required": "Zorunlu",
+    "invalidEmail": "Geçerli bir e-posta girin",
+    "unreachable": "Kaneo API'ye ulaşılamıyor. Adresi kontrol edin.",
+    "backToSignIn": "Girişe dön"
+  }
 }

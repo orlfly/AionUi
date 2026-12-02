@@ -57,7 +57,7 @@ describe('resolveFeedbackModule', () => {
     );
     // Pages where preselecting a module makes no sense (multi-purpose surfaces
     // where the user picks the module themselves).
-    const moduleLess = new Set(['/guid', '/test/components']);
+    const moduleLess = new Set(['/guid', '/login', '/test/components']);
     const paths = [...routerSrc.matchAll(/path='([^*'][^']*)'/g)].map((m) => m[1]);
     expect(paths.length).toBeGreaterThan(10);
     for (const routePath of paths) {

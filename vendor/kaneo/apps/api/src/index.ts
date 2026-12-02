@@ -692,66 +692,6 @@ export function createApp() {
     },
   );
 
-  api.on(["POST", "GET", "PUT", "PATCH", "DELETE"], "/auth/*", async (c) => {
-    const authHeader = c.req.header("Authorization");
-    const apiKeyHeader = c.req.header("x-api-key");
-    const bearerToken = authHeader?.match(/^Bearer\s+(\S+)$/i)?.[1];
-
-    // The better-auth api-key plugin writes keys via the raw adapter, which
-    // bypasses `databaseHooks.apikey.create.before`. Enforce the guard here so
-    // an API key can never be created with `metadata.agentRole = "human"` (the
-    // reserved required_role marker, not an agent role).
-    if (c.req.method === "POST" && c.req.path.endsWith("/api-key/create")) {
-      // Clone before reading: c.req.json() consumes the underlying body
-      // stream, so the request we hand to auth.handler must be a fresh
-      // clone (better-auth re-reads the body via better-call).
-      const guardParsed = await c.req.raw
-        .clone()
-        .json()
-        .catch(() => null);
-      const metadata = guardParsed?.metadata;
-      if (
-        metadata &&
-        typeof metadata === "object" &&
-        "agentRole" in metadata &&
-        (metadata as Record<string, unknown>).agentRole === "human"
-      ) {
-        return c.json(
-          {
-            message:
-              '"human" is a required_role marker, not an agent role. Use one of: coding, product-design, architecture-design, devops, ui-design, testing, code-review.',
-            code: "HUMAN_NOT_AGENT_ROLE",
-          },
-          400,
-        );
-      }
-    }
-
-    if (bearerToken && !apiKeyHeader) {
-      const session = await auth.api.getSession({
-        headers: c.req.raw.headers,
-      });
-
-      // Preserve Better Auth bearer session tokens on auth routes.
-      if (session?.session && session.user) {
-        return auth.handler(c.req.raw);
-      }
-
-      const headers = new Headers(c.req.raw.headers);
-
-      // Better Auth API key plugin validates from x-api-key by default.
-      headers.set("x-api-key", bearerToken);
-
-      return auth.handler(
-        new Request(c.req.raw, {
-          headers,
-        }),
-      );
-    }
-
-    return auth.handler(c.req.raw);
-  });
-
   api.route("/", mcpRoutes);
 
   api.use("*", async (c, next) => {

@@ -204,5 +204,22 @@
   },
   "selectedCount": "Выбрано {{count}}",
   "selectedSkills": "Выбранные навыки",
-  "aiAssistant": "ИИ-ассистент"
+  "aiAssistant": "ИИ-ассистент",
+  "kaneoLogin": {
+    "title": "Вход в AionUi",
+    "subtitle": "Продолжите с учётной записью Kaneo",
+    "apiAddress": "Адрес Kaneo API",
+    "username": "Имя пользователя или почта",
+    "password": "Пароль",
+    "signIn": "Войти",
+    "register": "Создать учётную запись",
+    "registerHint": "На этом сервере Kaneo ещё нет учётных записей. Создайте первую.",
+    "email": "Почта",
+    "confirmPassword": "Подтвердите пароль",
+    "passwordMismatch": "Пароли не совпадают",
+    "required": "Обязательно",
+    "invalidEmail": "Введите корректный адрес почты",
+    "unreachable": "Kaneo API недоступен. Проверьте адрес.",
+    "backToSignIn": "Вернуться ко входу"
+  }
 }

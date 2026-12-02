@@ -202,5 +202,22 @@
   },
   "selectedCount": "已选 {{count}}",
   "selectedSkills": "已选技能",
-  "aiAssistant": "AI 助手"
+  "aiAssistant": "AI 助手",
+  "kaneoLogin": {
+    "title": "登录 AionUi",
+    "subtitle": "使用 Kaneo 账号继续",
+    "apiAddress": "Kaneo API 地址",
+    "username": "用户名或邮箱",
+    "password": "密码",
+    "signIn": "登录",
+    "register": "创建账号",
+    "registerHint": "此 Kaneo 服务器还没有账号，请创建第一个账号。",
+    "email": "邮箱",
+    "confirmPassword": "确认密码",
+    "passwordMismatch": "两次输入的密码不一致",
+    "required": "必填",
+    "invalidEmail": "请输入有效的邮箱",
+    "unreachable": "无法连接 Kaneo API，请检查地址。",
+    "backToSignIn": "返回登录"
+  }
 }

@@ -4,7 +4,7 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { auth } from "../auth";
 import { resolveAgentRole, resolveProjectId } from "./agent-role";
-import { verifyApiKey } from "./verify-api-key";
+import { verifyAgentToken } from "./verify-agent-token";
 
 // User is tagged on Sentry's isolation scope; the per-request isolation
 // scope is forked by Sentry.withIsolationScope in the api.use("*", ...)
@@ -68,32 +68,8 @@ export async function authenticateApiRequest(c: Context): Promise<void> {
     throw new HTTPException(401, { message: "Unauthorized" });
   }
 
-  const apiKeyHeader = c.req.header("x-api-key")?.trim();
-  if (!token && apiKeyHeader) {
-    const apiKeyResult = await verifyApiKey(apiKeyHeader);
-    if (!apiKeyResult?.valid || !apiKeyResult.key) {
-      throw new HTTPException(401, { message: "Unauthorized" });
-    }
-    const key = apiKeyResult.key;
-    c.set("userId", key.userId);
-    c.set("userEmail", "");
-    c.set("user", null);
-    c.set("session", null);
-    c.set("apiKey", {
-      id: key.id,
-      userId: key.userId,
-      enabled: key.enabled,
-      permissions: key.permissions,
-      metadata: key.metadata ?? null,
-      agentRole: resolveAgentRole(key.metadata),
-      projectId: resolveProjectId(key.metadata),
-    });
-    attachUserToScope(key.userId);
-    return;
-  }
-
   if (token) {
-    const apiKeyResult = await verifyApiKey(token);
+    const apiKeyResult = await verifyAgentToken(token);
     if (apiKeyResult?.valid && apiKeyResult.key) {
       const key = apiKeyResult.key;
       c.set("userId", key.userId);
@@ -146,20 +122,8 @@ export async function resolveAssetBearerOrCookie(c: Context): Promise<{
     throw new HTTPException(401, { message: "Unauthorized" });
   }
 
-  const apiKeyHeader = c.req.header("x-api-key")?.trim();
-  if (!token && apiKeyHeader) {
-    const apiKeyResult = await verifyApiKey(apiKeyHeader);
-    if (apiKeyResult?.valid && apiKeyResult.key) {
-      return {
-        userId: apiKeyResult.key.userId,
-        apiKeyId: apiKeyResult.key.id,
-      };
-    }
-    throw new HTTPException(401, { message: "Unauthorized" });
-  }
-
   if (token) {
-    const apiKeyResult = await verifyApiKey(token);
+    const apiKeyResult = await verifyAgentToken(token);
     if (apiKeyResult?.valid && apiKeyResult.key) {
       return {
         userId: apiKeyResult.key.userId,

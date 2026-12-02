@@ -2,7 +2,7 @@ import { AGENT_ROLES, isAgentRole } from "@kaneo/permissions";
 import { type Context, Hono } from "hono";
 import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
-import { verifyApiKey } from "../../utils/verify-api-key";
+import { verifyAgentToken } from "../../utils/verify-agent-token";
 import { buildAgentConfigZip } from "./package";
 import { listRoleTemplates, listSkillTemplates } from "./templates";
 
@@ -30,10 +30,9 @@ export async function resolveCallerRole(
   c: Context,
 ): Promise<string | undefined> {
   const bearer = c.req.header("Authorization")?.replace(/^Bearer\s+/i, "");
-  const headerKey = c.req.header("x-api-key")?.trim();
-  const raw = (bearer || headerKey || "").trim();
+  const raw = (bearer || "").trim();
   if (!raw) return undefined;
-  const result = await verifyApiKey(raw);
+  const result = await verifyAgentToken(raw);
   if (!result?.valid || !result.key) return undefined;
   const metadata = result.key.metadata ?? null;
   const role =

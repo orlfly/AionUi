@@ -202,5 +202,22 @@
   },
   "selectedCount": "선택됨 {{count}}",
   "selectedSkills": "선택된 스킬",
-  "aiAssistant": "AI 어시스턴트"
+  "aiAssistant": "AI 어시스턴트",
+  "kaneoLogin": {
+    "title": "AionUi 로그인",
+    "subtitle": "Kaneo 계정으로 계속",
+    "apiAddress": "Kaneo API 주소",
+    "username": "사용자 이름 또는 이메일",
+    "password": "비밀번호",
+    "signIn": "로그인",
+    "register": "계정 만들기",
+    "registerHint": "이 Kaneo 서버에는 아직 계정이 없습니다. 첫 계정을 만드세요.",
+    "email": "이메일",
+    "confirmPassword": "비밀번호 확인",
+    "passwordMismatch": "비밀번호가 일치하지 않습니다",
+    "required": "필수",
+    "invalidEmail": "유효한 이메일을 입력하세요",
+    "unreachable": "Kaneo API에 연결할 수 없습니다. 주소를 확인하세요.",
+    "backToSignIn": "로그인으로 돌아가기"
+  }
 }

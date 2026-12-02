@@ -202,5 +202,22 @@
   },
   "selectedCount": "選択済み {{count}}",
   "selectedSkills": "選択済みスキル",
-  "aiAssistant": "AI アシスタント"
+  "aiAssistant": "AI アシスタント",
+  "kaneoLogin": {
+    "title": "AionUi にサインイン",
+    "subtitle": "Kaneo アカウントで続行",
+    "apiAddress": "Kaneo API アドレス",
+    "username": "ユーザー名またはメール",
+    "password": "パスワード",
+    "signIn": "サインイン",
+    "register": "アカウント作成",
+    "registerHint": "この Kaneo サーバーにはまだアカウントがありません。最初のアカウントを作成してください。",
+    "email": "メール",
+    "confirmPassword": "パスワード確認",
+    "passwordMismatch": "パスワードが一致しません",
+    "required": "必須",
+    "invalidEmail": "有効なメールを入力してください",
+    "unreachable": "Kaneo API に接続できません。アドレスを確認してください。",
+    "backToSignIn": "サインインに戻る"
+  }
 }

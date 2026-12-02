@@ -202,5 +202,22 @@
   },
   "selectedCount": "已選 {{count}}",
   "selectedSkills": "已選技能",
-  "aiAssistant": "AI 助手"
+  "aiAssistant": "AI 助手",
+  "kaneoLogin": {
+    "title": "登入 AionUi",
+    "subtitle": "使用 Kaneo 帳號繼續",
+    "apiAddress": "Kaneo API 位址",
+    "username": "使用者名稱或電子郵件",
+    "password": "密碼",
+    "signIn": "登入",
+    "register": "建立帳號",
+    "registerHint": "此 Kaneo 伺服器尚無帳號，請建立第一個帳號。",
+    "email": "電子郵件",
+    "confirmPassword": "確認密碼",
+    "passwordMismatch": "兩次輸入的密碼不一致",
+    "required": "必填",
+    "invalidEmail": "請輸入有效的電子郵件",
+    "unreachable": "無法連線 Kaneo API，請檢查位址。",
+    "backToSignIn": "返回登入"
+  }
 }
