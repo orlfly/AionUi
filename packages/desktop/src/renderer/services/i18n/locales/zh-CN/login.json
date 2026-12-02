@@ -1,0 +1,39 @@
+{
+  "pageTitle": "AionUi - 登录",
+  "brand": "AionUi",
+  "subtitle": "欢迎回来，请登录您的账户",
+  "username": "用户名",
+  "usernamePlaceholder": "请输入用户名",
+  "password": "密码",
+  "passwordPlaceholder": "请输入密码",
+  "rememberMe": "记住我",
+  "submit": "登录",
+  "submitting": "登录中...",
+  "success": "登录成功！正在跳转...",
+  "showPassword": "显示密码",
+  "hidePassword": "隐藏密码",
+  "languageToggle": "切换语言",
+  "footerPrimary": "命令行 AI 的现代化体验",
+  "footerSecondary": "高效且优雅",
+  "errors": {
+    "empty": "请输入用户名和密码",
+    "invalidCredentials": "用户名或密码错误",
+    "tooManyAttempts": "登录尝试过多，请稍后再试",
+    "networkError": "连接失败，请稍后重试",
+    "serverError": "服务器开小差了，请稍后重试",
+    "unknown": "登录失败，请稍后再试"
+  },
+  "localService": {
+    "title": "本地 Kaneo API",
+    "running": "运行中",
+    "stopped": "已停止",
+    "starting": "启动中...",
+    "stopping": "停止中...",
+    "failed": "启动失败",
+    "start": "启动本地服务",
+    "stop": "停止",
+    "refresh": "刷新状态",
+    "packagedHint": "安装版在本地运行时资源存在时可直接启动内置服务。",
+    "unavailable": "当前模式不支持本地服务控制。"
+  }
+}

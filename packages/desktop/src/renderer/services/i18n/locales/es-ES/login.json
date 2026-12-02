@@ -1,0 +1,39 @@
+{
+  "pageTitle": "AionUi - Iniciar sesión",
+  "brand": "AionUi",
+  "subtitle": "Bienvenido de nuevo, inicia sesión en tu cuenta",
+  "username": "Usuario",
+  "usernamePlaceholder": "Ingresa tu usuario",
+  "password": "Contraseña",
+  "passwordPlaceholder": "Ingresa tu contraseña",
+  "rememberMe": "Recordarme",
+  "submit": "Iniciar sesión",
+  "submitting": "Iniciando sesión...",
+  "success": "¡Sesión iniciada! Redirigiendo...",
+  "showPassword": "Mostrar contraseña",
+  "hidePassword": "Ocultar contraseña",
+  "languageToggle": "Cambiar idioma",
+  "footerPrimary": "Transforma tu IA de línea de comandos",
+  "footerSecondary": "Moderno y eficiente",
+  "errors": {
+    "empty": "Ingresa usuario y contraseña",
+    "invalidCredentials": "Usuario o contraseña inválidos",
+    "tooManyAttempts": "Demasiados intentos, vuelve a intentarlo más tarde",
+    "networkError": "Error de conexión, intenta de nuevo",
+    "serverError": "Error del servidor, intenta más tarde",
+    "unknown": "Error al iniciar sesión, intenta de nuevo"
+  },
+  "localService": {
+    "title": "API Kaneo local",
+    "running": "En ejecución",
+    "stopped": "Detenido",
+    "starting": "Iniciando...",
+    "stopping": "Deteniendo...",
+    "failed": "Error al iniciar",
+    "start": "Iniciar servicio local",
+    "stop": "Detener",
+    "refresh": "Actualizar estado",
+    "packagedHint": "La versión empaquetada puede iniciar un entorno local incluido si sus recursos están presentes.",
+    "unavailable": "El control del servicio local no está disponible en este modo."
+  }
+}

@@ -20,7 +20,6 @@ import { join } from 'node:path';
 import type { KaneoDiagnosticCheck, KaneoServiceDiagnostics, KaneoServiceStatus } from '@/common/types/kaneoService';
 import { getSystemDir } from '@process/utils/initStorage';
 import { getKaneoServiceConfig, getKaneoServiceSecrets } from './configStore';
-import { ExternalKaneoProvider } from './externalProvider';
 import type { KaneoServiceProvider } from './provider';
 
 const LOG_FILE = 'kaneo-service.log';
@@ -486,5 +485,8 @@ const waitForExit = (child: ChildProcess, timeoutMs: number): Promise<boolean> =
     child.once('exit', onExit);
   });
 
-export const kaneoServiceManager: KaneoServiceProvider =
-  process.env.IS_PACKAGED === 'true' ? new ExternalKaneoProvider() : new KaneoServiceManager();
+// The login screen owns local-service startup, so packaged builds use the same
+// managed provider as development. When no checkout/runtime assets are present
+// `start()` fails with a readable `checkout_missing` status instead of silently
+// reporting the service as external-only.
+export const kaneoServiceManager: KaneoServiceProvider = new KaneoServiceManager();
