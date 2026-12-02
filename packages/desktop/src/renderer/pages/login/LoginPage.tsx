@@ -293,229 +293,250 @@ const LoginPage: React.FC = () => {
       </div>
 
       <div className='login-page__card login-page__card--wide'>
-        <div className='login-page__lang-select-wrapper'>
-          <Select
-            className='login-page__lang-select'
-            value={i18n.language}
-            options={languageOptions}
-            onChange={(value) => void changeLanguage(String(value))}
-          />
-        </div>
-
-        <div className='login-page__header'>
-          <div className='login-page__logo'>
-            <img src={loginLogo} alt={t('login.brand')} />
-          </div>
-          <h1 className='login-page__title'>{t('login.brand')}</h1>
-          <p className='login-page__subtitle'>{t('login.subtitle')}</p>
-        </div>
-
-        <form
-          className='login-page__form'
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submit();
-          }}
-        >
-          <div className='login-page__service'>
-            <div className='login-page__service-head'>
-              <span className='login-page__service-title'>{t('login.localService.title')}</span>
-              <span className='login-page__service-status'>
-                <span
-                  className='login-page__service-dot'
-                  style={{ background: service ? serviceStateColor[service.state] : '#94a3b8' }}
-                />
-                {serviceLabel}
-              </span>
+        <aside className='login-page__brand'>
+          <div className='login-page__brand-main'>
+            <div className='login-page__logo'>
+              <img src={loginLogo} alt={t('login.brand')} />
             </div>
-            <div className='login-page__service-url'>{service?.baseUrl || baseUrl}</div>
-            {service?.lastError && <div className='login-page__service-error'>{service.lastError}</div>}
-            {service?.packaged && (
-              <div className='login-page__service-hint'>{t('login.localService.packagedHint')}</div>
-            )}
-            {!serviceAvailable && isElectron() && (
-              <div className='login-page__service-hint'>{t('login.localService.unavailable')}</div>
-            )}
-            <div className='login-page__service-actions'>
-              {service?.state === 'running' ? (
-                <Button size='small' status='warning' loading={serviceBusy} onClick={() => void stopService()}>
-                  {t('login.localService.stop')}
-                </Button>
-              ) : (
-                <Button
-                  size='small'
-                  type='primary'
-                  loading={serviceBusy || service?.state === 'starting'}
-                  disabled={!serviceAvailable}
-                  onClick={() => void startService()}
-                >
-                  {t('login.localService.start')}
-                </Button>
-              )}
-              <Button size='small' loading={serviceBusy} onClick={() => void refreshService()}>
-                {t('login.localService.refresh')}
-              </Button>
-              {instance && (
-                <span className={`login-page__api-badge ${instance.reachable ? 'is-online' : 'is-offline'}`}>
-                  {instance.reachable ? t('login.localService.running') : t('login.localService.stopped')}
-                </span>
-              )}
+            <h1 className='login-page__title'>{t('login.brand')}</h1>
+            <p className='login-page__subtitle'>{t('login.subtitle')}</p>
+          </div>
+          <div className='login-page__footer'>
+            <div className='login-page__footer-content'>
+              <span>{t('login.footerPrimary')}</span>
+              <span className='login-page__footer-divider'>•</span>
+              <span>{t('login.footerSecondary')}</span>
             </div>
           </div>
+        </aside>
 
-          <div className='login-page__form-item'>
-            <label className='login-page__label' htmlFor='kaneo-api-url'>
-              {t('common.kaneoLogin.apiAddress')}
-            </label>
-            <Input
-              id='kaneo-api-url'
-              className='login-page__input'
-              prefix={
-                <span className='login-page__input-icon'>
-                  <LinkIcon />
-                </span>
-              }
-              value={baseUrl}
-              onChange={setBaseUrl}
-              placeholder={DEFAULT_BASE_URL}
+        <section className='login-page__panel'>
+          <div className='login-page__panel-top'>
+            <Select
+              className='login-page__lang-select'
+              value={i18n.language}
+              options={languageOptions}
+              onChange={(value) => void changeLanguage(String(value))}
             />
+            {isElectron() && (
+              <Button
+                className='login-page__close'
+                type='text'
+                shape='circle'
+                aria-label={t('common.close')}
+                title={t('common.close')}
+                onClick={() => void ipcBridge.windowControls.close.invoke()}
+              >
+                ×
+              </Button>
+            )}
           </div>
 
-          {mode === 'login' ? (
-            <div className='login-page__form-item'>
-              <label className='login-page__label' htmlFor='identifier'>
-                {t('common.kaneoLogin.username')}
-              </label>
-              <Input
-                id='identifier'
-                className='login-page__input'
-                prefix={
-                  <span className='login-page__input-icon'>
-                    <UserIcon />
+          <div className='login-page__panel-body'>
+            <form
+              className='login-page__form'
+              onSubmit={(event) => {
+                event.preventDefault();
+                void submit();
+              }}
+            >
+              <div className='login-page__service'>
+                <div className='login-page__service-head'>
+                  <span className='login-page__service-title'>{t('login.localService.title')}</span>
+                  <span className='login-page__service-status'>
+                    <span
+                      className='login-page__service-dot'
+                      style={{ background: service ? serviceStateColor[service.state] : '#94a3b8' }}
+                    />
+                    {serviceLabel}
                   </span>
-                }
-                value={identifier}
-                onChange={setIdentifier}
-                autoComplete='username'
-                placeholder={t('common.kaneoLogin.username')}
-              />
-            </div>
-          ) : (
-            <>
+                </div>
+                <div className='login-page__service-url'>{service?.baseUrl || baseUrl}</div>
+                {service?.lastError && <div className='login-page__service-error'>{service.lastError}</div>}
+                {service?.packaged && (
+                  <div className='login-page__service-hint'>{t('login.localService.packagedHint')}</div>
+                )}
+                {!serviceAvailable && isElectron() && (
+                  <div className='login-page__service-hint'>{t('login.localService.unavailable')}</div>
+                )}
+                <div className='login-page__service-actions'>
+                  {service?.state === 'running' ? (
+                    <Button size='small' status='warning' loading={serviceBusy} onClick={() => void stopService()}>
+                      {t('login.localService.stop')}
+                    </Button>
+                  ) : (
+                    <Button
+                      size='small'
+                      type='primary'
+                      loading={serviceBusy || service?.state === 'starting'}
+                      disabled={!serviceAvailable}
+                      onClick={() => void startService()}
+                    >
+                      {t('login.localService.start')}
+                    </Button>
+                  )}
+                  <Button size='small' loading={serviceBusy} onClick={() => void refreshService()}>
+                    {t('login.localService.refresh')}
+                  </Button>
+                  {instance && (
+                    <span className={`login-page__api-badge ${instance.reachable ? 'is-online' : 'is-offline'}`}>
+                      {instance.reachable ? t('login.localService.running') : t('login.localService.stopped')}
+                    </span>
+                  )}
+                </div>
+              </div>
+
               <div className='login-page__form-item'>
-                <label className='login-page__label' htmlFor='username'>
-                  {t('common.kaneoLogin.username')}
+                <label className='login-page__label' htmlFor='kaneo-api-url'>
+                  {t('common.kaneoLogin.apiAddress')}
                 </label>
                 <Input
-                  id='username'
+                  id='kaneo-api-url'
                   className='login-page__input'
                   prefix={
                     <span className='login-page__input-icon'>
-                      <UserIcon />
+                      <LinkIcon />
                     </span>
                   }
-                  value={username}
-                  onChange={setUsername}
-                  autoComplete='username'
+                  value={baseUrl}
+                  onChange={setBaseUrl}
+                  placeholder={DEFAULT_BASE_URL}
                 />
               </div>
+
+              {mode === 'login' ? (
+                <div className='login-page__form-item'>
+                  <label className='login-page__label' htmlFor='identifier'>
+                    {t('common.kaneoLogin.username')}
+                  </label>
+                  <Input
+                    id='identifier'
+                    className='login-page__input'
+                    prefix={
+                      <span className='login-page__input-icon'>
+                        <UserIcon />
+                      </span>
+                    }
+                    value={identifier}
+                    onChange={setIdentifier}
+                    autoComplete='username'
+                    placeholder={t('common.kaneoLogin.username')}
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className='login-page__form-item'>
+                    <label className='login-page__label' htmlFor='username'>
+                      {t('common.kaneoLogin.username')}
+                    </label>
+                    <Input
+                      id='username'
+                      className='login-page__input'
+                      prefix={
+                        <span className='login-page__input-icon'>
+                          <UserIcon />
+                        </span>
+                      }
+                      value={username}
+                      onChange={setUsername}
+                      autoComplete='username'
+                    />
+                  </div>
+                  <div className='login-page__form-item'>
+                    <label className='login-page__label' htmlFor='email'>
+                      {t('common.kaneoLogin.email')}
+                    </label>
+                    <Input
+                      id='email'
+                      className='login-page__input'
+                      value={email}
+                      onChange={setEmail}
+                      autoComplete='email'
+                    />
+                  </div>
+                </>
+              )}
+
               <div className='login-page__form-item'>
-                <label className='login-page__label' htmlFor='email'>
-                  {t('common.kaneoLogin.email')}
+                <label className='login-page__label' htmlFor='password'>
+                  {t('common.kaneoLogin.password')}
                 </label>
-                <Input
-                  id='email'
+                <Input.Password
+                  id='password'
                   className='login-page__input'
-                  value={email}
-                  onChange={setEmail}
-                  autoComplete='email'
+                  prefix={
+                    <span className='login-page__input-icon'>
+                      <LockIcon />
+                    </span>
+                  }
+                  value={password}
+                  onChange={setPassword}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  placeholder={t('common.kaneoLogin.password')}
                 />
               </div>
-            </>
-          )}
 
-          <div className='login-page__form-item'>
-            <label className='login-page__label' htmlFor='password'>
-              {t('common.kaneoLogin.password')}
-            </label>
-            <Input.Password
-              id='password'
-              className='login-page__input'
-              prefix={
-                <span className='login-page__input-icon'>
-                  <LockIcon />
-                </span>
-              }
-              value={password}
-              onChange={setPassword}
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              placeholder={t('common.kaneoLogin.password')}
-            />
-          </div>
+              {mode === 'register' && (
+                <div className='login-page__form-item'>
+                  <label className='login-page__label' htmlFor='confirm-password'>
+                    {t('common.kaneoLogin.confirmPassword')}
+                  </label>
+                  <Input.Password
+                    id='confirm-password'
+                    className='login-page__input'
+                    prefix={
+                      <span className='login-page__input-icon'>
+                        <LockIcon />
+                      </span>
+                    }
+                    value={confirmPassword}
+                    onChange={setConfirmPassword}
+                    autoComplete='new-password'
+                  />
+                </div>
+              )}
 
-          {mode === 'register' && (
-            <div className='login-page__form-item'>
-              <label className='login-page__label' htmlFor='confirm-password'>
-                {t('common.kaneoLogin.confirmPassword')}
-              </label>
-              <Input.Password
-                id='confirm-password'
-                className='login-page__input'
-                prefix={
-                  <span className='login-page__input-icon'>
-                    <LockIcon />
-                  </span>
-                }
-                value={confirmPassword}
-                onChange={setConfirmPassword}
-                autoComplete='new-password'
-              />
-            </div>
-          )}
+              {mode === 'login' && (
+                <div className='login-page__checkbox'>
+                  <Checkbox checked={rememberMe} onChange={setRememberMe}>
+                    {t('login.rememberMe')}
+                  </Checkbox>
+                </div>
+              )}
 
-          {mode === 'login' && (
-            <div className='login-page__checkbox'>
-              <Checkbox checked={rememberMe} onChange={setRememberMe}>
-                {t('login.rememberMe')}
-              </Checkbox>
-            </div>
-          )}
-
-          <Button className='login-page__submit' type='primary' htmlType='submit' loading={loading}>
-            {loading ? t('login.submitting') : mode === 'login' ? t('login.submit') : t('common.kaneoLogin.register')}
-          </Button>
-
-          <div className='login-page__mode-switch'>
-            {mode === 'login' ? (
-              <Button type='text' size='small' onClick={() => setMode('register')}>
-                {t('common.kaneoLogin.register')}
+              <Button className='login-page__submit' type='primary' htmlType='submit' loading={loading}>
+                {loading
+                  ? t('login.submitting')
+                  : mode === 'login'
+                    ? t('login.submit')
+                    : t('common.kaneoLogin.register')}
               </Button>
-            ) : (
-              <Button type='text' size='small' onClick={() => setMode('login')}>
-                {t('common.kaneoLogin.backToSignIn')}
-              </Button>
-            )}
-          </div>
 
-          {message && (
-            <Alert
-              className='login-page__message'
-              type={message.type === 'error' ? 'error' : 'success'}
-              content={message.text}
-              showIcon
-              closable
-              onClose={() => setMessage(null)}
-            />
-          )}
-        </form>
+              <div className='login-page__mode-switch'>
+                {mode === 'login' ? (
+                  <Button type='text' size='small' onClick={() => setMode('register')}>
+                    {t('common.kaneoLogin.register')}
+                  </Button>
+                ) : (
+                  <Button type='text' size='small' onClick={() => setMode('login')}>
+                    {t('common.kaneoLogin.backToSignIn')}
+                  </Button>
+                )}
+              </div>
 
-        <div className='login-page__footer'>
-          <div className='login-page__footer-content'>
-            <span>{t('login.footerPrimary')}</span>
-            <span className='login-page__footer-divider'>•</span>
-            <span>{t('login.footerSecondary')}</span>
+              {message && (
+                <Alert
+                  className='login-page__message'
+                  type={message.type === 'error' ? 'error' : 'success'}
+                  content={message.text}
+                  showIcon
+                  closable
+                  onClose={() => setMessage(null)}
+                />
+              )}
+            </form>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

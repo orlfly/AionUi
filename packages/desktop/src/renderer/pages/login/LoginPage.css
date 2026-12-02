@@ -81,7 +81,112 @@ body.login-page-active {
 }
 
 .login-page__card--wide {
-  max-width: 420px;
+  max-width: 980px;
+  min-height: 620px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 390px minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 24px;
+}
+
+.login-page__brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 52px 38px 28px;
+  background: linear-gradient(150deg, #667eea 0%, #596590 52%, #3f4a72 100%);
+  color: #fff;
+}
+
+.login-page__brand-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.login-page__brand .login-page__logo {
+  justify-content: flex-start;
+  margin-bottom: 28px;
+}
+
+.login-page__brand .login-page__logo img {
+  width: 72px;
+  height: 72px;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.18));
+}
+
+.login-page__brand .login-page__title {
+  margin: 0 0 12px;
+  color: #fff;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  font-size: 38px;
+  letter-spacing: -1px;
+  text-align: left;
+}
+
+.login-page__brand .login-page__subtitle {
+  max-width: 280px;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 15px;
+  line-height: 1.6;
+  text-align: left;
+}
+
+.login-page__brand .login-page__footer {
+  padding-top: 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  text-align: left;
+}
+
+.login-page__brand .login-page__footer-content {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.login-page__brand .login-page__footer-divider {
+  color: rgba(255, 255, 255, 0.32);
+}
+
+.login-page__panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #fff;
+}
+
+.login-page__panel-top {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 20px 24px 0;
+}
+
+.login-page__panel-body {
+  flex: 1;
+  padding: 6px 44px 40px;
+  overflow-y: auto;
+}
+
+.login-page__close.arco-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: #64748b;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.login-page__close.arco-btn:hover {
+  color: #dc2626;
+  background: #fef2f2;
 }
 
 @keyframes login-slide-up {
@@ -502,11 +607,59 @@ body.login-page-active {
   color: #ddd;
 }
 
+@media (max-width: 900px) {
+  .login-page__card--wide {
+    max-width: 440px;
+    min-height: auto;
+    grid-template-columns: 1fr;
+    padding: 0;
+    border-radius: 20px;
+  }
+
+  .login-page__brand {
+    padding: 28px 28px 22px;
+  }
+
+  .login-page__brand .login-page__logo {
+    margin-bottom: 14px;
+  }
+
+  .login-page__brand .login-page__logo img {
+    width: 48px;
+    height: 48px;
+  }
+
+  .login-page__brand .login-page__title {
+    font-size: 28px;
+  }
+
+  .login-page__brand .login-page__subtitle {
+    max-width: none;
+    font-size: 13px;
+  }
+
+  .login-page__brand .login-page__footer {
+    display: none;
+  }
+
+  .login-page__panel-body {
+    padding: 4px 28px 32px;
+  }
+}
+
 @media (max-width: 600px) {
   .login-page__card {
     margin: 20px;
     padding: 32px 24px;
     border-radius: 16px;
+  }
+
+  .login-page__card--wide {
+    padding: 0;
+  }
+
+  .login-page__panel-body {
+    padding: 4px 22px 28px;
   }
 
   .login-page__title {
