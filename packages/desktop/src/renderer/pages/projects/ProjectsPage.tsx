@@ -25,14 +25,13 @@ import type { KaneoProject, KaneoTeam } from '@/common/types/kaneoProjects';
 import { kaneoErrorMessage, kaneoProjectApi } from '@renderer/services/kaneoProject';
 import { useKaneoStatus } from './hooks/useKaneoStatus';
 import { useKaneoProjects, useKaneoTeams } from './hooks/useKaneoProjects';
-import ConnectionPanel from './components/ConnectionPanel';
 import ProjectDialog, { type ProjectFormValues } from './components/ProjectDialog';
 import NotificationBell from './components/NotificationBell';
 
 const ProjectsPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { status, loading: statusLoading, error: statusError, refresh, link, manualLink, unlink } = useKaneoStatus();
+  const { status, loading: statusLoading, refresh } = useKaneoStatus();
   const linked = status?.status === 'linked';
   const { teams, loading: teamsLoading } = useKaneoTeams(Boolean(linked));
   const [teamId, setTeamId] = useState<string | undefined>(undefined);
@@ -122,16 +121,17 @@ const ProjectsPage: React.FC = () => {
 
   if (!linked) {
     return (
-      <div className='size-full overflow-y-auto'>
-        <ConnectionPanel
-          status={status}
-          loading={statusLoading}
-          error={statusError}
-          onRefresh={refresh}
-          onLink={link}
-          onManualLink={manualLink}
-          onUnlink={unlink}
-        />
+      <div className='flex size-full items-center justify-center px-24px'>
+        <div className='flex max-w-420px flex-col items-center gap-12px text-center'>
+          <div className='text-18px font-medium text-t-primary'>{t('common.kaneoLogin.title')}</div>
+          <div className='text-13px text-t-secondary'>{t('common.kaneoLogin.subtitle')}</div>
+          <Button type='primary' loading={statusLoading} onClick={() => navigate('/login')}>
+            {t('common.kaneoLogin.signIn')}
+          </Button>
+          <Button type='text' onClick={() => void refresh()}>
+            {t('common.refresh', { defaultValue: 'Refresh' })}
+          </Button>
+        </div>
       </div>
     );
   }

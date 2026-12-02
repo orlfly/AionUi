@@ -83,7 +83,7 @@
 - [ ] 7.2 Load projects and roles through AionCore session endpoints.
 - [ ] 7.3 Create contexts with project, role, instance label, workspace, and manifest hash only.
 - [ ] 7.4 Remove `baseUrl`, `apiKey`, and credential references from existing context and assistant DTOs and storage.
-- [ ] 7.5 Remove the Projects connection panel's URL, API key, administrator, link, re-link, and unlink controls.
+- [x] 7.5 Remove the Projects connection panel's URL, API key, administrator, link, re-link, and unlink controls.
 - [ ] 7.6 Gate Projects by login and service state; show Retry and diagnostics on service failure.
 - [ ] 7.7 Remove administrator, link, and credential IPC providers and renderer hooks.
 - [ ] 7.8 Update assistant creation, workspace allocation, and project workspace tests for the session-only model.

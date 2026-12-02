@@ -59,7 +59,7 @@ DATABASE_POOL_MAX=10
 | Variable                                        | Purpose                                                                                            |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `AUTH_SECRET`                                   | Session signing key. At least 32 characters; must stay stable across restarts.                     |
-| `KANEO_AGENT_TOKEN_SECRET`                      | Shared HS256 key. Must exactly match AionCore's `KANEO_AGENT_TOKEN_SECRET`; rotates agent tokens.   |
+| `KANEO_AGENT_TOKEN_SECRET`                      | Shared HS256 key. Must exactly match AionCore's `KANEO_AGENT_TOKEN_SECRET`; rotates agent tokens.  |
 | `KANEO_ADMIN_USERNAME` / `KANEO_ADMIN_PASSWORD` | Built-in administrator seeded on first boot only. AionCore uses it to provision per-user accounts. |
 | `KANEO_PUBLIC_URL`                              | Public API origin, without `/api`. AionCore appends `/api`.                                        |
 | `KANEO_API_BIND`                                | Host interface for the published port. Keep `127.0.0.1` and proxy through TLS.                     |
