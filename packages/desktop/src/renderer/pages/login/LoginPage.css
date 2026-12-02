@@ -335,6 +335,33 @@ body.login-page-active {
   background: #f8fafc;
 }
 
+.login-page__service--compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 9px 12px;
+}
+
+.login-page__service--compact .login-page__service-title {
+  font-size: 12px;
+}
+
+.login-page__service--compact .login-page__service-state {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.login-page__service--compact .arco-btn {
+  margin-inline-start: auto;
+}
+
+.login-page__service--compact .login-page__service-error {
+  width: 100%;
+  margin-top: 0;
+}
+
 .login-page__service-head {
   display: flex;
   align-items: center;

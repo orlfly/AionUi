@@ -8,13 +8,7 @@ import { ipcBridge } from '@/common';
 import type { KaneoServiceStatus } from '@/common/types/kaneoService';
 import AppLoader from '@renderer/components/layout/AppLoader';
 import { useAuth } from '@renderer/hooks/context/AuthContext';
-import {
-  DEFAULT_BASE_URL,
-  fetchKaneoInstance,
-  loginKaneo,
-  registerKaneo,
-  type KaneoInstanceStatus,
-} from '@renderer/services/kaneo/kaneoAuth';
+import { DEFAULT_BASE_URL, fetchKaneoInstance, loginKaneo, registerKaneo } from '@renderer/services/kaneo/kaneoAuth';
 import './LoginPage.css';
 
 const REMEMBER_ME_KEY = 'rememberMe';
@@ -91,7 +85,6 @@ const LoginPage: React.FC = () => {
   const [message, setMessage] = useState<MessageState | null>(null);
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [instance, setInstance] = useState<KaneoInstanceStatus | null>(null);
   const [service, setService] = useState<KaneoServiceStatus | null>(null);
   const [serviceAvailable, setServiceAvailable] = useState(false);
   const [serviceBusy, setServiceBusy] = useState(false);
@@ -125,10 +118,9 @@ const LoginPage: React.FC = () => {
     async (candidate = baseUrl) => {
       try {
         const next = await fetchKaneoInstance(candidate);
-        setInstance(next);
         if (next.reachable && !next.hasUsers) setMode('register');
       } catch {
-        setInstance({ reachable: false, hasUsers: true, baseUrl: candidate });
+        // Unreachable is already reflected by the service status row.
       }
     },
     [baseUrl]
@@ -340,50 +332,28 @@ const LoginPage: React.FC = () => {
                 void submit();
               }}
             >
-              <div className='login-page__service'>
-                <div className='login-page__service-head'>
-                  <span className='login-page__service-title'>{t('login.localService.title')}</span>
-                  <span className='login-page__service-status'>
-                    <span
-                      className='login-page__service-dot'
-                      style={{ background: service ? serviceStateColor[service.state] : '#94a3b8' }}
-                    />
-                    {serviceLabel}
-                  </span>
-                </div>
-                <div className='login-page__service-url'>{service?.baseUrl || baseUrl}</div>
-                {service?.lastError && <div className='login-page__service-error'>{service.lastError}</div>}
-                {service?.packaged && (
-                  <div className='login-page__service-hint'>{t('login.localService.packagedHint')}</div>
-                )}
-                {!serviceAvailable && isElectron() && (
-                  <div className='login-page__service-hint'>{t('login.localService.unavailable')}</div>
-                )}
-                <div className='login-page__service-actions'>
-                  {service?.state === 'running' ? (
-                    <Button size='small' status='warning' loading={serviceBusy} onClick={() => void stopService()}>
-                      {t('login.localService.stop')}
-                    </Button>
-                  ) : (
-                    <Button
-                      size='small'
-                      type='primary'
-                      loading={serviceBusy || service?.state === 'starting'}
-                      disabled={!serviceAvailable}
-                      onClick={() => void startService()}
-                    >
-                      {t('login.localService.start')}
-                    </Button>
-                  )}
-                  <Button size='small' loading={serviceBusy} onClick={() => void refreshService()}>
-                    {t('login.localService.refresh')}
+              <div className='login-page__service login-page__service--compact'>
+                <span
+                  className='login-page__service-dot'
+                  style={{ background: service ? serviceStateColor[service.state] : '#94a3b8' }}
+                />
+                <span className='login-page__service-title'>{t('login.localService.title')}</span>
+                <span className='login-page__service-state'>{serviceLabel}</span>
+                {serviceAvailable && service?.state === 'running' ? (
+                  <Button size='mini' status='warning' loading={serviceBusy} onClick={() => void stopService()}>
+                    {t('login.localService.stop')}
                   </Button>
-                  {instance && (
-                    <span className={`login-page__api-badge ${instance.reachable ? 'is-online' : 'is-offline'}`}>
-                      {instance.reachable ? t('login.localService.running') : t('login.localService.stopped')}
-                    </span>
-                  )}
-                </div>
+                ) : serviceAvailable ? (
+                  <Button
+                    size='mini'
+                    type='primary'
+                    loading={serviceBusy || service?.state === 'starting'}
+                    onClick={() => void startService()}
+                  >
+                    {t('login.localService.start')}
+                  </Button>
+                ) : null}
+                {service?.lastError && <div className='login-page__service-error'>{service.lastError}</div>}
               </div>
 
               <div className='login-page__form-item'>
