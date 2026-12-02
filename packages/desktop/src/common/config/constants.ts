@@ -115,7 +115,9 @@ export const TEAM_MODE_ENABLED = true;
  * at build or launch time to hide the routes and sidebar entry; assistants and
  * the existing Kaneo credential flow are unaffected.
  */
-export const KANEO_PROJECTS_ENABLED = process.env.KANEO_PROJECTS_ENABLED !== 'false';
+export const parseEnabledFlag = (value: string | undefined): boolean => value?.trim().toLowerCase() !== 'false';
+
+export const KANEO_PROJECTS_ENABLED = parseEnabledFlag(process.env.KANEO_PROJECTS_ENABLED);
 
 // ===== AI Provider 相关常量 =====
 
