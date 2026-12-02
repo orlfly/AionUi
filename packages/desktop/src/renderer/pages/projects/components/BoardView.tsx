@@ -193,9 +193,13 @@ const DraggableTask: React.FC<{
   onMove: (status: string) => void;
 }> = ({ task, projectSlug, locale, columns, onOpen, onMove }) => {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: task.id });
-  const style: React.CSSProperties = transform
-    ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
-    : {};
+  const style: React.CSSProperties = {
+    ...(transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : {}),
+    // Keep long columns cheap: the browser skips layout and paint for cards
+    // outside the scrollport while preserving their estimated height.
+    contentVisibility: 'auto',
+    containIntrinsicSize: '120px',
+  };
   return (
     <div
       ref={setNodeRef}

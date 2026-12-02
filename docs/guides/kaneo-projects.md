@@ -13,7 +13,7 @@ flowchart LR
 ```
 
 - **AionCore** owns the Kaneo account link, API key encryption, and the allowlisted proxy.
-- **Electron main** can start/stop a local Kaneo dev process.
+- **Electron main** starts/stops a local Kaneo dev process in development. Packaged builds use an external provider that only health-checks an already-running instance.
 - **Renderer** never receives Kaneo API keys or administrator credentials.
 
 ## Prerequisites
@@ -70,7 +70,8 @@ Use **Configure** in the Projects connection panel to store the API base URL, Ka
 - Settings live in `kaneo-service-config.json` in the AionUi user-data directory with mode `0600`.
 - Secrets are encrypted with the Electron `safeStorage` keychain and never returned over IPC; the UI only reports whether a value exists.
 - When the OS keychain is unavailable, the secret fields are disabled and environment variables remain the fallback.
-- Restart the managed service after changing connection settings so the child process picks up the new environment.
+- Restart the managed service after changing connection settings so the child process picks up the new environment. The UI reminds you when a save happens while the service is running.
+- Packaged builds cannot spawn Kaneo. Point the base URL at an external instance; **Start** then only verifies reachability.
 
 ## Account linking
 
@@ -109,7 +110,8 @@ See the change design for the full mapping: `openspec/changes/integrate-kaneo-pr
 
 - **Realtime**: Kaneo exposes changes through an internal emitter rather than an HTTP event channel, so AionCore's `/api/kaneo/events` stream reports `degraded` and relays notification snapshots every 15 seconds. The renderer keeps using SWR focus/reconnect/interval revalidation (board 20 s, notifications 30 s), so the UI does not depend on the stream.
 - **Views** include board, list, calendar (month/week), and timeline. The list view supports inline status/priority/assignee edits, bulk actions, and CSV export of the selected or filtered set.
-- **Large boards** render columns incrementally (50 cards, then "Show more") so a 1,000-task project stays responsive.
+- **Large boards** render columns incrementally (50 cards, then "Show more") and skip layout/paint for cards outside the scrollport, so a 1,000-task project stays responsive.
+- **Permissions**: a `403` from Kaneo locks task mutations in the detail panel and shows a warning instead of retrying silently.
 - **Filters** for status, priority, assignee, and date range are sent to Kaneo; text search and label filters are applied to the loaded board because Kaneo's task list endpoint does not accept them. Filters persist per project.
 - **Labels** can be created and reviewed from the label drawer in the project header and attached or detached from task detail.
 - **Diagnostics**: the connection panel can check the checkout, package manager, database reachability, API port, and whether the listener responds like Kaneo. The managed service also persists an `AUTH_SECRET`, detects crashes, and restarts up to three times with a two-second backoff.

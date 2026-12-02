@@ -69,7 +69,7 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 
 ## 6. Board and Task Collaboration
 
-- [ ] 6.1 Build the Kanban board with columns, task cards, counts, and virtualization for long columns.
+- [x] 6.1 Build the Kanban board with columns, task cards, counts, and virtualization for long columns. (Cards reveal in pages of 50 and offscreen cards use `content-visibility: auto` so layout and paint stay bounded.)
 - [x] 6.2 Implement drag-and-drop across columns and within a column with optimistic cache updates and rollback on failure.
 - [x] 6.3 Implement an accessible non-drag move action and focus restoration after moves and modal closes.
 - [x] 6.4 Implement task creation from a column and task deletion with confirmation.
