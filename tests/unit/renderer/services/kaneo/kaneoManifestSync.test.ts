@@ -90,6 +90,9 @@ vi.mock('@/common', () => {
           agentRole: 'coding',
         })),
       },
+      kaneoService: {
+        runtime: invoke(async () => ({ available: false, nodeBinary: null, mcpEntry: null })),
+      },
       kaneoCredentials: {
         upsert: invoke(async (req: Record<string, unknown>) => {
           calls.credentials.push(req);

@@ -50,17 +50,17 @@
 
 ## 5. Local Runtime and PostgreSQL
 
-- [ ] 5.1 Add a `kaneo-runtime` packaging pipeline that stages the API bundle, production dependencies, migrations, templates, Node runtime, and PostgreSQL binaries per platform.
+- [x] 5.1 Add a `kaneo-runtime` packaging pipeline that stages the API bundle, production dependencies, migrations, templates, Node runtime, and PostgreSQL binaries per platform.
 - [ ] 5.2 Add `manifest.json` with runtime version, file hashes, entrypoints, and supported platform/architecture pairs.
 - [ ] 5.3 Implement first-run data directory creation and `0600` secret generation for database, `AUTH_SECRET`, and `KANEO_AGENT_TOKEN_SECRET`.
-- [ ] 5.4 Implement `initdb`, PostgreSQL start/stop, role/database creation, and loopback port selection.
-- [ ] 5.5 Implement API start/stop with resolved `DATABASE_URL`, `AUTH_SECRET`, `KANEO_AGENT_TOKEN_SECRET`, and loopback base URL.
-- [ ] 5.6 Implement readiness that waits for migrations and `/api/health` before enabling login.
+- [x] 5.4 Implement `initdb`, PostgreSQL start/stop, role/database creation, and loopback port selection.
+- [x] 5.5 Implement API start/stop with resolved `DATABASE_URL`, `AUTH_SECRET`, `KANEO_AGENT_TOKEN_SECRET`, and loopback base URL.
+- [x] 5.6 Implement readiness that waits for migrations and `/api/health` before enabling login.
 - [ ] 5.7 Implement bounded restart for API and PostgreSQL with backoff and degraded-state reporting.
-- [ ] 5.8 Implement shutdown ordering that stops the API before PostgreSQL and terminates process trees on quit.
-- [ ] 5.9 Implement diagnostics for runtime assets, data directory, ports, migrations, health, and last error.
+- [x] 5.8 Implement shutdown ordering that stops the API before PostgreSQL and terminates process trees on quit.
+- [x] 5.9 Implement diagnostics for runtime assets, data directory, ports, migrations, health, and last error.
 - [ ] 5.10 Implement a confirmed local data reset action.
-- [ ] 5.11 Keep the external provider for external mode and ensure it never spawns local processes.
+- [x] 5.11 Keep the external provider for external mode and ensure it never spawns local processes.
 - [ ] 5.12 Add tests for first run, subsequent run, occupied ports, missing assets, API crash, database crash, shutdown order, and reset.
 - [ ] 5.13 Verify packaged installers on Linux, macOS, and Windows for local mode start, login, project access, and quit cleanup.
 
@@ -69,7 +69,7 @@
 - [x] 6.1 Add an unauthenticated `/login` route outside the main layout and route unauthenticated users there.
 - [x] 6.2 Remove the desktop `isDesktopRuntime` short-circuit from `AuthContext`; call `GET /api/auth/kaneo/session` in all modes.
 - [x] 6.3 Implement the login form with Local/External mode, external URL validation, username/email, password, and submit state.
-- [ ] 6.4 Start the local runtime through Electron IPC when local mode is selected and show readiness until healthy.
+- [x] 6.4 Start the local runtime through Electron IPC when local mode is selected and show readiness until healthy.
 - [x] 6.5 Show first-run account creation when local mode reports `hasUsers: false`.
 - [ ] 6.6 Persist and pre-fill the last service mode and external URL without storing the password.
 - [ ] 6.7 Handle `KANEO_NEEDS_LOGIN` globally by clearing session-dependent caches and redirecting to login with the current route preserved.

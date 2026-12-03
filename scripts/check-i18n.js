@@ -134,6 +134,18 @@ function checkDirectoryStructure() {
     const indexFile = path.join(langDir, 'index.ts');
     if (!fs.existsSync(indexFile)) {
       logWarning(`Missing index file: ${lang}/index.ts`);
+    } else {
+      // Every configured module must be imported and exported by the locale
+      // index; a missing entry silently renders raw i18n keys at runtime.
+      const indexContent = fs.readFileSync(indexFile, 'utf-8');
+      for (const moduleName of REQUIRED_MODULES) {
+        if (!indexContent.includes(`from './${moduleName}.json'`)) {
+          logError(`Locale index does not import module: ${lang}/index.ts -> ${moduleName}.json`);
+        }
+        if (!new RegExp(`^\\s*${moduleName},$`, 'm').test(indexContent)) {
+          logError(`Locale index does not export module: ${lang}/index.ts -> ${moduleName}`);
+        }
+      }
     }
   }
 

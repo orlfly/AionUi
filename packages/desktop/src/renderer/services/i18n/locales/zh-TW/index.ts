@@ -18,6 +18,7 @@ import agent from './agent.json';
 import team from './team.json';
 import projects from './projects.json';
 import pet from './pet.json';
+import login from './login.json';
 
 export default {
   common,
@@ -39,4 +40,5 @@ export default {
   team,
   projects,
   pet,
+  login,
 };
