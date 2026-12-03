@@ -80,6 +80,10 @@ import { readCloseToTraySetting } from './process/utils/closeToTraySetting';
 // @ts-expect-error - electron-squirrel-startup doesn't have types
 import electronSquirrelStartup from 'electron-squirrel-startup';
 
+// The Kaneo runtime resolver runs in plain tests and in Electron; publish the
+// real packaging state once so both paths agree.
+process.env.IS_PACKAGED = String(app.isPackaged);
+
 // ============ Single Instance Lock ============
 // Acquire lock early so the second instance quits before doing unnecessary work.
 // When a second instance starts (e.g. from protocol URL), it sends its data

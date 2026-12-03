@@ -91,12 +91,18 @@ export const resolveKaneoRuntimeDir = (params: {
   env?: NodeJS.ProcessEnv;
 }): string | null => {
   const override = params.env?.AIONUI_KANEO_RUNTIME_DIR?.trim();
-  const base =
-    override ||
-    (params.isPackaged && params.resourcesPath
-      ? join(params.resourcesPath, 'kaneo-runtime')
-      : join(params.cwd, 'resources', 'kaneo-runtime'));
-  const dir = join(base, `${params.platform}-${params.arch}`);
+  const key = `${params.platform}-${params.arch}`;
+  const packagedBase = params.resourcesPath ? join(params.resourcesPath, 'kaneo-runtime') : null;
+  const devBase = join(params.cwd, 'resources', 'kaneo-runtime');
+  // Prefer the declared location, then probe the other one: `IS_PACKAGED` can
+  // lag behind Electron's own readiness during startup.
+  const candidates = [
+    ...(params.isPackaged && packagedBase ? [packagedBase] : []),
+    devBase,
+    ...(packagedBase ? [packagedBase] : []),
+  ];
+  const base = override || candidates.find((candidate) => existsSync(join(candidate, key, 'manifest.json'))) || devBase;
+  const dir = join(base, key);
   return existsSync(join(dir, 'manifest.json')) ? dir : null;
 };
 
