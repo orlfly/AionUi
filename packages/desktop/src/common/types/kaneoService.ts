@@ -23,6 +23,14 @@ export type KaneoServiceStatus = {
 
 export type KaneoServiceAction = 'start' | 'stop' | 'restart';
 
+/** Local paths needed to spawn the bundled Kaneo MCP server. */
+export type KaneoRuntimeInfo = {
+  /** True when a staged runtime (Node + MCP) is present in this build. */
+  available: boolean;
+  nodeBinary: string | null;
+  mcpEntry: string | null;
+};
+
 export type KaneoDiagnosticStatus = 'ok' | 'warn' | 'fail';
 
 export type KaneoDiagnosticCheck = {

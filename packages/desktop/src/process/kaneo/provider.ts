@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { KaneoServiceDiagnostics, KaneoServiceStatus } from '@/common/types/kaneoService';
+import type { KaneoRuntimeInfo, KaneoServiceDiagnostics, KaneoServiceStatus } from '@/common/types/kaneoService';
 
 /**
  * Control surface for the Kaneo instance used by the Projects feature.
@@ -22,4 +22,6 @@ export type KaneoServiceProvider = {
   dispose(): Promise<void>;
   /** Managed provider only: share one HS256 secret with AionCore. */
   ensureAgentTokenSecret?(): string;
+  /** Managed provider only: paths to the bundled Node and Kaneo MCP entry. */
+  runtimeInfo?(): KaneoRuntimeInfo;
 };

@@ -117,7 +117,14 @@ export async function buildKaneoMcpServer(context: KaneoContext): Promise<IMcpSe
     KANEO_AGENT_REFRESH_URL: refreshUrl,
     KANEO_AGENT_REFRESH_TOKEN: agent.refreshToken,
   };
-  const serverConfig = { command: 'npx', args: ['-y', 'kaneo-mcp@latest'], env };
+  // Prefer the MCP server staged next to the bundled runtime so the agent
+  // does not need network access and runs the host-aware build that supports
+  // token refresh. Development builds without staged assets fall back to npx.
+  const runtime = await ipcBridge.kaneoService.runtime.invoke().catch((): null => null);
+  const serverConfig =
+    runtime?.available && runtime.nodeBinary && runtime.mcpEntry
+      ? { command: runtime.nodeBinary, args: [runtime.mcpEntry], env }
+      : { command: 'npx', args: ['-y', 'kaneo-mcp@latest'], env };
   const now = Date.now();
   return {
     id: KANEO_MCP_BUILTIN_ID,

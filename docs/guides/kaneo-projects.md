@@ -32,7 +32,8 @@ flowchart LR
 - Rust toolchain for building AionCore from source.
 - A Kaneo checkout for development. The repository vendors the API source at
   `vendor/kaneo`; set `KANEO_DEV_CHECKOUT` to use another checkout. Packaged
-  builds use the staged runtime in `resources/kaneo-runtime/`.
+  builds use the staged runtime in `resources/kaneo-runtime/`, which contains
+  Node, the API bundle, the MCP server, and portable PostgreSQL binaries.
 - Node 24 and pnpm for the Kaneo API.
 - PostgreSQL reachable through the Kaneo checkout's `.env.local` or `.env`.
 
@@ -95,6 +96,10 @@ AionUi user-data directory with mode `0600`.
 - Packaged builds start the staged Node/API/PostgreSQL runtime, initialize a
   loopback database on first use, and stop both processes on quit. Build the
   runtime with `node scripts/prepareKaneoRuntime.js` before packaging.
+- Assistant sessions prefer the bundled `mcp/dist/index.js` and `node/bin/node`
+  from the same runtime, so the MCP works offline and uses the host-aware token
+  refresh path. The `npx kaneo-mcp@latest` fallback is used only when a
+  development build has no staged runtime.
 
 ## Login and identity
 

@@ -6,6 +6,7 @@
  *     manifest.json
  *     node/bin/node
  *     api/{dist,drizzle,node_modules,package.json}
+ *     mcp/{dist,node_modules,package.json}
  *     postgres/{bin,lib,share}
  *
  * Environment overrides:
@@ -88,6 +89,29 @@ const downloadPostgres = async () => {
   return archive;
 };
 
+/**
+ * Deploy one pnpm workspace package and copy its runtime files.
+ *
+ * `cp -a` preserves pnpm's relative store links. Node resolves a package
+ * through its real `.pnpm/...` path, where sibling dependencies are linked;
+ * dereferencing flattens that layout and breaks peer resolution.
+ */
+const stageDeploy = (filter, deployDir, targetDir, entries) => {
+  run('pnpm', ['--filter', filter, 'deploy', '--prod', '--legacy', deployDir], { cwd: vendor });
+  ensureDir(targetDir);
+  for (const entry of entries) {
+    const source = path.join(deployDir, entry);
+    if (!fs.existsSync(source)) continue;
+    const target = path.join(targetDir, entry);
+    if (fs.statSync(source).isDirectory()) {
+      const cp = spawnSync('cp', ['-a', source, target], { stdio: 'inherit' });
+      if (cp.status !== 0) throw new Error(`Failed to copy ${filter} ${entry}`);
+    } else {
+      copy(source, target);
+    }
+  }
+};
+
 const main = async () => {
   if (!fs.existsSync(path.join(vendor, 'package.json'))) {
     throw new Error('vendor/kaneo is missing');
@@ -109,24 +133,17 @@ const main = async () => {
   fs.copyFileSync(nodeBinary, path.join(nodeDir, platform === 'win32' ? 'node.exe' : 'node'));
   fs.chmodSync(path.join(nodeDir, path.basename(nodeBinary)), 0o755);
 
-  const deployDir = path.join(tempRoot, 'api');
-  run('pnpm', ['--filter', '@kaneo/api', 'deploy', '--prod', '--legacy', deployDir], { cwd: vendor });
-  const apiDir = path.join(outDir, 'api');
-  ensureDir(apiDir);
-  for (const entry of ['dist', 'drizzle', 'node_modules', 'package.json']) {
-    const source = path.join(deployDir, entry);
-    if (!fs.existsSync(source)) continue;
-    const target = path.join(apiDir, entry);
-    if (fs.statSync(source).isDirectory()) {
-      // Preserve pnpm's relative links. Node resolves a package through its
-      // real `.pnpm/...` path, where sibling dependencies are linked; copying
-      // with `-L` flattens that layout and breaks peer resolution.
-      const cp = spawnSync('cp', ['-a', source, target], { stdio: 'inherit' });
-      if (cp.status !== 0) throw new Error(`Failed to copy API ${entry}`);
-    } else {
-      copy(source, target);
-    }
-  }
+  stageDeploy('@kaneo/api', path.join(tempRoot, 'api'), path.join(outDir, 'api'), [
+    'dist',
+    'drizzle',
+    'node_modules',
+    'package.json',
+  ]);
+  stageDeploy('@kaneo/mcp', path.join(tempRoot, 'mcp'), path.join(outDir, 'mcp'), [
+    'dist',
+    'node_modules',
+    'package.json',
+  ]);
 
   const pgArchive = await downloadPostgres();
   const pgExtract = path.join(tempRoot, 'postgres');
@@ -151,6 +168,7 @@ const main = async () => {
     arch,
     node: { executable: 'node/bin/node' },
     api: { dir: 'api', entry: 'api/dist/index.js' },
+    mcp: { dir: 'mcp', entry: 'mcp/dist/index.js' },
     postgres: { binDir: 'postgres/bin', libDir: 'postgres/lib' },
   };
   fs.writeFileSync(path.join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);

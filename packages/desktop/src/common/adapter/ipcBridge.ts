@@ -123,6 +123,7 @@ import type {
 } from '@/common/types/kaneoProjects';
 import type {
   KaneoServiceConfig,
+  KaneoRuntimeInfo,
   KaneoServiceConfigUpdate,
   KaneoServiceDiagnostics,
   KaneoServiceStatus,
@@ -2680,6 +2681,7 @@ export const kaneoService = {
   stop: bridge.buildProvider<KaneoServiceStatus, void>('kaneo-service.stop'),
   restart: bridge.buildProvider<KaneoServiceStatus, void>('kaneo-service.restart'),
   diagnostics: bridge.buildProvider<KaneoServiceDiagnostics, void>('kaneo-service.diagnostics'),
+  runtime: bridge.buildProvider<KaneoRuntimeInfo, void>('kaneo-service.runtime'),
   config: bridge.buildProvider<KaneoServiceConfig, void>('kaneo-service.config'),
   updateConfig: bridge.buildProvider<KaneoServiceConfig, KaneoServiceConfigUpdate>('kaneo-service.update-config'),
 };

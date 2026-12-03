@@ -27,6 +27,9 @@ export function initKaneoServiceBridge(): void {
     packaged: app.isPackaged,
   }));
   ipcBridge.kaneoService.diagnostics.provider(() => kaneoServiceManager.diagnostics());
+  ipcBridge.kaneoService.runtime.provider(
+    () => kaneoServiceManager.runtimeInfo?.() ?? { available: false, nodeBinary: null, mcpEntry: null }
+  );
   ipcBridge.kaneoService.config.provider(() => getKaneoServiceConfig());
   ipcBridge.kaneoService.updateConfig.provider(async (update) => saveKaneoServiceConfig(update ?? {}));
 }

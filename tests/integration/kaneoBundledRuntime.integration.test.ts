@@ -7,7 +7,7 @@
  *   RUN_KANEO_RUNTIME_SMOKE=1 bunx vitest run tests/integration/kaneoBundledRuntime.integration.test.ts
  */
 
-import { mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
@@ -43,6 +43,11 @@ describe.skipIf(!runSmoke)('bundled Kaneo runtime', () => {
       const health = await fetch('http://127.0.0.1:1337/api/health', { signal: AbortSignal.timeout(5_000) });
       expect(health.ok).toBe(true);
       expect(runtimeDir).toBeTruthy();
+
+      const runtime = manager.runtimeInfo();
+      expect(runtime.available).toBe(true);
+      expect(existsSync(runtime.nodeBinary!)).toBe(true);
+      expect(existsSync(runtime.mcpEntry!)).toBe(true);
     } finally {
       const stopped = await manager.stop();
       expect(stopped.state).toBe('stopped');

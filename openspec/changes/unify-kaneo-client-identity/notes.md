@@ -31,10 +31,10 @@ Recorded 2026-12-03.
 - `cargo test -p aionui-app` cannot compile offline because
   `assert-json-diff v2.0.2` is unavailable in the local cargo cache.
 - No end-to-end test has been run against a live Kaneo + PostgreSQL stack.
-- The bundled local Kaneo/PostgreSQL runtime is not implemented, so the login
-  **Start** button reports `checkout_missing` in packaged builds.
-- The MCP command still resolves `kaneo-mcp@latest` from npm. The vendored
-  refresh implementation takes effect only when the MCP is shipped locally.
-- Linux amd64 was packaged earlier, but the current change has not been
-  smoke-tested in a rebuilt installer; Windows and macOS installers were not
-  built.
+- The bundled runtime was smoke-tested on Linux amd64: the manager started
+  PostgreSQL and the API, `/api/health` returned OK, the migration set applied,
+  and both processes stopped cleanly. The staged MCP answered an
+  `initialize` handshake with the bundled Node binary.
+- Only Linux amd64 runtime assets can be staged today; the staging script
+  rejects other platforms until PostgreSQL archives and MCP builds are added.
+- Windows and macOS installers were not built.

@@ -118,6 +118,7 @@ describe('Kaneo service manager', () => {
         arch: 'x64',
         node: { executable: 'node/bin/node' },
         api: { dir: 'api', entry: 'api/dist/index.js' },
+        mcp: { dir: 'mcp', entry: 'mcp/dist/index.js' },
         postgres: { binDir: 'postgres/bin', libDir: 'postgres/lib' },
       })
     );
@@ -131,6 +132,7 @@ describe('Kaneo service manager', () => {
     });
     expect(resolved).toBe(runtime);
     expect(readKaneoRuntimeManifest(runtime!).api.entry).toBe('api/dist/index.js');
+    expect(readKaneoRuntimeManifest(runtime!).mcp?.entry).toBe('mcp/dist/index.js');
   });
 
   it('returns null when no runtime was staged', () => {

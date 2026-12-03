@@ -18,7 +18,12 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import type { KaneoDiagnosticCheck, KaneoServiceDiagnostics, KaneoServiceStatus } from '@/common/types/kaneoService';
+import type {
+  KaneoDiagnosticCheck,
+  KaneoRuntimeInfo,
+  KaneoServiceDiagnostics,
+  KaneoServiceStatus,
+} from '@/common/types/kaneoService';
 import { getSystemDir } from '@process/utils/initStorage';
 import { getKaneoServiceConfig, getKaneoServiceSecrets } from './configStore';
 import type { KaneoServiceProvider } from './provider';
@@ -73,6 +78,7 @@ export type KaneoRuntimeManifest = {
   node: { executable: string };
   api: { dir: string; entry: string };
   postgres: { binDir: string; libDir: string };
+  mcp?: { dir: string; entry: string };
 };
 
 /** Resolve the staged runtime directory, or null when it was not packaged. */
@@ -161,6 +167,23 @@ export class KaneoServiceManager implements KaneoServiceProvider {
       lastError: this.lastError,
       logTail: [...this.tail],
     };
+  }
+
+  runtimeInfo(): KaneoRuntimeInfo {
+    const runtimeDir = this.runtimeDir();
+    if (!runtimeDir) return { available: false, nodeBinary: null, mcpEntry: null };
+    try {
+      const manifest = readKaneoRuntimeManifest(runtimeDir);
+      const mcpEntry = manifest.mcp ? join(runtimeDir, manifest.mcp.entry) : null;
+      const mcpAvailable = Boolean(mcpEntry && existsSync(mcpEntry));
+      return {
+        available: mcpAvailable,
+        nodeBinary: mcpAvailable ? join(runtimeDir, manifest.node.executable) : null,
+        mcpEntry: mcpAvailable ? mcpEntry : null,
+      };
+    } catch {
+      return { available: false, nodeBinary: null, mcpEntry: null };
+    }
   }
 
   async start(): Promise<KaneoServiceStatus> {
