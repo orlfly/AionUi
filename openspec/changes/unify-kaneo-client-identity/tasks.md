@@ -6,7 +6,7 @@
 - [x] 1.4 Write the one-shot reset migration that deletes assistant records, Kaneo contexts, links, credentials, cached manifests, and API-key ciphertexts.
 - [x] 1.5 Mark `system_default_user` non-loginable while retaining its JWT and encryption secret columns for internal key storage.
 - [x] 1.6 Add a migration marker so the reset cannot run twice.
-- [ ] 1.7 Add migration tests covering a fresh database, a legacy local database, and a second startup after reset.
+- [x] 1.7 Add migration tests covering a fresh database, a legacy local database, and a second startup after reset.
 - [ ] 1.8 Add a pre-upgrade backup prompt and a documented manual backup path before the reset runs.
 
 ## 2. AionCore Kaneo Login and Session
@@ -103,7 +103,7 @@
 ## 9. Verification, Documentation, and Rollout
 
 - [ ] 9.1 Run `cargo fmt --all` and `cargo test -p aionui-auth -p aionui-kaneo -p aionui-app --offline`.
-- [ ] 9.2 Run `bunx tsc --noEmit`, `bun run lint`, `bun run test`, and `node scripts/check-i18n.js`.
+- [x] 9.2 Run `bunx tsc --noEmit`, `bun run lint`, `bun run test`, and `node scripts/check-i18n.js`.
 - [x] 9.3 Validate `openspec validate "unify-kaneo-client-identity"`.
 - [ ] 9.4 Add an end-to-end test covering local start, first-run account creation, login, project create, assistant create, MCP tool call, token refresh, logout, and re-login.
 - [ ] 9.5 Add an external-mode end-to-end test covering login, project access, assistant creation, token refresh, and logout.
