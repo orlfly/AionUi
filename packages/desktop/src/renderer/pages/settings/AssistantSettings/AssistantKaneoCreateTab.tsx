@@ -131,26 +131,12 @@ const AssistantKaneoCreateTab: React.FC<AssistantKaneoCreateTabProps> = ({
               ))}
             </div>
           )}
-          <Input
-            value={kaneo.baseUrl}
-            onChange={kaneo.setBaseUrl}
-            placeholder={t('settings.kaneoBaseUrlPlaceholder')}
-            disabled={kaneo.phase === 'connecting' || kaneo.creating}
-            data-testid='input-kaneo-create-base-url'
-          />
-          <Input.Password
-            value={kaneo.apiKey}
-            onChange={kaneo.setApiKey}
-            placeholder={t('settings.kaneoApiKeyPlaceholder')}
-            disabled={kaneo.phase === 'connecting' || kaneo.creating}
-            data-testid='input-kaneo-create-api-key'
-          />
           <div className='flex items-center gap-8px'>
             <Button
               type='primary'
               loading={kaneo.phase === 'connecting'}
               onClick={kaneo.connect}
-              disabled={kaneo.creating || !kaneo.baseUrl.trim() || !kaneo.apiKey.trim()}
+              disabled={kaneo.creating}
               data-testid='btn-kaneo-create-connect'
             >
               {kaneo.phase === 'connecting' ? t('settings.kaneoSyncing') : t('settings.kaneoConnect')}
@@ -178,8 +164,6 @@ const AssistantKaneoCreateTab: React.FC<AssistantKaneoCreateTabProps> = ({
               {t('common.back', { defaultValue: 'Back' })}
             </Button>
           </div>
-
-          {kaneo.manifestNewerVersion && <Alert type='warning' content={t('settings.kaneoManifestNewer')} />}
 
           <div className='flex flex-col gap-6px'>
             <div className='text-13px font-500 text-t-secondary'>{t('settings.kaneoCreateTab.rolesTitle')}</div>
@@ -387,22 +371,14 @@ const AssistantKaneoCreateTab: React.FC<AssistantKaneoCreateTabProps> = ({
               className='flex flex-col gap-6px rounded-8px bg-fill-1 p-10px'
               data-testid='section-kaneo-create-preview'
             >
-              {kaneo.manifest ? (
-                <Alert
-                  type='info'
-                  content={t('settings.kaneoProjectSelected', {
-                    role: kaneo.selectedRole,
-                    project: projectOptions.find((p) => p.value === kaneo.selectedProjectId)?.label ?? '',
-                  })}
-                  style={{ marginBottom: 0 }}
-                />
-              ) : (
-                <Alert
-                  type='info'
-                  content={t('settings.kaneoRoleSelected', { role: kaneo.selectedRole })}
-                  style={{ marginBottom: 0 }}
-                />
-              )}
+              <Alert
+                type='info'
+                content={t('settings.kaneoProjectSelected', {
+                  role: kaneo.selectedRole,
+                  project: projectOptions.find((p) => p.value === kaneo.selectedProjectId)?.label ?? '',
+                })}
+                style={{ marginBottom: 0 }}
+              />
             </div>
           )}
 

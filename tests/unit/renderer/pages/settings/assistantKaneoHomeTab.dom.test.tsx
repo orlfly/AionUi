@@ -112,13 +112,8 @@ const instance = (
 
 const fakeController = (overrides: Partial<KaneoCreateTabController> = {}): KaneoCreateTabController =>
   ({
-    baseUrl: 'http://localhost:1337',
-    setBaseUrl: () => undefined,
-    apiKey: '',
-    setApiKey: () => undefined,
-    phase: 'idle',
+    phase: 'connecting',
     connectError: null,
-    manifestNewerVersion: false,
     roles: [],
     projects: [],
     teamsLoading: false,
@@ -144,7 +139,6 @@ const fakeController = (overrides: Partial<KaneoCreateTabController> = {}): Kane
     creating: false,
     lastResult: null,
     create: () => undefined,
-    releaseSecrets: () => undefined,
     ...overrides,
   }) as unknown as KaneoCreateTabController;
 
@@ -166,12 +160,12 @@ describe('AssistantKaneoCreateTab (home hosting)', () => {
     expect(getKaneoContexts()).toEqual([]);
   });
 
-  it('renders the connect form with base URL and API key fields', () => {
+  it('renders the session connection control without credential fields', () => {
     renderTab();
 
     expect(screen.getByTestId('assistant-card-kaneo')).toBeDefined();
-    expect(screen.getByTestId('input-kaneo-create-base-url')).toBeDefined();
-    expect(screen.getByTestId('input-kaneo-create-api-key')).toBeDefined();
+    expect(screen.queryByTestId('input-kaneo-create-base-url')).toBeNull();
+    expect(screen.queryByTestId('input-kaneo-create-api-key')).toBeNull();
     expect(screen.getByTestId('btn-kaneo-create-connect')).toBeDefined();
   });
 

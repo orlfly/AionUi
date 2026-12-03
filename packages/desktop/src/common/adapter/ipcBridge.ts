@@ -98,6 +98,10 @@ import type { AgentMetadata } from '@/renderer/utils/model/agentTypes';
 import type { Theme } from '@/common/theme/types';
 import type { AttachFolderRequest, ProjectDetailDto, ProjectEntryDto } from '@/common/types/project';
 import type {
+  KaneoAgentBootstrap,
+  KaneoAgentConfigPackage,
+  KaneoAgentSession,
+  KaneoAgentTemplates,
   KaneoBoard,
   KaneoBulkTaskInput,
   KaneoComment,
@@ -2544,65 +2548,24 @@ export const kaneoWorkspace = {
 };
 
 // ---------------------------------------------------------------------------
-// Kaneo credentials — routed to /api/kaneo-credentials
-// Backend stores keys AES-256-GCM encrypted at rest; responses carry metadata
-// only and never echo key material. Plaintext is transferred exactly once per
-// store/rotate call; callers must discard it immediately after.
-// ---------------------------------------------------------------------------
-
-/** Metadata of one stored credential (no key material). */
-export type KaneoCredentialMeta = {
-  context_id: string;
-  base_url: string;
-  agent_role: string;
-  project_id: string | null;
-  key_expires_at: string | null;
-  updated_at: number;
-};
-
-export const kaneoCredentials = {
-  // Metadata for every stored credential of the current user.
-  list: httpGet<KaneoCredentialMeta[]>('/api/kaneo-credentials'),
-  // Metadata for one stored credential; 404 when absent.
-  get: httpGet<KaneoCredentialMeta, { contextId: string }>(
-    (p) => `/api/kaneo-credentials/${encodeURIComponent(p.contextId)}`
-  ),
-  // Store or rotate the key for one context (plaintext one-shot; encrypted
-  // server-side before persistence). Returns the stored metadata.
-  upsert: httpPut<
-    KaneoCredentialMeta,
-    {
-      contextId: string;
-      base_url: string;
-      agent_role: string;
-      project_id: string | null;
-      key_expires_at: string | null;
-      api_key: string;
-    }
-  >((p) => `/api/kaneo-credentials/${encodeURIComponent(p.contextId)}`),
-  // Remove the stored credential; resolves `false` when nothing was stored.
-  remove: httpDelete<boolean, { contextId: string }>(
-    (p) => `/api/kaneo-credentials/${encodeURIComponent(p.contextId)}`
-  ),
-};
-
-// ---------------------------------------------------------------------------
 // Kaneo project management — routed to /api/kaneo/*
-// AionCore owns the Kaneo credential and proxies an allowlisted operation set.
-// The renderer never sees API keys, administrator credentials, or the base URL
-// override inputs.
+// AionCore owns the Kaneo login session and proxies an allowlisted operation
+// set. The renderer never sees API keys, administrator credentials, or base
+// URL override inputs.
 // ---------------------------------------------------------------------------
 
 const kaneoId = (value: string): string => encodeURIComponent(value);
 
 export const kaneoProjects = {
   status: httpGet<KaneoLinkStatus>('/api/kaneo/status'),
-  autoLink: httpPost<KaneoLinkStatus>('/api/kaneo/link'),
-  manualLink: httpPost<KaneoLinkStatus, { identifier: string; password: string }>('/api/kaneo/link/manual', (p) => ({
-    identifier: p.identifier,
-    password: p.password,
-  })),
-  unlink: httpDelete<boolean>('/api/kaneo/link'),
+
+  agentBootstrap: httpGet<KaneoAgentBootstrap>('/api/kaneo/agent/bootstrap'),
+  agentTemplates: httpGet<KaneoAgentTemplates>('/api/kaneo/agent/templates'),
+  agentConfigPackage: httpGet<KaneoAgentConfigPackage>('/api/kaneo/agent/config-package'),
+  agentSession: httpPost<KaneoAgentSession, { projectId: string; agentRole?: string }>(
+    '/api/kaneo/agent/sessions',
+    (p) => ({ projectId: p.projectId, agentRole: p.agentRole })
+  ),
 
   teams: httpGet<KaneoTeam[]>('/api/kaneo/teams'),
   members: httpGet<KaneoMember[], { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/members`),

@@ -127,10 +127,10 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
     const selectedSessionMcpServers = availableMcpServers
       .filter((server) => selectedMcpServerIdSet.has(server.id) && server.builtin === true)
       .map((server) => toSessionMcpServer(server));
-    // Kaneo project-scoped env (G6): when the selected assistant matches a Kaneo
-    // context, append the session-injected kaneo MCP server. Its env carries
-    // `kaneo:<contextId>` sentinels that AionCore resolves at agent-build time.
-    const kaneoSessionServer = kaneoContext ? toSessionMcpServer(buildKaneoMcpServer(kaneoContext)) : null;
+    // Kaneo project-scoped env: when the selected assistant matches a Kaneo
+    // context, mint a short-lived agent token and append the session MCP server.
+    const kaneoBuiltServer = kaneoContext ? await buildKaneoMcpServer(kaneoContext) : null;
+    const kaneoSessionServer = kaneoBuiltServer ? toSessionMcpServer(kaneoBuiltServer) : null;
     const defaultSelectedMcpServerIds = assistantDefaultMcpIds;
     const defaultSelectedUserMcpServerIds = availableMcpServers
       .filter((server) => (defaultSelectedMcpServerIds ?? []).includes(server.id) && server.builtin !== true)

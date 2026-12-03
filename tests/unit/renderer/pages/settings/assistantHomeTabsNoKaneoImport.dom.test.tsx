@@ -58,13 +58,8 @@ vi.mock('@/renderer/components/base', () => ({
 vi.mock('@/renderer/components/base/TalkToButlerButton', () => ({ default: () => <div /> }));
 
 const fakeController = {
-  baseUrl: 'http://localhost:1337',
-  setBaseUrl: () => undefined,
-  apiKey: '',
-  setApiKey: () => undefined,
-  phase: 'idle',
+  phase: 'connecting',
   connectError: null,
-  manifestNewerVersion: false,
   roles: [],
   projects: [],
   teamsLoading: false,
@@ -79,7 +74,6 @@ const fakeController = {
   creating: false,
   lastResult: null,
   create: () => undefined,
-  releaseSecrets: () => undefined,
 } as unknown as KaneoCreateTabController;
 
 const renderHome = (overrides?: { kaneo?: KaneoCreateTabController }) =>

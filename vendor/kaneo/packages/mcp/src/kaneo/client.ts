@@ -40,11 +40,17 @@ export class KaneoClient {
       : timeoutSignal;
     const res = await fetch(url, { ...init, headers, signal });
 
-    // With a static API key there is nothing to refresh, so surface the 401
-    // instead of looping back into the interactive device flow.
-    if (res.status === 401 && !didRetry && !this.auth.usingApiKey) {
-      await this.auth.clearToken();
-      return this.authorizedFetch(path, init, true);
+    if (res.status === 401 && !didRetry) {
+      // AionCore agent tokens rotate through the token broker.
+      if (this.auth.canRefresh) {
+        await this.auth.refreshAccessToken();
+        return this.authorizedFetch(path, init, true);
+      }
+      // Static API keys cannot be refreshed; surface the 401.
+      if (!this.auth.usingApiKey) {
+        await this.auth.clearToken();
+        return this.authorizedFetch(path, init, true);
+      }
     }
 
     return res;

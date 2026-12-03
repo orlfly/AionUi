@@ -80,6 +80,16 @@ vi.mock('@/common', () => {
           return `/data/kaneo-workspaces/${project_slug}/${role}`;
         }),
       },
+      kaneoProjects: {
+        agentSession: invoke(async () => ({
+          token: 'agent-token',
+          expiresAt: 1_700_000_000,
+          refreshToken: 'refresh-token',
+          refreshExpiresAt: 1_700_000_900,
+          projectId: 'proj-1',
+          agentRole: 'coding',
+        })),
+      },
       kaneoCredentials: {
         upsert: invoke(async (req: Record<string, unknown>) => {
           calls.credentials.push(req);
@@ -463,7 +473,7 @@ describe('claim prompt (6.4 MCP precedence)', () => {
   });
 });
 
-describe('kaneo session MCP server (6.1 envRef)', () => {
+describe('kaneo session MCP server (token broker)', () => {
   const context = {
     id: 'kctx-test1',
     baseUrl: 'http://localhost:1337',
@@ -479,19 +489,20 @@ describe('kaneo session MCP server (6.1 envRef)', () => {
     degradedReason: null,
   };
 
-  it('addresses the key only by kaneo:<contextId> env-ref', () => {
-    const server = buildKaneoMcpServer(context);
+  it('injects the short-lived agent token and refresh pair', async () => {
+    const server = await buildKaneoMcpServer(context);
     expect(server.name).toBe(KANEO_MCP_SERVER_NAME);
     expect(server.builtin).toBe(true);
     expect(server.transport).toMatchObject({ type: 'stdio', command: 'npx' });
     const env = server.transport.type === 'stdio' ? server.transport.env : {};
-    expect(env.KANEO_API_URL).toBe('kaneo:kctx-test1');
-    expect(env.KANEO_API_KEY).toBe('kaneo:kctx-test1');
+    expect(env.KANEO_API_URL).toBe('http://localhost:1337');
+    expect(env.KANEO_API_KEY).toBe('agent-token');
     // kaneo-mcp's own key names (the server reads KANEO_BASE_URL/KANEO_TOKEN).
-    expect(env.KANEO_BASE_URL).toBe('kaneo:kctx-test1');
-    expect(env.KANEO_TOKEN).toBe('kaneo:kctx-test1');
-    // No plaintext key material anywhere in the serialized server.
-    expect(JSON.stringify(server)).not.toMatch(/api[_-]?key"\s*:\s*"(?!kaneo:)/i);
+    expect(env.KANEO_BASE_URL).toBe('http://localhost:1337');
+    expect(env.KANEO_TOKEN).toBe('agent-token');
+    expect(env.KANEO_AGENT_TOKEN).toBe('agent-token');
+    expect(env.KANEO_AGENT_REFRESH_TOKEN).toBe('refresh-token');
+    expect(env.KANEO_AGENT_REFRESH_URL).toContain('/api/kaneo/agent/refresh');
   });
 });
 

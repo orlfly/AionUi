@@ -25,7 +25,9 @@
 // never written into any Assistant field.
 
 import { ipcBridge } from '@/common';
+import { getBaseUrl } from '@/common/adapter/httpBridge';
 import type { Assistant } from '@/common/types/agent/assistantTypes';
+import { kaneoProjectApi } from '@/renderer/services/kaneoProject';
 import {
   type KaneoConfigPackage,
   type KaneoTemplates,
@@ -89,23 +91,31 @@ export const KANEO_MCP_SERVER_NAME = 'kaneo';
 export const KANEO_MCP_BUILTIN_ID = 'builtin-kaneo';
 
 /**
- * Build the Kaneo builtin session MCP server for a stored context. The key is
- * addressed ONLY by env-ref sentinel (`kaneo:<contextId>`): AionCore resolves
- * the ref against the encrypted credential store at agent-build time and
- * injects the decrypted KANEO_API_URL/KANEO_API_KEY into the spawned MCP
- * subprocess env. Plaintext key material never appears here.
+ * Build the Kaneo builtin session MCP server for a stored context. AionCore
+ * mints a short-lived agent token plus a rotating refresh credential for the
+ * context's project/role; both are runtime-only and never persisted on the
+ * assistant or the context.
  */
-export function buildKaneoMcpServer(context: KaneoContext): IMcpServer {
-  const envRef = `kaneo:${context.id}`;
-  // Two key-name families on purpose: `KANEO_API_URL`/`KANEO_API_KEY` are what
-  // the `kaneo-*` skills (curl) document, `KANEO_BASE_URL`/`KANEO_TOKEN` are
-  // what the upstream `kaneo-mcp` server itself reads. All four carry the same
-  // `kaneo:<contextId>` sentinel; AionCore resolves them at agent-build time.
+export async function buildKaneoMcpServer(context: KaneoContext): Promise<IMcpServer> {
+  if (!context.projectId) {
+    throw new Error('Kaneo project is required to start the task MCP server');
+  }
+  const agent = await kaneoProjectApi.agentSession.invoke({
+    projectId: context.projectId,
+    agentRole: context.agentRole,
+  });
+  const refreshUrl = `${getBaseUrl()}/api/kaneo/agent/refresh`;
+  // `KANEO_API_URL`/`KANEO_API_KEY` remain for the `kaneo-*` skills (curl);
+  // `KANEO_BASE_URL`/`KANEO_TOKEN` are what the upstream `kaneo-mcp` reads.
+  // The refresh pair is AionCore-only and lets the MCP rotate on 401.
   const env: Record<string, string> = {
-    KANEO_API_URL: envRef,
-    KANEO_API_KEY: envRef,
-    KANEO_BASE_URL: envRef,
-    KANEO_TOKEN: envRef,
+    KANEO_API_URL: context.baseUrl,
+    KANEO_API_KEY: agent.token,
+    KANEO_BASE_URL: context.baseUrl,
+    KANEO_TOKEN: agent.token,
+    KANEO_AGENT_TOKEN: agent.token,
+    KANEO_AGENT_REFRESH_URL: refreshUrl,
+    KANEO_AGENT_REFRESH_TOKEN: agent.refreshToken,
   };
   const serverConfig = { command: 'npx', args: ['-y', 'kaneo-mcp@latest'], env };
   const now = Date.now();

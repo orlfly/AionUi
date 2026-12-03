@@ -282,3 +282,50 @@ export type KaneoTaskFilters = {
   sortBy: KaneoSortBy;
   sortOrder: 'asc' | 'desc';
 };
+
+/** Kaneo identity resolved by AionCore from the stored login session. */
+export type KaneoAgentIdentity = {
+  user_id: string;
+  username: string;
+  email: string;
+  base_url: string;
+  kaneo_user_id: string;
+};
+
+/** Session-backed bootstrap for the assistant create flow. */
+export type KaneoAgentBootstrap = {
+  identity: KaneoAgentIdentity;
+  teams: KaneoTeam[];
+  baseUrl: string;
+};
+
+export type KaneoAgentRoleTemplate = {
+  name: string;
+  description: string;
+};
+
+export type KaneoAgentSkillTemplate = {
+  name: string;
+  description: string;
+  forRoles: string[] | null;
+};
+
+export type KaneoAgentTemplates = {
+  roles: KaneoAgentRoleTemplate[];
+  skills: KaneoAgentSkillTemplate[];
+  agentRole?: string | null;
+};
+
+export type KaneoAgentConfigPackage = {
+  roles: Record<string, string>;
+  skills: Record<string, string>;
+};
+
+export type KaneoAgentSession = {
+  token: string;
+  expiresAt: number;
+  refreshToken: string;
+  refreshExpiresAt: number;
+  projectId: string;
+  agentRole: string;
+};

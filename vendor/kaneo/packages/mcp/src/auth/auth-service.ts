@@ -10,7 +10,14 @@ import {
 export type AuthServiceOptions = {
   baseUrl: string;
   clientId: string;
+  /** Legacy static API key; pre-shared and never refreshed. */
   apiKey?: string;
+  /** Short-lived AionCore agent token. */
+  agentToken?: string;
+  /** AionCore token-broker refresh endpoint. */
+  refreshUrl?: string;
+  /** Opaque rotating refresh credential paired with `agentToken`. */
+  refreshToken?: string;
 };
 
 type TokenValidationResult = "valid" | "invalid" | "unknown";
@@ -19,12 +26,18 @@ export class AuthService {
   readonly baseUrl: string;
   readonly clientId: string;
   private readonly apiKey?: string;
+  private agentToken?: string;
+  private readonly refreshUrl?: string;
+  private refreshToken?: string;
   private activeGetAccessTokenPromise?: Promise<string>;
 
   constructor(options: AuthServiceOptions) {
     this.baseUrl = options.baseUrl;
     this.clientId = options.clientId;
     this.apiKey = options.apiKey;
+    this.agentToken = options.agentToken;
+    this.refreshUrl = options.refreshUrl;
+    this.refreshToken = options.refreshToken;
   }
 
   /**
@@ -32,7 +45,52 @@ export class AuthService {
    * device flow. Callers use this to avoid clearing/retrying auth on a 401.
    */
   get usingApiKey(): boolean {
-    return Boolean(this.apiKey);
+    return Boolean(this.apiKey || this.agentToken);
+  }
+
+  /** True when a 401 can be recovered by rotating the agent token. */
+  get canRefresh(): boolean {
+    return Boolean(this.refreshUrl && this.refreshToken);
+  }
+
+  /**
+   * Rotate the agent token through the AionCore token broker. The broker
+   * returns a fresh access token and a new single-use refresh credential.
+   */
+  async refreshAccessToken(): Promise<string> {
+    if (!this.refreshUrl || !this.refreshToken) {
+      throw new Error("Kaneo agent token cannot be refreshed");
+    }
+    const res = await fetch(this.refreshUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken: this.refreshToken }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const body = (await res.json().catch(() => null)) as
+      | {
+          data?: {
+            token?: string;
+            refreshToken?: string;
+            refresh_token?: string;
+          };
+          token?: string;
+          refreshToken?: string;
+          refresh_token?: string;
+        }
+      | null;
+    if (!res.ok) {
+      throw new Error(`Kaneo agent token refresh failed: HTTP ${res.status}`);
+    }
+    const data = body?.data ?? body;
+    const token = data?.token;
+    const refreshToken = data?.refreshToken ?? data?.refresh_token;
+    if (!token || !refreshToken) {
+      throw new Error("Kaneo agent token refresh returned no credentials");
+    }
+    this.agentToken = token;
+    this.refreshToken = refreshToken;
+    return token;
   }
 
   async clearToken(): Promise<void> {
@@ -73,6 +131,9 @@ export class AuthService {
    * Returns a valid access token, running the device authorization flow if needed.
    */
   async getAccessToken(): Promise<string> {
+    if (this.agentToken) {
+      return this.agentToken;
+    }
     // Non-interactive auth: a pre-created Kaneo API key (KANEO_API_KEY) is sent
     // as a Bearer token, which the REST API already accepts. This skips the
     // device flow so the MCP server works in headless/Docker environments.
