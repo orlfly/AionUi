@@ -25,6 +25,7 @@ Recorded 2026-12-03.
 | Packaged Linux app: invalid and valid credentials                   | error alert visible; valid login reaches `#/guid`                                             |
 | Packaged Linux app: assistants Kaneo tab and Projects               | 5 role cards, create button and project selector render; project board opens; no upstream error |
 | Packaged Linux app: logout                                           | logout button visible, token cleared, redirected to `#/login`                                   |
+| Packaged Linux app: launch without pressing Start                    | bundled API auto-starts; Projects and Kaneo tab load without upstream errors                     |
 | `cargo fmt --all -- --check`                                        | pass                                                                                          |
 | `cargo test -p aionui-kaneo -p aionui-auth --offline`               | pass                                                                                          |
 | `cargo test -p aionui-db --test kaneo_identity_migration --offline` | 4 tests pass                                                                                  |
@@ -46,8 +47,8 @@ Recorded 2026-12-03.
 
 ## Artifact
 
-`out/AionUi-2.2.2-linux-amd64.deb` 343,586,492 bytes, SHA256
-`d299de675e97957b3bc3cf7e86fbbf9d7336f0154644efa0698b0d39a0f097e4`.
+`out/AionUi-2.2.2-linux-amd64.deb` 343,588,008 bytes, SHA256
+`70c62e4d3211287cf78816204ba8bda3496c766efd1157f9218599c69cefffe7`.
 
 The installer bundles AionCore
 `fe4b4c685214ee5eecd2abb9069a1e4679d0d9d158ded62ff26bbb3a7a5cdf0b`, which
