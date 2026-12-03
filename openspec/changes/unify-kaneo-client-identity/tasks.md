@@ -107,8 +107,8 @@
 - [x] 9.3 Validate `openspec validate "unify-kaneo-client-identity"`.
 - [ ] 9.4 Add an end-to-end test covering local start, first-run account creation, login, project create, assistant create, MCP tool call, token refresh, logout, and re-login.
 - [ ] 9.5 Add an external-mode end-to-end test covering login, project access, assistant creation, token refresh, and logout.
-- [ ] 9.6 Update `docs/guides/kaneo-projects.md` and `docs/guides/kaneo-production-deployment.md` for login, token-broker, API-only, and local-runtime behavior.
-- [ ] 9.7 Document `KANEO_AGENT_TOKEN_SECRET` distribution for external deployments and secret rotation.
+- [x] 9.6 Update `docs/guides/kaneo-projects.md` and `docs/guides/kaneo-production-deployment.md` for login, token-broker, API-only, and local-runtime behavior.
+- [x] 9.7 Document `KANEO_AGENT_TOKEN_SECRET` distribution for external deployments and secret rotation.
 - [ ] 9.8 Document the destructive reset, backup requirement, rollback limits, and conversation ownership limitation.
 - [ ] 9.9 Build and smoke-test Linux, macOS, and Windows installers with the bundled runtime.
 - [ ] 9.10 Record verification evidence in the change's notes before requesting archive.
