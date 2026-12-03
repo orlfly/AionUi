@@ -157,27 +157,28 @@ AionCore reads the Kaneo settings from its environment once at startup. Set them
 
 ```bash
 export KANEO_API_URL=https://kaneo-api.example.com
-export KANEO_ADMIN_USERNAME=admin
-export KANEO_ADMIN_PASSWORD='<the value from deploy/kaneo-api/.env>'
+export KANEO_AGENT_TOKEN_SECRET='<the same value used by the Kaneo API>'
 export KANEO_PROJECTS_ENABLED=true
 ```
 
 For a systemd unit, store the values in an `EnvironmentFile=` with mode `0600`. Restart AionUi after changing them.
 
-| Variable                 | Production value                | Purpose                                                    |
-| ------------------------ | ------------------------------- | ---------------------------------------------------------- |
-| `KANEO_API_URL`          | `https://kaneo-api.example.com` | API origin. AionCore appends `/api`.                       |
-| `KANEO_ADMIN_USERNAME`   | `admin`                         | Administrator used only for account provisioning.          |
-| `KANEO_ADMIN_PASSWORD`   | matching value from `.env`      | Never sent to the renderer.                                |
-| `KANEO_PROJECTS_ENABLED` | `true`                          | Set `false` to hide the Projects UI without deleting data. |
+| Variable                   | Production value                | Purpose                                                    |
+| -------------------------- | ------------------------------- | ---------------------------------------------------------- |
+| `KANEO_API_URL`            | `https://kaneo-api.example.com` | API origin. AionCore appends `/api`.                       |
+| `KANEO_AGENT_TOKEN_SECRET` | matching value from `.env`      | Signs short-lived assistant tokens; must match the API.    |
+| `KANEO_PROJECTS_ENABLED`   | `true`                          | Set `false` to hide the Projects UI without deleting data. |
 
-Packaged builds cannot start a managed Kaneo process. The Projects connection panel reports the external API as reachable or unavailable, and **Start** only verifies reachability. The **Configure** drawer stores settings for a development checkout; it does not override the `KANEO_API_URL` that AionCore already received at startup.
+Packaged builds connect to the external API. The login page reports whether the
+configured instance is reachable, and **Start** only works when a bundled local
+runtime is present. The service configuration is for development checkouts; it
+does not override the `KANEO_API_URL` that AionCore already received at startup.
 
 Then in AionUi:
 
-1. Open **Projects**.
-2. Use **Create or reconnect** to provision a dedicated Kaneo user for the AionUi account.
-3. Create a project and a task; confirm both appear in the API.
+1. Sign in with a Kaneo account. First-run instances offer account creation.
+2. Open **Projects** and create a project and a task.
+3. Create a Kaneo assistant by choosing only a project and a role.
 
 ## 5. Operations
 
@@ -198,7 +199,10 @@ docker compose --env-file .env -f compose.yml exec -T postgres \
   pg_restore -U kaneo -d kaneo --clean --if-exists < kaneo-2026-01-01.dump
 ```
 
-AionCore's SQLite database stores API-key links, not project data. After restoring Kaneo from an older dump, links may reference deleted users or revoked keys; use **Create or reconnect** to repair them.
+AionCore's SQLite database stores the mapped user, the encrypted Kaneo session,
+and hashed agent refresh credentials, not project data. After restoring Kaneo
+from a dump, users sign in again so AionCore can create fresh sessions and
+refresh-token families.
 
 ### Upgrades
 
@@ -230,12 +234,12 @@ docker compose --env-file deploy/kaneo-api/.env -f deploy/kaneo-api/compose.yml 
 
 ## Troubleshooting
 
-| Symptom                           | Check                                                                                                                                                             |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `KANEO_UNAVAILABLE`               | `curl -fsS https://kaneo-api.example.com/api/health` from the AionUi host.                                                                                        |
-| `KANEO_NEEDS_REAUTH`              | The administrator password changed, or sessions were invalidated. Update the AionUi environment and restart.                                                      |
-| Administrator login fails         | Confirm `KANEO_ADMIN_USERNAME` / `KANEO_ADMIN_PASSWORD` match in both `.env` and the AionUi environment. The account is seeded only when no administrator exists. |
-| `KANEO_INCOMPATIBLE`              | The API version is newer than the proxy contract. Pin `vendor/kaneo` or update AionCore.                                                                          |
-| Sessions drop after every restart | `AUTH_SECRET` is missing or changing. Set it in `.env`.                                                                                                           |
-| `certificate verify failed`       | Use a trusted certificate chain; AionCore validates TLS.                                                                                                          |
-| API container exits at startup    | Check `docker compose logs kaneo-api` for `AUTH_SECRET`, `DATABASE_URL`, or migration errors.                                                                     |
+| Symptom                           | Check                                                                                                                          |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `KANEO_UNAVAILABLE`               | `curl -fsS https://kaneo-api.example.com/api/health` from the AionUi host.                                                     |
+| `KANEO_SESSION_REQUIRED`          | The stored Kaneo session expired or was invalidated. Sign in again.                                                            |
+| Agent tools fail after 15 minutes | `KANEO_AGENT_TOKEN_SECRET` differs between AionCore and the API, so refresh cannot validate. Use the same value on both sides. |
+| `KANEO_INCOMPATIBLE`              | The API version is newer than the proxy contract. Pin `vendor/kaneo` or update AionCore.                                       |
+| Sessions drop after every restart | `AUTH_SECRET` is missing or changing. Set it in `.env`.                                                                        |
+| `certificate verify failed`       | Use a trusted certificate chain; AionCore validates TLS.                                                                       |
+| API container exits at startup    | Check `docker compose logs kaneo-api` for `AUTH_SECRET`, `DATABASE_URL`, or migration errors.                                  |
