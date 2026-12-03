@@ -36,9 +36,15 @@ function authHeaders(): Record<string, string> {
 }
 
 async function readJson<T>(response: Response): Promise<T> {
-  const body = (await response.json()) as { data?: T; error?: string };
+  const body = (await response.json()) as {
+    data?: T;
+    error?: string | { message?: string };
+    message?: string;
+    code?: string;
+  };
   if (!response.ok) {
-    throw new Error(body.error || `HTTP ${response.status}`);
+    const error = typeof body.error === 'string' ? body.error : body.error?.message;
+    throw new Error(error || body.message || body.code || `HTTP ${response.status}`);
   }
   return (body.data ?? body) as T;
 }

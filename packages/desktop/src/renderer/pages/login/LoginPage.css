@@ -287,36 +287,57 @@ body.login-page-active {
   margin-bottom: 24px;
 }
 
-.login-page__form-item .arco-input-wrapper.login-page__input,
 .login-page__form-item .arco-input-group-wrapper.login-page__input {
   width: 100%;
   height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.login-page__form-item .arco-input-group-wrapper.login-page__input .arco-input-group,
+.login-page__form-item .arco-input-group-wrapper.login-page__input .arco-input-inner-wrapper {
+  height: 44px;
+}
+
+.login-page__form-item .arco-input-group-wrapper.login-page__input .arco-input-inner-wrapper {
   padding: 0 14px;
   border: 1px solid #ddd;
   border-radius: 12px;
   background: #fff;
-  transition: all 0.3s;
+  box-shadow: none;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
-.login-page__form-item .arco-input-wrapper.login-page__input:hover,
-.login-page__form-item .arco-input-group-wrapper.login-page__input:hover {
+.login-page__form-item .arco-input-group-wrapper.login-page__input:hover .arco-input-inner-wrapper {
   border-color: #667eea;
 }
 
-.login-page__form-item .arco-input-wrapper.login-page__input.arco-input-focus,
-.login-page__form-item .arco-input-group-wrapper.login-page__input.arco-input-focus {
+.login-page__form-item
+  .arco-input-group-wrapper.login-page__input
+  .arco-input-inner-wrapper.arco-input-inner-wrapper-focus {
   border-color: #667eea;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.16);
+  outline: none;
 }
 
-.login-page__form-item .arco-input-wrapper.login-page__input .arco-input,
 .login-page__form-item .arco-input-group-wrapper.login-page__input .arco-input {
+  height: 100%;
+  padding: 0;
   font-size: 15px;
   background: transparent;
+  border: none;
+  outline: none;
 }
 
 .login-page__input-icon {
+  position: static;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
   width: 16px;
   height: 16px;
   color: #999;
@@ -325,6 +346,20 @@ body.login-page-active {
 .login-page__input-icon svg {
   width: 100%;
   height: 100%;
+}
+
+.login-page__form-item .arco-input-group-prefix {
+  display: inline-flex;
+  align-items: center;
+  width: 16px;
+  margin-inline-end: 8px;
+  padding: 0;
+}
+
+.login-page__form-item .arco-input-group-suffix {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 8px;
 }
 
 .login-page__service {
@@ -465,24 +500,12 @@ body.login-page-active {
 .login-page__input {
   width: 100%;
   height: 44px;
-  padding-block: 10px;
-  padding-inline-start: 44px;
-  padding-inline-end: 14px;
-  border: 1px solid #ddd;
-  border-radius: 12px;
+  padding: 0;
+  border: none;
   font-size: 15px;
-  transition: all 0.3s;
-  background: white;
-}
-
-.login-page__input:hover {
-  border-color: #667eea;
-}
-
-.login-page__input:focus {
+  background: transparent;
   outline: none;
-  border-color: #667eea;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  box-shadow: none;
 }
 
 .login-page__toggle-password {
@@ -584,7 +607,7 @@ body.login-page-active {
   border-radius: 8px;
   font-size: 14px;
   font-weight: 500;
-  display: none;
+  display: block;
 }
 
 .login-page__message--visible {

@@ -694,6 +694,14 @@ export function createApp() {
 
   api.route("/", mcpRoutes);
 
+  // Better Auth serves its own routes (`/api/auth/sign-in`, `/sign-up`,
+  // `/get-session`, ...). Register the handler before the authenticated
+  // wildcard middleware below; otherwise unauthenticated sign-in requests are
+  // rejected with 401 before Better Auth can process them.
+  api.on(["POST", "GET", "PUT", "PATCH", "DELETE"], "/auth/*", (c) =>
+    auth.handler(c.req.raw),
+  );
+
   api.use("*", async (c, next) => {
     const path = c.req.path;
     if (path.startsWith("/api/mcp") || path.startsWith("/api/.well-known/")) {
