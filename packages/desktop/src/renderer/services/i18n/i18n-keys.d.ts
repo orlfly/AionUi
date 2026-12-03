@@ -319,6 +319,7 @@ export type I18nKey =
   | 'common.kaneoLogin.unreachable'
   | 'common.kaneoLogin.username'
   | 'common.loading'
+  | 'common.logout'
   | 'common.model'
   | 'common.more'
   | 'common.name'

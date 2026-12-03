@@ -7,7 +7,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tooltip } from '@arco-design/web-react';
-import { ArrowCircleLeft, Moon, SettingTwo, SunOne } from '@icon-park/react';
+import { ArrowCircleLeft, Logout, Moon, SettingTwo, SunOne } from '@icon-park/react';
 import classNames from 'classnames';
 import type { SiderTooltipProps } from '@renderer/utils/ui/siderTooltip';
 
@@ -19,6 +19,7 @@ interface SiderFooterProps {
   siderTooltipProps: SiderTooltipProps;
   onSettingsClick: () => void;
   onThemeToggle: () => void;
+  onLogout: () => void;
 }
 
 const SiderFooter: React.FC<SiderFooterProps> = ({
@@ -29,6 +30,7 @@ const SiderFooter: React.FC<SiderFooterProps> = ({
   siderTooltipProps,
   onSettingsClick,
   onThemeToggle,
+  onLogout,
 }) => {
   const { t } = useTranslation();
 
@@ -95,6 +97,21 @@ const SiderFooter: React.FC<SiderFooterProps> = ({
             </div>
           </Tooltip>
         )}
+        <Tooltip {...siderTooltipProps} content={t('common.logout')} position='right'>
+          <div
+            onClick={onLogout}
+            data-testid='logout-button'
+            className={classNames(
+              'h-32px w-40px shrink-0 flex items-center justify-center cursor-pointer rd-0.5rem transition-colors text-t-secondary hover:bg-fill-2 hover:text-t-primary active:bg-fill-3',
+              isMobile && 'sider-footer-btn-mobile'
+            )}
+            aria-label={t('common.logout')}
+          >
+            <span className='w-28px h-28px flex items-center justify-center shrink-0'>
+              <Logout theme='outline' size='18' fill='currentColor' className='block leading-none' />
+            </span>
+          </div>
+        </Tooltip>
       </div>
     </div>
   );

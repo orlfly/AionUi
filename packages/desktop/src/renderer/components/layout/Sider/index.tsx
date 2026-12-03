@@ -6,7 +6,15 @@ import { cleanupSiderTooltips, getSiderTooltipProps } from '@renderer/utils/ui/s
 import { useLayoutContext } from '@renderer/hooks/context/LayoutContext';
 import { blurActiveElement } from '@renderer/utils/ui/focus';
 import { useThemeContext } from '@renderer/hooks/context/ThemeContext';
-import { SiderToolbar, SiderSearchEntry, SiderScheduledEntry, SiderAssistantEntry, SiderProjectsEntry } from './SiderNav';
+import { useAuth } from '@renderer/hooks/context/AuthContext';
+import { logoutKaneo } from '@renderer/services/kaneo/kaneoAuth';
+import {
+  SiderToolbar,
+  SiderSearchEntry,
+  SiderScheduledEntry,
+  SiderAssistantEntry,
+  SiderProjectsEntry,
+} from './SiderNav';
 import { KANEO_PROJECTS_ENABLED } from '@/common/config/constants';
 import SiderFooter from './SiderFooter';
 import TeamSiderSection from './TeamSiderSection';
@@ -29,6 +37,7 @@ const Sider: React.FC<SiderProps> = ({ onSessionClick, collapsed = false }) => {
   const navigate = useNavigate();
   const { closePreview } = usePreviewContext();
   const { theme, setTheme } = useThemeContext();
+  const { refresh } = useAuth();
   const [isBatchMode, setIsBatchMode] = useState(false);
   const isSettings = pathname.startsWith('/settings');
   const lastNonSettingsPathRef = useRef('/guid');
@@ -121,6 +130,20 @@ const Sider: React.FC<SiderProps> = ({ onSessionClick, collapsed = false }) => {
 
   const handleQuickThemeToggle = () => {
     void setTheme(theme === 'dark' ? 'light' : 'dark');
+  };
+
+  const handleLogout = () => {
+    cleanupSiderTooltips();
+    blurActiveElement();
+    closePreview();
+    void (async () => {
+      try {
+        await logoutKaneo();
+      } finally {
+        await refresh();
+        void navigate('/login', { replace: true });
+      }
+    })();
   };
 
   const tooltipEnabled = collapsed && !isMobile;
@@ -225,6 +248,7 @@ const Sider: React.FC<SiderProps> = ({ onSessionClick, collapsed = false }) => {
         siderTooltipProps={siderTooltipProps}
         onSettingsClick={handleSettingsClick}
         onThemeToggle={handleQuickThemeToggle}
+        onLogout={handleLogout}
       />
     </div>
   );
