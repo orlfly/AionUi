@@ -464,10 +464,10 @@ describe('rename helper', () => {
 });
 
 describe('claim prompt (6.4 MCP precedence)', () => {
-  it('prefers MCP tools and degrades env-var references to host-provided', () => {
+  it('prefers MCP tools and uses host-managed authentication', () => {
     const prompt = buildClaimPrompt('coding', 'http://localhost:1337');
     expect(prompt).toContain('Prefer the Kaneo MCP tools');
-    expect(prompt).toContain('provided by the host');
+    expect(prompt).toContain('Authentication is host-managed');
     expect(prompt).toContain('kaneo-claim-task');
     expect(prompt).toContain('http://localhost:1337');
   });

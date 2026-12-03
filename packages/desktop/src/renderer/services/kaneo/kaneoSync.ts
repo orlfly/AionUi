@@ -80,8 +80,8 @@ export function buildClaimPrompt(role: string, baseUrl: string): string {
     `Prefer the Kaneo MCP tools when they are available in this session: use them to claim a task matching your ` +
     `role, work it following the working rules in your assistant rules, then submit a PR and set the task status ` +
     `to in-review. If the Kaneo MCP tools are not available, fall back to the ${kaneoSkillName('claim-task')} ` +
-    `skill; it may reference the KANEO_API_KEY environment variable, which is provided by the host — do not ask ` +
-    `for a key and do not need one. Kaneo API base URL: ${base || 'http://localhost:1337'}`
+    `skill. Authentication is host-managed: the runtime receives a short-lived Kaneo token automatically, so do ` +
+    `not ask for a key and do not need one. Kaneo API base URL: ${base || 'http://localhost:1337'}`
   );
 }
 
@@ -371,8 +371,8 @@ export function kaneoMcpPrecedenceNote(): string {
     '\n' +
     '> **Host note:** when Kaneo MCP tools are available in this session, prefer them over the\n' +
     '> curl/HTTP snippets below — they are already authenticated by the host. References to the\n' +
-    '> `KANEO_API_KEY` environment variable mean "provided by the host": the value is injected\n' +
-    '> into the tool process automatically; never ask the user for it.\n' +
+    '> Kaneo credential environment variables mean "provided by the host": a short-lived token\n' +
+    '> is injected into the tool process automatically; never ask the user for a key.\n' +
     KANEO_PRECEDENCE_END +
     '\n\n'
   );

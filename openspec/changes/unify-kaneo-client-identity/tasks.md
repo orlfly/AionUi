@@ -79,32 +79,32 @@
 
 ## 7. Assistants and Projects Without Credentials
 
-- [ ] 7.1 Remove base URL, API key, Connect, key validation, and credential hand-off from the Kaneo assistant tab.
-- [ ] 7.2 Load projects and roles through AionCore session endpoints.
+- [x] 7.1 Remove base URL, API key, Connect, key validation, and credential hand-off from the Kaneo assistant tab.
+- [x] 7.2 Load projects and roles through AionCore session endpoints.
 - [ ] 7.3 Create contexts with project, role, instance label, workspace, and manifest hash only.
 - [ ] 7.4 Remove `baseUrl`, `apiKey`, and credential references from existing context and assistant DTOs and storage.
 - [x] 7.5 Remove the Projects connection panel's URL, API key, administrator, link, re-link, and unlink controls.
 - [ ] 7.6 Gate Projects by login and service state; show Retry and diagnostics on service failure.
-- [ ] 7.7 Remove administrator, link, and credential IPC providers and renderer hooks.
-- [ ] 7.8 Update assistant creation, workspace allocation, and project workspace tests for the session-only model.
+- [x] 7.7 Remove administrator, link, and credential IPC providers and renderer hooks.
+- [x] 7.8 Update assistant creation, workspace allocation, and project workspace tests for the session-only model.
 - [ ] 7.9 Remove the old connection/credential strings from all locales and add service-only replacements.
 - [ ] 7.10 Verify project create/list/board/task flows work with only a login session.
 
 ## 8. MCP and Agent Runtime
 
-- [ ] 8.1 Change session MCP configuration to inject `KANEO_API_URL`, `KANEO_AGENT_TOKEN`, `KANEO_AGENT_REFRESH_URL`, and `KANEO_AGENT_REFRESH_TOKEN`.
+- [x] 8.1 Change session MCP configuration to inject `KANEO_API_URL`, `KANEO_AGENT_TOKEN`, `KANEO_AGENT_REFRESH_URL`, and `KANEO_AGENT_REFRESH_TOKEN`.
 - [ ] 8.2 Remove `KANEO_API_KEY` and `envRef` credential resolution from MCP spawn paths.
-- [ ] 8.3 Update the vendored Kaneo MCP to read the access token and refresh once on 401.
-- [ ] 8.4 Ensure refresh credentials are written to a runtime-only location, not assistant records or prompts.
+- [x] 8.3 Update the vendored Kaneo MCP to read the access token and refresh once on 401.
+- [x] 8.4 Ensure refresh credentials are written to a runtime-only location, not assistant records or prompts.
 - [ ] 8.5 Revoke and stop the MCP process on conversation deletion and logout.
-- [ ] 8.6 Update skill adaptation text to reference host-managed authentication instead of `KANEO_API_KEY`.
+- [x] 8.6 Update skill adaptation text to reference host-managed authentication instead of `KANEO_API_KEY`.
 - [ ] 8.7 Add tests for token injection, refresh-on-401, refresh failure, session end, and log redaction.
 
 ## 9. Verification, Documentation, and Rollout
 
 - [ ] 9.1 Run `cargo fmt --all` and `cargo test -p aionui-auth -p aionui-kaneo -p aionui-app --offline`.
 - [ ] 9.2 Run `bunx tsc --noEmit`, `bun run lint`, `bun run test`, and `node scripts/check-i18n.js`.
-- [ ] 9.3 Validate `openspec validate "unify-kaneo-client-identity"`.
+- [x] 9.3 Validate `openspec validate "unify-kaneo-client-identity"`.
 - [ ] 9.4 Add an end-to-end test covering local start, first-run account creation, login, project create, assistant create, MCP tool call, token refresh, logout, and re-login.
 - [ ] 9.5 Add an external-mode end-to-end test covering login, project access, assistant creation, token refresh, and logout.
 - [ ] 9.6 Update `docs/guides/kaneo-projects.md` and `docs/guides/kaneo-production-deployment.md` for login, token-broker, API-only, and local-runtime behavior.
