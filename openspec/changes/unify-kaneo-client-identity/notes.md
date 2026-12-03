@@ -19,11 +19,12 @@ Recorded 2026-12-03.
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `bunx tsc --noEmit`                                                 | pass                                                                                          |
 | `bunx oxlint`                                                       | 0 errors (942 pre-existing warnings)                                                          |
-| `bunx vitest run`                                                   | 545 files, 5198 tests passed, 10 skipped                                                      |
+| `bunx vitest run`                                                   | 546 files, 5199 tests passed, 10 skipped                                                      |
 | `node scripts/check-i18n.js`                                        | pass                                                                                          |
 | Packaged Linux app: login page copy and **Start** button            | translations render, status reaches Running, `/api/health` 200, quit stops API and PostgreSQL |
 | Packaged Linux app: invalid and valid credentials                   | error alert visible; valid login reaches `#/guid`                                             |
 | Packaged Linux app: assistants Kaneo tab and Projects               | 5 role cards, create button and project selector render; project board opens; no upstream error |
+| Packaged Linux app: logout                                           | logout button visible, token cleared, redirected to `#/login`                                   |
 | `cargo fmt --all -- --check`                                        | pass                                                                                          |
 | `cargo test -p aionui-kaneo -p aionui-auth --offline`               | pass                                                                                          |
 | `cargo test -p aionui-db --test kaneo_identity_migration --offline` | 4 tests pass                                                                                  |
@@ -45,8 +46,8 @@ Recorded 2026-12-03.
 
 ## Artifact
 
-`out/AionUi-2.2.2-linux-amd64.deb` 343,587,392 bytes, SHA256
-`4f0ac8f89d9d1ad56724b0c85b5ff5a3b4960796fa5cc2e20f7f0d23bb362d8d`.
+`out/AionUi-2.2.2-linux-amd64.deb` 343,586,492 bytes, SHA256
+`d299de675e97957b3bc3cf7e86fbbf9d7336f0154644efa0698b0d39a0f097e4`.
 
 The installer bundles AionCore
 `fe4b4c685214ee5eecd2abb9069a1e4679d0d9d158ded62ff26bbb3a7a5cdf0b`, which
