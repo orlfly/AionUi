@@ -752,6 +752,23 @@ const handleAppReady = async (): Promise<void> => {
     console.error('[Kaneo] Failed to prepare the shared agent-token secret:', error);
   }
 
+  // Packaged builds own a bundled Kaneo/PostgreSQL runtime. Start it in the
+  // background so Projects and the Kaneo assistant tab work immediately after
+  // launch instead of failing with "Upstream service unavailable" until the
+  // user happens to visit the login screen and press Start.
+  if (app.isPackaged) {
+    void kaneoServiceManager
+      .start()
+      .then((status) => {
+        if (status.state !== 'running') {
+          console.error('[Kaneo] Local service did not start:', status.lastError ?? status.state);
+        }
+      })
+      .catch((error) => {
+        console.error('[Kaneo] Failed to start the bundled local service:', error);
+      });
+  }
+
   /**
    * 启动单目标 CDP 通道，并把端口/口令写进自己的 env。
    *
