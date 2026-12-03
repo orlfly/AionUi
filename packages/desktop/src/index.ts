@@ -739,6 +739,15 @@ const handleAppReady = async (): Promise<void> => {
     return;
   }
 
+  // The bundled Kaneo API must sign/validate the same short-lived agent tokens
+  // as AionCore. Generate the shared secret before backend-launcher snapshots
+  // process.env into the aioncore child.
+  try {
+    kaneoServiceManager.ensureAgentTokenSecret?.();
+  } catch (error) {
+    console.error('[Kaneo] Failed to prepare the shared agent-token secret:', error);
+  }
+
   /**
    * 启动单目标 CDP 通道，并把端口/口令写进自己的 env。
    *

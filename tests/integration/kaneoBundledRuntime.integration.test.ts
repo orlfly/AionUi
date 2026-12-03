@@ -1,0 +1,51 @@
+/**
+ * @license
+ * Copyright 2025 AionUi (aionui.com)
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Opt-in smoke test for the staged local runtime. Run with:
+ *   RUN_KANEO_RUNTIME_SMOKE=1 bunx vitest run tests/integration/kaneoBundledRuntime.integration.test.ts
+ */
+
+import { mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+
+const dirs = vi.hoisted(() => {
+  const root = `/tmp/kaneo-runtime-smoke-${process.pid}`;
+  return { root, workDir: `${root}/work`, logDir: `${root}/logs` };
+});
+
+vi.mock('@process/utils/initStorage', () => ({
+  getSystemDir: () => ({ workDir: dirs.workDir, logDir: dirs.logDir }),
+}));
+
+import { KaneoServiceManager } from '@process/kaneo/serviceManager';
+
+const runSmoke = process.env.RUN_KANEO_RUNTIME_SMOKE === '1';
+
+describe.skipIf(!runSmoke)('bundled Kaneo runtime', () => {
+  afterAll(() => {
+    rmSync(dirs.root, { recursive: true, force: true });
+  });
+
+  it('starts PostgreSQL and the API, then stops both', async () => {
+    mkdirSync(dirs.workDir, { recursive: true });
+    const runtimeDir = join(process.cwd(), 'resources', 'kaneo-runtime', `${process.platform}-${process.arch}`);
+    vi.stubEnv('AIONUI_KANEO_RUNTIME_DIR', join(process.cwd(), 'resources', 'kaneo-runtime'));
+    delete process.env.KANEO_AGENT_TOKEN_SECRET;
+
+    const manager = new KaneoServiceManager();
+    manager.ensureAgentTokenSecret();
+    const started = await manager.start();
+    try {
+      expect(started.state, `${started.lastError ?? ''}\n${started.logTail.join('\n')}`).toBe('running');
+      const health = await fetch('http://127.0.0.1:1337/api/health', { signal: AbortSignal.timeout(5_000) });
+      expect(health.ok).toBe(true);
+      expect(runtimeDir).toBeTruthy();
+    } finally {
+      const stopped = await manager.stop();
+      expect(stopped.state).toBe('stopped');
+    }
+  }, 120_000);
+});

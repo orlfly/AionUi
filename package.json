@@ -75,6 +75,7 @@
     "test:bun": "bun test packages/desktop/src/process/services/database/drivers/*.bun.test.ts",
     "kaneo:install": "pnpm --dir vendor/kaneo install --frozen-lockfile",
     "kaneo:build": "pnpm --dir vendor/kaneo --filter @kaneo/permissions build && pnpm --dir vendor/kaneo --filter @kaneo/mcp build && pnpm --dir vendor/kaneo --filter @kaneo/api build",
+    "kaneo:runtime": "node scripts/prepareKaneoRuntime.js",
     "kaneo:dev": "pnpm --dir vendor/kaneo --filter @kaneo/api dev",
     "kaneo:test": "pnpm --dir vendor/kaneo --filter @kaneo/api test"
   },

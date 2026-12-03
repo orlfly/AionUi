@@ -30,8 +30,9 @@ flowchart LR
 
 - AionUi checks out with `bun install`.
 - Rust toolchain for building AionCore from source.
-- A Kaneo checkout. The repository vendors the API source at `vendor/kaneo`;
-  set `KANEO_DEV_CHECKOUT` to use another checkout.
+- A Kaneo checkout for development. The repository vendors the API source at
+  `vendor/kaneo`; set `KANEO_DEV_CHECKOUT` to use another checkout. Packaged
+  builds use the staged runtime in `resources/kaneo-runtime/`.
 - Node 24 and pnpm for the Kaneo API.
 - PostgreSQL reachable through the Kaneo checkout's `.env.local` or `.env`.
 
@@ -75,6 +76,7 @@ Creating a Kaneo assistant asks only for a project and a role.
 | `KANEO_DEV_CHECKOUT`       | `vendor/kaneo` (when present), else `/opt/workspace/kaneo` | Local Kaneo checkout started by the desktop service manager.    |
 | `KANEO_DEV_COMMAND`        | `pnpm --filter @kaneo/api dev`                             | Reserved override for the dev command.                          |
 | `AIONUI_BACKEND_BIN`       | bundled binary                                             | Local AionCore binary containing the `/api/kaneo/*` routes.     |
+| `AIONUI_KANEO_RUNTIME_DIR` | packaged `resources/kaneo-runtime`                         | Override the staged Node/API/PostgreSQL runtime directory.      |
 
 Set `KANEO_PROJECTS_ENABLED=false` to hide the Projects routes and sidebar
 entry. Login and assistant creation continue to work.
@@ -90,8 +92,9 @@ AionUi user-data directory with mode `0600`.
   environment variables remain the fallback.
 - Restart the managed service after changing connection settings so the child
   process picks up the new environment.
-- Packaged builds use the managed service manager; a bundled runtime is
-  required for **Start** to work without a development checkout.
+- Packaged builds start the staged Node/API/PostgreSQL runtime, initialize a
+  loopback database on first use, and stop both processes on quit. Build the
+  runtime with `node scripts/prepareKaneoRuntime.js` before packaging.
 
 ## Login and identity
 
@@ -172,5 +175,6 @@ Project routes are session-authenticated and allowlisted:
 | `KANEO_UNAVAILABLE`      | Start Kaneo, or check `KANEO_API_URL`.                                  |
 | `KANEO_SESSION_REQUIRED` | Sign in again; the stored Kaneo session expired.                        |
 | `checkout_missing`       | Set `KANEO_DEV_CHECKOUT` to a Kaneo checkout containing `package.json`. |
+| `runtime_start_failed`   | Check the service log; usually the bundled PostgreSQL or API failed.    |
 | `start_timeout`          | Check the service logs; usually Postgres is unreachable.                |
 | `KANEO_INCOMPATIBLE`     | The Kaneo API shape changed; check the pinned Kaneo version and DTOs.   |

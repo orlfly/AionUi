@@ -20,4 +20,6 @@ export type KaneoServiceProvider = {
   restart(): Promise<KaneoServiceStatus>;
   diagnostics(): Promise<KaneoServiceDiagnostics>;
   dispose(): Promise<void>;
+  /** Managed provider only: share one HS256 secret with AionCore. */
+  ensureAgentTokenSecret?(): string;
 };

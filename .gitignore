@@ -243,3 +243,8 @@ temp/
 vendor/kaneo/.turbo/
 vendor/kaneo/**/.turbo/
 vendor/kaneo/apps/api/data/
+
+# Bundled local Kaneo runtime (generated)
+resources/kaneo-runtime/*
+!resources/kaneo-runtime/README.md
+.cache/kaneo-runtime/

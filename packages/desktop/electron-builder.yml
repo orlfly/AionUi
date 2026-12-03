@@ -110,6 +110,9 @@ extraResources:
   # aioncore binary (pre-compiled per platform/arch, ships its own bun runtime)
   - from: resources/bundled-aioncore
     to: bundled-aioncore
+  # local Kaneo API + PostgreSQL + Node runtime (staged by prepareKaneoRuntime.js)
+  - from: resources/kaneo-runtime
+    to: kaneo-runtime
   - from: resources/hub
     to: hub
 win:

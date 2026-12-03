@@ -14,6 +14,7 @@ import {
   readFileSync,
   renameSync,
   statSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -65,6 +66,42 @@ export type KaneoSpawnCommand = {
   shell: boolean;
 };
 
+export type KaneoRuntimeManifest = {
+  version: string;
+  platform: string;
+  arch: string;
+  node: { executable: string };
+  api: { dir: string; entry: string };
+  postgres: { binDir: string; libDir: string };
+};
+
+/** Resolve the staged runtime directory, or null when it was not packaged. */
+export const resolveKaneoRuntimeDir = (params: {
+  isPackaged: boolean;
+  resourcesPath?: string;
+  cwd: string;
+  platform: string;
+  arch: string;
+  env?: NodeJS.ProcessEnv;
+}): string | null => {
+  const override = params.env?.AIONUI_KANEO_RUNTIME_DIR?.trim();
+  const base =
+    override ||
+    (params.isPackaged && params.resourcesPath
+      ? join(params.resourcesPath, 'kaneo-runtime')
+      : join(params.cwd, 'resources', 'kaneo-runtime'));
+  const dir = join(base, `${params.platform}-${params.arch}`);
+  return existsSync(join(dir, 'manifest.json')) ? dir : null;
+};
+
+export const readKaneoRuntimeManifest = (dir: string): KaneoRuntimeManifest => {
+  const parsed = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as KaneoRuntimeManifest;
+  if (!parsed.node?.executable || !parsed.api?.entry || !parsed.postgres?.binDir) {
+    throw new Error(`Invalid Kaneo runtime manifest at ${dir}`);
+  }
+  return parsed;
+};
+
 /**
  * Resolve the executable and argument array for the managed Kaneo checkout.
  *
@@ -102,6 +139,9 @@ export const buildKaneoEnv = (params: {
 
 export class KaneoServiceManager implements KaneoServiceProvider {
   private child: ChildProcess | null = null;
+  private postgresDataDir: string | null = null;
+  private postgresBinDir: string | null = null;
+  private postgresLibDir: string | null = null;
   private state: KaneoServiceStatus['state'] = 'stopped';
   private adopted = false;
   private lastError: string | null = null;
@@ -135,7 +175,7 @@ export class KaneoServiceManager implements KaneoServiceProvider {
   }
 
   async stop(): Promise<KaneoServiceStatus> {
-    if (this.state === 'stopped' || this.state === 'stopping') return this.getStatus();
+    if ((this.state === 'stopped' && !this.postgresDataDir) || this.state === 'stopping') return this.getStatus();
     if (this.adopted) {
       this.state = 'stopped';
       this.adopted = false;
@@ -143,13 +183,10 @@ export class KaneoServiceManager implements KaneoServiceProvider {
       return this.getStatus();
     }
     const child = this.child;
-    if (!child) {
-      this.state = 'stopped';
-      return this.getStatus();
-    }
     this.state = 'stopping';
-    await this.terminate(child);
+    if (child) await this.terminate(child);
     this.child = null;
+    this.stopBundledPostgres();
     this.state = 'stopped';
     return this.getStatus();
   }
@@ -161,6 +198,12 @@ export class KaneoServiceManager implements KaneoServiceProvider {
 
   async diagnostics(): Promise<KaneoServiceDiagnostics> {
     const checks: KaneoDiagnosticCheck[] = [];
+    const runtimeDir = this.runtimeDir();
+    checks.push({
+      id: 'runtime',
+      status: runtimeDir ? 'ok' : 'warn',
+      detail: runtimeDir ?? 'No bundled runtime; falling back to a development checkout',
+    });
     const checkout = this.checkout();
     checks.push({
       id: 'checkout',
@@ -216,8 +259,37 @@ export class KaneoServiceManager implements KaneoServiceProvider {
   }
 
   async dispose(): Promise<void> {
-    if (this.child) {
+    if (this.child || this.postgresDataDir) {
       await this.stop();
+    }
+  }
+
+  /**
+   * Ensure a stable HS256 secret is shared by AionCore and a bundled Kaneo API.
+   * Must run before AionCore is spawned so the child inherits it.
+   */
+  ensureAgentTokenSecret(): string {
+    const fromEnv = process.env.KANEO_AGENT_TOKEN_SECRET?.trim();
+    if (fromEnv) return fromEnv;
+    const path = join(getSystemDir().workDir, 'kaneo-agent-token-secret');
+    try {
+      if (existsSync(path)) {
+        const stored = readFileSync(path, 'utf8').trim();
+        if (stored.length >= 32) {
+          process.env.KANEO_AGENT_TOKEN_SECRET = stored;
+          return stored;
+        }
+      }
+      const secret = randomBytes(32).toString('hex');
+      mkdirSync(getSystemDir().workDir, { recursive: true });
+      writeFileSync(path, `${secret}\n`, { encoding: 'utf8', mode: 0o600 });
+      chmodSync(path, 0o600);
+      process.env.KANEO_AGENT_TOKEN_SECRET = secret;
+      return secret;
+    } catch {
+      const ephemeral = randomBytes(32).toString('hex');
+      process.env.KANEO_AGENT_TOKEN_SECRET = ephemeral;
+      return ephemeral;
     }
   }
 
@@ -231,6 +303,11 @@ export class KaneoServiceManager implements KaneoServiceProvider {
       this.adopted = true;
       this.appendLog('[manager] adopted an already-running Kaneo instance');
       return this.getStatus();
+    }
+
+    const runtimeDir = this.runtimeDir();
+    if (runtimeDir) {
+      return this.startBundled(runtimeDir);
     }
 
     const checkout = this.checkout();
@@ -321,6 +398,196 @@ export class KaneoServiceManager implements KaneoServiceProvider {
       return this.getStatus();
     }
     return this.fail('start_timeout', `Kaneo did not become ready within ${START_TIMEOUT_MS / 1000}s`);
+  }
+
+  private async startBundled(runtimeDir: string): Promise<KaneoServiceStatus> {
+    let pgPort: number;
+    try {
+      const manifest = readKaneoRuntimeManifest(runtimeDir);
+      pgPort = await this.startBundledPostgres(runtimeDir, manifest);
+    } catch (error) {
+      this.stopBundledPostgres();
+      return this.fail('runtime_start_failed', `Bundled Kaneo runtime failed to start: ${String(error)}`);
+    }
+
+    const api = parseNetworkTarget(this.baseUrl(), 1337);
+    const apiPort = api?.port ?? 1337;
+    if (await canConnect('127.0.0.1', apiPort)) {
+      this.stopBundledPostgres();
+      return this.fail('port_in_use', `Port ${apiPort} is already in use`);
+    }
+
+    const manifest = readKaneoRuntimeManifest(runtimeDir);
+    const apiDir = join(runtimeDir, manifest.api.dir);
+    const nodeBinary = join(runtimeDir, manifest.node.executable);
+    const agentTokenSecret = this.ensureAgentTokenSecret();
+    const env = {
+      ...process.env,
+      NODE_ENV: 'production',
+      PORT: String(apiPort),
+      DATABASE_URL: `postgres://kaneo@127.0.0.1:${pgPort}/postgres`,
+      AUTH_SECRET: this.authSecret(),
+      KANEO_AGENT_TOKEN_SECRET: agentTokenSecret,
+      KANEO_CLIENT_URL: this.baseUrl(),
+    };
+    this.appendLog(`[manager] starting bundled Kaneo API on ${this.baseUrl()} (postgres=${pgPort})`);
+
+    let child: ChildProcess;
+    try {
+      child = spawn(nodeBinary, [join(runtimeDir, manifest.api.entry)], {
+        cwd: apiDir,
+        env,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        detached: process.platform !== 'win32',
+        windowsHide: true,
+      });
+    } catch (error) {
+      this.stopBundledPostgres();
+      return this.fail('spawn_failed', `Failed to spawn bundled Kaneo: ${String(error)}`);
+    }
+    this.child = child;
+    this.attachChild(child);
+
+    const deadline = Date.now() + START_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+      const state = this.state as KaneoServiceStatus['state'];
+      if (state === 'failed' || state === 'stopping' || state === 'stopped') {
+        this.stopBundledPostgres();
+        return this.getStatus();
+      }
+      if (await this.isHealthy()) {
+        this.state = 'running';
+        this.appendLog('[manager] bundled Kaneo is ready');
+        return this.getStatus();
+      }
+      await delay(HEALTH_INTERVAL_MS);
+    }
+
+    await this.terminate(child);
+    this.child = null;
+    this.stopBundledPostgres();
+    return this.fail('start_timeout', `Kaneo did not become ready within ${START_TIMEOUT_MS / 1000}s`);
+  }
+
+  private attachChild(child: ChildProcess): void {
+    child.stdout?.on('data', (data: Buffer) => this.capture(data.toString()));
+    child.stderr?.on('data', (data: Buffer) => this.capture(data.toString()));
+    child.on('exit', (code, signal) => {
+      if (this.child !== child) return;
+      this.child = null;
+      if (this.state === 'stopping') {
+        this.state = 'stopped';
+      } else if (this.state === 'running') {
+        const reason = `Kaneo exited (code=${code ?? 'null'}, signal=${signal ?? 'null'})`;
+        if (this.crashRestarts < MAX_CRASH_RESTARTS) {
+          this.crashRestarts += 1;
+          this.state = 'starting';
+          this.lastError = `process_exited: ${reason}`;
+          this.appendLog(
+            `[manager] ${reason}; restart ${this.crashRestarts}/${MAX_CRASH_RESTARTS} in ${RESTART_BACKOFF_MS}ms`
+          );
+          setTimeout(() => {
+            if (this.state !== 'starting' || this.child) return;
+            void this.startInternal().catch((error) => {
+              this.fail('restart_failed', `Kaneo restart failed: ${String(error)}`);
+            });
+          }, RESTART_BACKOFF_MS);
+        } else {
+          this.stopBundledPostgres();
+          this.fail('process_exited', reason);
+        }
+      } else if (this.state !== 'failed') {
+        this.fail('process_exited', `Kaneo exited during startup (code=${code ?? 'null'}, signal=${signal ?? 'null'})`);
+      }
+    });
+    child.on('error', (error) => {
+      if (this.child === child) this.child = null;
+      this.fail('spawn_failed', `Kaneo process error: ${error.message}`);
+    });
+  }
+
+  private async startBundledPostgres(runtimeDir: string, manifest: KaneoRuntimeManifest): Promise<number> {
+    const dataRoot = join(getSystemDir().workDir, 'kaneo-runtime');
+    const pgData = join(dataRoot, 'postgres');
+    const pgLog = join(dataRoot, 'postgres.log');
+    const portFile = join(dataRoot, 'postgres.port');
+    const binDir = join(runtimeDir, manifest.postgres.binDir);
+    const libDir = join(runtimeDir, manifest.postgres.libDir);
+    const pgEnv = {
+      ...process.env,
+      LD_LIBRARY_PATH: [libDir, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':'),
+    };
+    mkdirSync(dataRoot, { recursive: true, mode: 0o700 });
+    this.postgresDataDir = pgData;
+    this.postgresBinDir = binDir;
+    this.postgresLibDir = libDir;
+
+    if (existsSync(join(pgData, 'PG_VERSION')) && existsSync(portFile)) {
+      const previousPort = Number(readFileSync(portFile, 'utf8').trim());
+      if (Number.isFinite(previousPort) && (await canConnect('127.0.0.1', previousPort))) {
+        this.appendLog(`[manager] reusing bundled PostgreSQL on ${previousPort}`);
+        return previousPort;
+      }
+    }
+
+    if (!existsSync(join(pgData, 'PG_VERSION'))) {
+      const init = spawnSync(join(binDir, 'initdb'), ['-D', pgData, '-U', 'kaneo', '--auth=trust', '--encoding=UTF8'], {
+        env: pgEnv,
+        encoding: 'utf8',
+        windowsHide: true,
+      });
+      if (init.status !== 0) {
+        throw new Error(`initdb failed: ${(init.stderr || init.stdout || '').trim()}`);
+      }
+    }
+
+    const port = await findFreePort(55_432, 55_532);
+    const start = spawnSync(
+      join(binDir, 'pg_ctl'),
+      ['-D', pgData, '-o', `-p ${port} -h 127.0.0.1`, '-l', pgLog, '-w', '-t', '15', 'start'],
+      { env: pgEnv, encoding: 'utf8', windowsHide: true }
+    );
+    if (start.status !== 0) {
+      throw new Error(`pg_ctl start failed: ${(start.stderr || start.stdout || '').trim()}`);
+    }
+    writeFileSync(portFile, `${port}\n`, { encoding: 'utf8', mode: 0o600 });
+    this.appendLog(`[manager] bundled PostgreSQL started on 127.0.0.1:${port}`);
+    return port;
+  }
+
+  private stopBundledPostgres(): void {
+    const dataDir = this.postgresDataDir;
+    const binDir = this.postgresBinDir;
+    const libDir = this.postgresLibDir;
+    this.postgresDataDir = null;
+    this.postgresBinDir = null;
+    this.postgresLibDir = null;
+    if (!dataDir || !binDir) return;
+    const portFile = join(dataDir, '..', 'postgres.port');
+    try {
+      spawnSync(join(binDir, 'pg_ctl'), ['-D', dataDir, '-m', 'fast', '-w', '-t', '10', 'stop'], {
+        env: {
+          ...process.env,
+          LD_LIBRARY_PATH: [libDir, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':'),
+        },
+        encoding: 'utf8',
+        windowsHide: true,
+      });
+      rmSync(portFile, { force: true });
+    } catch {
+      // Shutdown is best-effort; the next start detects a live server.
+    }
+  }
+
+  private runtimeDir(): string | null {
+    return resolveKaneoRuntimeDir({
+      isPackaged: process.env.IS_PACKAGED === 'true',
+      resourcesPath: (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath,
+      cwd: process.cwd(),
+      platform: process.platform,
+      arch: process.arch,
+      env: process.env,
+    });
   }
 
   private async isHealthy(): Promise<boolean> {
@@ -442,6 +709,13 @@ export class KaneoServiceManager implements KaneoServiceProvider {
 }
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+const findFreePort = async (start: number, end: number): Promise<number> => {
+  for (let port = start; port <= end; port += 1) {
+    if (!(await canConnect('127.0.0.1', port))) return port;
+  }
+  throw new Error(`No free loopback port in ${start}-${end}`);
+};
 
 const canConnect = async (host: string, port: number): Promise<boolean> => {
   try {

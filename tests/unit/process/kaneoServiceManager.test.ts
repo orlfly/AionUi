@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@process/utils/initStorage', () => ({
@@ -8,7 +11,9 @@ import {
   buildKaneoEnv,
   kaneoServiceManager,
   parseNetworkTarget,
+  readKaneoRuntimeManifest,
   redactKaneoLog,
+  resolveKaneoRuntimeDir,
   resolveSpawnCommand,
 } from '@process/kaneo/serviceManager';
 
@@ -99,5 +104,44 @@ describe('Kaneo service manager', () => {
     expect(withSecrets.PORT).toBe('4321');
     expect(withSecrets.DATABASE_URL).toBe('postgres://db/kaneo');
     expect(withSecrets.KANEO_ADMIN_PASSWORD).toBe('password');
+  });
+
+  it('prefers a packaged runtime and reads its manifest', () => {
+    const root = mkdtempSync(join(tmpdir(), 'kaneo-runtime-'));
+    const runtime = join(root, 'kaneo-runtime', 'linux-x64');
+    mkdirSync(runtime, { recursive: true });
+    writeFileSync(
+      join(runtime, 'manifest.json'),
+      JSON.stringify({
+        version: '2.27.0',
+        platform: 'linux',
+        arch: 'x64',
+        node: { executable: 'node/bin/node' },
+        api: { dir: 'api', entry: 'api/dist/index.js' },
+        postgres: { binDir: 'postgres/bin', libDir: 'postgres/lib' },
+      })
+    );
+
+    const resolved = resolveKaneoRuntimeDir({
+      isPackaged: true,
+      resourcesPath: root,
+      cwd: '/unused',
+      platform: 'linux',
+      arch: 'x64',
+    });
+    expect(resolved).toBe(runtime);
+    expect(readKaneoRuntimeManifest(runtime!).api.entry).toBe('api/dist/index.js');
+  });
+
+  it('returns null when no runtime was staged', () => {
+    expect(
+      resolveKaneoRuntimeDir({
+        isPackaged: true,
+        resourcesPath: join(tmpdir(), 'missing-kaneo-runtime'),
+        cwd: '/unused',
+        platform: 'linux',
+        arch: 'x64',
+      })
+    ).toBeNull();
   });
 });

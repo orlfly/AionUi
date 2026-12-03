@@ -169,10 +169,10 @@ For a systemd unit, store the values in an `EnvironmentFile=` with mode `0600`. 
 | `KANEO_AGENT_TOKEN_SECRET` | matching value from `.env`      | Signs short-lived assistant tokens; must match the API.    |
 | `KANEO_PROJECTS_ENABLED`   | `true`                          | Set `false` to hide the Projects UI without deleting data. |
 
-Packaged builds connect to the external API. The login page reports whether the
-configured instance is reachable, and **Start** only works when a bundled local
-runtime is present. The service configuration is for development checkouts; it
-does not override the `KANEO_API_URL` that AionCore already received at startup.
+Packaged builds use the same external API configured above. The login page
+reports whether the configured instance is reachable. Development builds can
+start a checkout, and builds staged with `scripts/prepareKaneoRuntime.js` can
+start the bundled Node/API/PostgreSQL runtime instead.
 
 Then in AionUi:
 
