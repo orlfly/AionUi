@@ -102,7 +102,11 @@ vi.mock('@/common/config/configService', () => ({
   },
 }));
 
-import { useKaneoCreateTab } from '@/renderer/pages/settings/AssistantSettings/useKaneoCreateTab';
+import {
+  normalizeConfigPackage,
+  normalizeTemplates,
+  useKaneoCreateTab,
+} from '@/renderer/pages/settings/AssistantSettings/useKaneoCreateTab';
 import type { Assistant } from '@/common/types/agent/assistantTypes';
 import { getKaneoContexts, setKaneoContexts } from '@/renderer/services/kaneo/kaneoContexts';
 
@@ -129,6 +133,32 @@ const renderConnected = async (existing: Assistant[] = []) => {
 };
 
 describe('useKaneoCreateTab', () => {
+  it('normalizes the legacy template array shape', () => {
+    const normalized = normalizeTemplates({
+      templates: [
+        { id: 'planner', name: 'Planner', prompt: 'Plan work' },
+        { id: 'worker', name: 'Worker', prompt: 'Do work' },
+      ],
+      skills: [],
+    } as never);
+
+    expect(normalized.roles).toEqual([
+      { name: 'Planner', description: 'Plan work' },
+      { name: 'Worker', description: 'Do work' },
+    ]);
+  });
+
+  it('normalizes a legacy role-name array into a prompt map', () => {
+    const roles = [
+      { name: 'planner', description: 'Plan the project' },
+      { name: 'worker', description: 'Implement the task' },
+    ];
+    const config = normalizeConfigPackage({ roles: ['planner', 'worker'], skills: [] } as never, roles);
+
+    expect(config.roles).toEqual({ planner: 'Plan the project', worker: 'Implement the task' });
+    expect(config.skills).toEqual({});
+  });
+
   it('auto-connects and narrows roles to the session role binding', async () => {
     const hook = await renderConnected();
 

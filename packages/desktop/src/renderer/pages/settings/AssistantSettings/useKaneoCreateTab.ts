@@ -97,6 +97,57 @@ export type KaneoCreateTabState = {
 
 const describeError = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
+/**
+ * Accept both the current `{ roles: [{ name, description }] }` shape and the
+ * earlier `{ templates: [{ id, name, prompt }] }` shape, so an older AionCore
+ * binary cannot crash the assistants page.
+ */
+export const normalizeTemplates = (input: KaneoTemplates): KaneoTemplates => {
+  const raw = input as unknown as { roles?: unknown; templates?: unknown; skills?: unknown; agentRole?: unknown };
+  const list = Array.isArray(raw.roles) ? raw.roles : Array.isArray(raw.templates) ? raw.templates : [];
+  const roles = list
+    .map((entry) => {
+      const item = entry as { name?: unknown; id?: unknown; description?: unknown; prompt?: unknown };
+      const name = typeof item.name === 'string' ? item.name : typeof item.id === 'string' ? item.id : '';
+      const description =
+        typeof item.description === 'string' ? item.description : typeof item.prompt === 'string' ? item.prompt : '';
+      return { name, description };
+    })
+    .filter((role) => role.name !== '');
+  return {
+    roles,
+    skills: Array.isArray(raw.skills) ? (raw.skills as KaneoTemplates['skills']) : [],
+    agentRole: typeof raw.agentRole === 'string' ? raw.agentRole : null,
+  };
+};
+
+/**
+ * Accept the current role → prompt map and the earlier role-name array, so an
+ * older AionCore binary still yields a usable create form.
+ */
+export const normalizeConfigPackage = (
+  input: KaneoConfigPackage,
+  roles: KaneoTemplates['roles']
+): KaneoConfigPackage => {
+  const raw = input as unknown as { roles?: unknown; skills?: unknown };
+  const roleMap: Record<string, string> = {};
+  if (Array.isArray(raw.roles)) {
+    for (const entry of raw.roles) {
+      if (typeof entry !== 'string') continue;
+      roleMap[entry] = roles.find((role) => role.name === entry)?.description ?? entry;
+    }
+  } else if (raw.roles && typeof raw.roles === 'object') {
+    for (const [name, prompt] of Object.entries(raw.roles)) {
+      if (typeof prompt === 'string') roleMap[name] = prompt;
+    }
+  }
+  const skills =
+    raw.skills && typeof raw.skills === 'object' && !Array.isArray(raw.skills)
+      ? (raw.skills as Record<string, string>)
+      : {};
+  return { roles: roleMap, skills };
+};
+
 const kaneoAssistantList = async (): Promise<Array<{ name: string }>> => {
   try {
     const skills = await ipcBridge.fs.listAvailableSkills.invoke();
@@ -203,10 +254,11 @@ export function useKaneoCreateTab(options: {
         kaneoProjectApi.agentTemplates.invoke(),
         kaneoProjectApi.agentConfigPackage.invoke(),
       ]);
+      const normalizedTemplates = normalizeTemplates(tpl);
       setInstanceBaseUrl(bootstrap.baseUrl.trim().replace(/\/+$/, ''));
-      setTemplates({ roles: tpl.roles, skills: tpl.skills, agentRole: tpl.agentRole ?? null });
-      setConfigPackage(cfg);
-      setSelectedRole(tpl.agentRole ?? null);
+      setTemplates(normalizedTemplates);
+      setConfigPackage(normalizeConfigPackage(cfg, normalizedTemplates.roles));
+      setSelectedRole(normalizedTemplates.agentRole ?? null);
       setPhase('connected');
       setProjects([]);
       setProjectsError(null);
