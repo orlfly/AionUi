@@ -7,7 +7,7 @@
 - [x] 1.5 Mark `system_default_user` non-loginable while retaining its JWT and encryption secret columns for internal key storage.
 - [x] 1.6 Add a migration marker so the reset cannot run twice.
 - [x] 1.7 Add migration tests covering a fresh database, a legacy local database, and a second startup after reset.
-- [ ] 1.8 Add a pre-upgrade backup prompt and a documented manual backup path before the reset runs.
+- [x] 1.8 Add a pre-upgrade backup prompt and a documented manual backup path before the reset runs. (Implemented as a fail-closed automatic snapshot plus a documented restore path.)
 
 ## 2. AionCore Kaneo Login and Session
 
@@ -109,6 +109,6 @@
 - [ ] 9.5 Add an external-mode end-to-end test covering login, project access, assistant creation, token refresh, and logout.
 - [x] 9.6 Update `docs/guides/kaneo-projects.md` and `docs/guides/kaneo-production-deployment.md` for login, token-broker, API-only, and local-runtime behavior.
 - [x] 9.7 Document `KANEO_AGENT_TOKEN_SECRET` distribution for external deployments and secret rotation.
-- [ ] 9.8 Document the destructive reset, backup requirement, rollback limits, and conversation ownership limitation.
+- [x] 9.8 Document the destructive reset, backup requirement, rollback limits, and conversation ownership limitation.
 - [ ] 9.9 Build and smoke-test Linux, macOS, and Windows installers with the bundled runtime.
 - [ ] 9.10 Record verification evidence in the change's notes before requesting archive.

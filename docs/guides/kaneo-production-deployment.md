@@ -204,6 +204,32 @@ and hashed agent refresh credentials, not project data. After restoring Kaneo
 from a dump, users sign in again so AionCore can create fresh sessions and
 refresh-token families.
 
+### Upgrading from local accounts
+
+Migration 046 is destructive: it replaces local password accounts with
+Kaneo-backed identities and deletes assistant records, overrides, and legacy
+Kaneo credential/link rows. Conversations and workspace files are retained but
+are no longer listed for the retired local identity.
+
+Before the migration runs, AionCore takes a consistent snapshot with
+`VACUUM INTO` next to the database:
+
+```text
+aionui.db.pre-kaneo-identity.<milliseconds>.bak
+```
+
+If the snapshot cannot be written, startup fails closed instead of applying the
+reset. To roll back, stop AionUi, move the current database and its `-wal` /
+`-shm` files aside, copy the `.bak` file back to the database path, and start
+the previous AionCore build.
+
+Create an additional manual backup before a major upgrade:
+
+```bash
+sqlite3 "$AIONUI_DATA_DIR/aionui.db" \
+  ".backup '$AIONUI_DATA_DIR/aionui.manual-$(date +%F).bak'"
+```
+
 ### Upgrades
 
 ```bash
