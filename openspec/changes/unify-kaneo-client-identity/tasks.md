@@ -111,4 +111,4 @@
 - [x] 9.7 Document `KANEO_AGENT_TOKEN_SECRET` distribution for external deployments and secret rotation.
 - [x] 9.8 Document the destructive reset, backup requirement, rollback limits, and conversation ownership limitation.
 - [ ] 9.9 Build and smoke-test Linux, macOS, and Windows installers with the bundled runtime.
-- [ ] 9.10 Record verification evidence in the change's notes before requesting archive.
+- [x] 9.10 Record verification evidence in the change's notes before requesting archive.
