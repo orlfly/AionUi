@@ -15,6 +15,9 @@ export type KaneoIdentity = {
   email: string;
   baseUrl: string;
   kaneoUserId: string;
+  systemRole?: 'admin' | 'user';
+  /** Compatibility with backends that serialized snake_case. */
+  system_role?: 'admin' | 'user';
 };
 
 export type KaneoSessionState = {

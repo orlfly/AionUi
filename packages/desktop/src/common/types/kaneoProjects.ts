@@ -239,6 +239,41 @@ export type KaneoSearchResult = {
   activities?: KaneoActivity[];
 };
 
+/** One account row from the administrator-only Kaneo user API. */
+export type KaneoAdminUser = {
+  id: string;
+  username: string | null;
+  displayUsername: string | null;
+  name: string;
+  email: string;
+  role: 'admin' | 'user';
+  banned: boolean;
+  createdAt: string | null;
+};
+
+export type KaneoAdminUserList = {
+  users: KaneoAdminUser[];
+};
+
+export type KaneoAdminUserRef = {
+  id: string;
+  username: string | null;
+};
+
+export type KaneoAdminCreateUserInput = {
+  username: string;
+  name: string;
+  email?: string;
+  password: string;
+  role: 'admin' | 'user';
+};
+
+export type KaneoAdminUpdateUserInput = {
+  name?: string;
+  role?: 'admin' | 'user';
+  banned?: boolean;
+};
+
 /** Stable error codes shared with AionCore. */
 export type KaneoErrorCode =
   | 'KANEO_LINK_REQUIRED'

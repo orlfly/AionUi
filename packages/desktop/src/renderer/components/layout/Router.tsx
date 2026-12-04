@@ -2,6 +2,7 @@ import React, { Suspense } from 'react';
 import { HashRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import AppLoader from '@renderer/components/layout/AppLoader';
 import DocumentTitle from '@renderer/components/layout/DocumentTitle';
+import AdminGuard from '@renderer/pages/settings/UserManagement/AdminGuard';
 import { useCrossSessionRateLimitNotice } from '@/renderer/hooks/system/useCrossSessionRateLimitNotice';
 import { KANEO_PROJECTS_ENABLED, TEAM_MODE_ENABLED } from '@/common/config/constants';
 import { useAuth } from '@renderer/hooks/context/AuthContext';
@@ -18,6 +19,7 @@ const AppearanceSettings = React.lazy(() => import('@renderer/pages/settings/App
 const ModeSettings = React.lazy(() => import('@renderer/pages/settings/ModeSettings'));
 const SystemSettings = React.lazy(() => import('@renderer/pages/settings/SystemSettings'));
 const WebuiSettings = React.lazy(() => import('@renderer/pages/settings/WebuiSettings'));
+const UserManagementSettings = React.lazy(() => import('@renderer/pages/settings/UserManagement'));
 const PetSettings = React.lazy(() => import('@renderer/pages/settings/PetSettings'));
 const ArchivedSettings = React.lazy(() => import('@renderer/pages/settings/ArchivedSettings'));
 const ExtensionSettingsPage = React.lazy(() => import('@renderer/pages/settings/ExtensionSettingsPage'));
@@ -87,6 +89,10 @@ const PanelRoute: React.FC<{ layout: React.ReactElement }> = ({ layout }) => {
             <Route path='/settings/appearance' element={withRouteFallback(AppearanceSettings)} />
             <Route path='/settings/display' element={<Navigate to='/settings/appearance' replace />} />
             <Route path='/settings/webui' element={withRouteFallback(WebuiSettings)} />
+            <Route
+              path='/settings/users'
+              element={<AdminGuard>{withRouteFallback(UserManagementSettings)}</AdminGuard>}
+            />
             <Route path='/settings/pet' element={withRouteFallback(PetSettings)} />
             <Route path='/settings/archived' element={withRouteFallback(ArchivedSettings)} />
             <Route path='/settings/system' element={withRouteFallback(SystemSettings)} />

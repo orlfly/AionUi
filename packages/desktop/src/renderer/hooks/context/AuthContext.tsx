@@ -6,6 +6,8 @@ type AuthStatus = 'checking' | 'authenticated' | 'unauthenticated';
 export interface AuthUser {
   id: string;
   username: string;
+  systemRole: 'admin' | 'user';
+  isAdmin: boolean;
 }
 
 interface AuthContextValue {
@@ -23,7 +25,13 @@ async function fetchCurrentUser(signal?: AbortSignal): Promise<AuthUser | null> 
     if (!session.authenticated || !session.identity) {
       return null;
     }
-    return { id: session.identity.userId, username: session.identity.username };
+    const systemRole = session.identity.systemRole ?? session.identity.system_role ?? 'user';
+    return {
+      id: session.identity.userId,
+      username: session.identity.username,
+      systemRole,
+      isAdmin: systemRole === 'admin',
+    };
   } catch (error) {
     if (signal?.aborted) return null;
     console.error('Failed to fetch current user:', error);

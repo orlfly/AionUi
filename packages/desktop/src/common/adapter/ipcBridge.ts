@@ -99,6 +99,10 @@ import type { AgentMetadata } from '@/renderer/utils/model/agentTypes';
 import type { Theme } from '@/common/theme/types';
 import type { AttachFolderRequest, ProjectDetailDto, ProjectEntryDto } from '@/common/types/project';
 import type {
+  KaneoAdminCreateUserInput,
+  KaneoAdminUpdateUserInput,
+  KaneoAdminUserList,
+  KaneoAdminUserRef,
   KaneoAgentBootstrap,
   KaneoAgentConfigPackage,
   KaneoAgentSession,
@@ -2570,6 +2574,21 @@ const kaneoId = (value: string): string => encodeURIComponent(value);
 
 export const kaneoProjects = {
   status: httpGet<KaneoLinkStatus>('/api/kaneo/status'),
+
+  adminUsers: httpGet<KaneoAdminUserList>('/api/kaneo/admin/users'),
+  createAdminUser: httpPost<KaneoAdminUserRef, KaneoAdminCreateUserInput>('/api/kaneo/admin/users', (p) => p),
+  updateAdminUser: httpPatch<KaneoAdminUserRef, { userId: string } & KaneoAdminUpdateUserInput>(
+    (p) => `/api/kaneo/admin/users/${kaneoId(p.userId)}`,
+    (p) => {
+      const { userId: _userId, ...body } = p;
+      return body;
+    }
+  ),
+  resetAdminUserPassword: httpPost<boolean, { userId: string; password: string }>(
+    (p) => `/api/kaneo/admin/users/${kaneoId(p.userId)}/password`,
+    (p) => ({ password: p.password })
+  ),
+  deleteAdminUser: httpDelete<boolean, { userId: string }>((p) => `/api/kaneo/admin/users/${kaneoId(p.userId)}`),
 
   agentBootstrap: httpGet<KaneoAgentBootstrap>('/api/kaneo/agent/bootstrap'),
   agentTemplates: httpGet<KaneoAgentTemplates>('/api/kaneo/agent/templates'),
