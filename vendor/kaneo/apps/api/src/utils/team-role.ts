@@ -1,7 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import db, { schema } from "../database";
+import { deriveTeamRole, type TeamRole } from "./team-role-pure";
 
-export type TeamRole = "owner" | "member";
+export type { TeamRole } from "./team-role-pure";
 
 /**
  * Resolve the caller's relationship to a team.
@@ -25,7 +26,7 @@ export async function resolveTeamRole(
   }
 
   if (team.ownerUserId === userId) {
-    return "owner";
+    return deriveTeamRole(team.ownerUserId, userId, false);
   }
 
   const [membership] = await db
@@ -43,7 +44,7 @@ export async function resolveTeamRole(
     )
     .limit(1);
 
-  return membership ? "member" : null;
+  return deriveTeamRole(team.ownerUserId, userId, Boolean(membership));
 }
 
 /** True when the caller created the team. */
