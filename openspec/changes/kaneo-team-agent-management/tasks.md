@@ -51,10 +51,10 @@
 ## 5. Kaneo tests
 
 - [ ] 5.1 Unit-test `resolveTeamRole` for owner, member with one/multiple agents, and non-member
-- [ ] 5.2 Integration-test team create/list/get/update/delete, including member-role read access and owner-only mutations
+- [x] 5.2 Integration-test team create/list/get/update/delete, including member-role read access and owner-only mutations
 - [ ] 5.3 Integration-test roster add/remove, identity reuse across teams, duplicate rejection, and orphan cleanup
 - [ ] 5.4 Integration-test invite/accept/reject/cancel/expire/duplicate/self/unknown-email paths and single-use acceptance
-- [ ] 5.5 Integration-test project create/list/update permissions and public project reads
+- [x] 5.5 Integration-test project create/list/update permissions and public project reads
 - [ ] 5.6 Integration-test task assignment to own, remote, foreign-team, and user-id assignees plus notification ownership
 - [ ] 5.7 Migration test: owner backfill, `team_member` removal, assignee clearing, project/board preservation, and zero seeded teams
 
@@ -138,7 +138,7 @@
 
 - [ ] 14.1 Add renderer unit tests for the team list merge, owner/member gating, invitation dialog, project empty state, and assignee picker
 - [x] 14.2 Run `bun run lint:fix`, `bun run format`, and `bunx tsc --noEmit`
-- [ ] 14.3 Run the Kaneo API test suite and the AionCore tests for the affected crates
+- [x] 14.3 Run the Kaneo API test suite and the AionCore tests for the affected crates
 - [ ] 14.4 Run the full Vitest suite
 - [ ] 14.5 Run a packaged smoke test: fresh install has no team, create a team, add two assistants, invite a second user, accept with one assistant, create a project with the owned team, assign a task to a remote assistant, and delete an assistant
 - [ ] 14.6 Verify the delete smoke test fails closed when Kaneo is stopped and succeeds after restart
