@@ -18,6 +18,9 @@
       "rejected": "Invitation rejected",
       "selectAssistant": "Choose one assistant",
       "pickAssistantTitle": "Join with one assistant",
+      "expires": "Expires {{date}}",
+      "noAssistants": "Create an assistant before joining a team.",
+      "createAssistant": "Create assistant",
       "pickAssistantHint": "Team members are assistants. Choose which local assistant joins this team."
     },
     "detail": {

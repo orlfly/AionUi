@@ -7,6 +7,7 @@
 import { Button, Empty, Message, Select, Tag } from '@arco-design/web-react';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import type { KaneoTeamInvitation } from '@/common/types/kaneoProjects';
 import { kaneoProjectApi, kaneoErrorMessage } from '@renderer/services/kaneoProject/api';
 import { useTeamAssistantOptions } from '@renderer/pages/team/hooks/useTeamAssistantOptions';
@@ -36,6 +37,7 @@ const statusColor = (status: KaneoTeamInvitation['status']): string => {
  */
 const InvitationInbox: React.FC<Props> = ({ invitations, onChange }) => {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const { assistants } = useTeamAssistantOptions(i18n.language);
   const [accepting, setAccepting] = useState<KaneoTeamInvitation | null>(null);
   const [assistantId, setAssistantId] = useState<string | undefined>();
@@ -104,6 +106,11 @@ const InvitationInbox: React.FC<Props> = ({ invitations, onChange }) => {
                 name: invitation.inviterName,
                 defaultValue: `Invited by ${invitation.inviterName}`,
               })}
+              {' · '}
+              {t('team.directory.invitations.expires', {
+                date: new Date(invitation.expiresAt).toLocaleDateString(i18n.language),
+                defaultValue: `Expires ${new Date(invitation.expiresAt).toLocaleDateString(i18n.language)}`,
+              })}
             </div>
           </div>
           <div className='flex shrink-0 items-center gap-8px'>
@@ -148,13 +155,28 @@ const InvitationInbox: React.FC<Props> = ({ invitations, onChange }) => {
                 defaultValue: 'Team members are assistants. Choose which local assistant joins this team.',
               })}
             </div>
-            <Select
-              className='mt-14px w-full'
-              placeholder={t('team.directory.invitations.selectAssistant', { defaultValue: 'Choose one assistant' })}
-              value={assistantId}
-              onChange={setAssistantId}
-              options={assistants.map((assistant) => ({ label: assistant.name, value: assistant.id }))}
-            />
+            {assistants.length === 0 ? (
+              <div className='mt-14px flex flex-col gap-8px rounded-8px border border-solid border-3 bg-fill-1 p-12px'>
+                <div className='text-12px text-t-secondary'>
+                  {t('team.directory.invitations.noAssistants', {
+                    defaultValue: 'Create an assistant before joining a team.',
+                  })}
+                </div>
+                <Button onClick={() => navigate('/assistants')}>
+                  {t('team.directory.invitations.createAssistant', { defaultValue: 'Create assistant' })}
+                </Button>
+              </div>
+            ) : (
+              <Select
+                className='mt-14px w-full'
+                placeholder={t('team.directory.invitations.selectAssistant', {
+                  defaultValue: 'Choose one assistant',
+                })}
+                value={assistantId}
+                onChange={setAssistantId}
+                options={assistants.map((assistant) => ({ label: assistant.name, value: assistant.id }))}
+              />
+            )}
             <div className='mt-18px flex justify-end gap-8px'>
               <Button onClick={closeAccept}>{t('common.cancel', { defaultValue: 'Cancel' })}</Button>
               <Button type='primary' loading={busy} onClick={() => void handleAccept()}>

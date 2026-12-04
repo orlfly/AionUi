@@ -18,6 +18,9 @@
       "rejected": "已拒绝邀请",
       "selectAssistant": "选择一个助手",
       "pickAssistantTitle": "选择一个助手加入",
+      "expires": "{{date}} 到期",
+      "noAssistants": "请先创建助手，再加入团队。",
+      "createAssistant": "创建助手",
       "pickAssistantHint": "团队成员是助手，请选择要加入该团队的本地助手。"
     },
     "detail": {
