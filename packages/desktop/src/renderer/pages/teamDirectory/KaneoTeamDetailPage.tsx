@@ -40,6 +40,10 @@ const KaneoTeamDetailPage: React.FC = () => {
       ),
     [assistants, agents]
   );
+  const localNameFor = (agent: KaneoTeamAgent): string => {
+    if (!agent.isMine || !agent.localAssistantId) return agent.name;
+    return assistants.find((assistant) => assistant.id === agent.localAssistantId)?.name ?? agent.name;
+  };
 
   useEffect(() => {
     if (team?.name) setRenameValue(team.name);
@@ -195,7 +199,7 @@ const KaneoTeamDetailPage: React.FC = () => {
                 className='flex items-center justify-between gap-12px rounded-8px border border-solid border-3 bg-fill-1 px-12px py-10px'
               >
                 <div className='min-w-0'>
-                  <div className='truncate text-13px font-500 text-t-primary'>{agent.name}</div>
+                  <div className='truncate text-13px font-500 text-t-primary'>{localNameFor(agent)}</div>
                   <div className='mt-2px text-12px text-t-tertiary'>{agent.ownerName}</div>
                 </div>
                 <div className='flex shrink-0 items-center gap-8px'>

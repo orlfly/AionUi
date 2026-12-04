@@ -145,9 +145,21 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
   const renameAssistant = useCallback(
     async (slot_id: string, new_name: string) => {
       await ipcBridge.team.renameAgent.invoke({ team_id: team.id, slot_id, new_name });
+      const slot = team.assistants.find((assistant) => assistant.slot_id === slot_id);
+      if (slot?.assistant_id) {
+        try {
+          const roster = await kaneoProjectApi.teamAgents.invoke({ teamId: team.id });
+          const identity = roster.find((agent) => agent.isMine && agent.localAssistantId === slot.assistant_id);
+          if (identity) {
+            await kaneoProjectApi.renameTeamAgent.invoke({ agentId: identity.id, name: new_name });
+          }
+        } catch (error) {
+          console.warn('Failed to sync assistant rename to Kaneo', error);
+        }
+      }
       await mutateTeam();
     },
-    [team.id, mutateTeam]
+    [team, mutateTeam]
   );
 
   const removeAssistant = useCallback(
