@@ -114,7 +114,7 @@ const TemplateCreateModal: React.FC<TemplateCreateModalProps> = ({
             <span>
               {t('settings.assistantTemplateSkills', {
                 defaultValue: '{{count}} skills',
-                count: template.skills.length,
+                count: template.skills?.length ?? 0,
               })}
             </span>
             {template.role ? <span>· {template.role}</span> : null}

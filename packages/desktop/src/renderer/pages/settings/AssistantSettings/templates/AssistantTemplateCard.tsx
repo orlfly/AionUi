@@ -24,10 +24,10 @@ type AssistantTemplateCardProps = {
 };
 
 const templateName = (template: AssistantTemplate, localeKey: string): string =>
-  template.name_i18n[localeKey] || template.name;
+  template.name_i18n?.[localeKey] || template.name;
 
 const templateDescription = (template: AssistantTemplate, localeKey: string): string =>
-  template.description_i18n[localeKey] || template.description || '';
+  template.description_i18n?.[localeKey] || template.description || '';
 
 const AssistantTemplateCard: React.FC<AssistantTemplateCardProps> = ({
   template,
@@ -79,7 +79,7 @@ const AssistantTemplateCard: React.FC<AssistantTemplateCardProps> = ({
         <span>
           {t('settings.assistantTemplateSkills', {
             defaultValue: '{{count}} skills',
-            count: template.skills.length,
+            count: template.skills?.length ?? 0,
           })}
         </span>
         {template.role ? <span>· {template.role}</span> : null}

@@ -71,6 +71,44 @@ const assistant = (id: string, workspace: string): Assistant =>
   }) as Assistant;
 
 describe('TemplatesPane', () => {
+  it('renders templates whose optional collections are absent from the wire payload', () => {
+    const sparse = {
+      id: 'official:builtin-office',
+      source: 'official',
+      role: null,
+      name: 'Office',
+      description: 'General assistant',
+      avatar: '📎',
+      content: '',
+      sort_order: 1,
+    } as unknown as AssistantTemplate;
+    const controller = {
+      templates: [sparse],
+      instancesByTemplate: new Map(),
+      loading: false,
+      error: null,
+      kaneoError: null,
+      refresh: async () => undefined,
+      createFromTemplate: async () => assistant('one', '/data/one'),
+    } as AssistantTemplatesController;
+
+    render(
+      <TemplatesPane
+        controller={controller}
+        assistants={[]}
+        localeKey='en-US'
+        onOpenInstance={() => undefined}
+        onStartInstanceChat={() => undefined}
+        onToggleInstance={() => undefined}
+        onCreated={() => undefined}
+      />
+    );
+
+    expect(screen.getByTestId('assistant-template-official:builtin-office')).toBeDefined();
+    expect(screen.getByText(/0 skills/)).toBeDefined();
+    expect(screen.getByText(/0 assistants/)).toBeDefined();
+  });
+
   it('groups every assistant created from one template and shows its workspace', () => {
     const instances = [
       assistant('one', '/data/assistant-workspaces/one'),

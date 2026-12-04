@@ -59,10 +59,10 @@ const normalizeKaneoTemplates = (raw: Awaited<ReturnType<typeof kaneoProjectApi.
       description: template.description,
       description_i18n: {},
       avatar: template.avatar,
-      skills: template.skills,
-      prompts: template.prompts,
+      skills: template.skills ?? [],
+      prompts: template.prompts ?? [],
       prompts_i18n: {},
-      content: template.content,
+      content: template.content ?? '',
       sort_order: template.sortOrder,
     }));
   }
@@ -106,10 +106,22 @@ export function useAssistantTemplates(options: {
     setError(null);
     setKaneoError(null);
 
-    const official = await ipcBridge.assistants.templates.invoke({ locale: localeKey }).catch((loadError: unknown) => {
-      setError(describeError(loadError));
-      return [] as AssistantTemplate[];
-    });
+    const official = await ipcBridge.assistants.templates
+      .invoke({ locale: localeKey })
+      .then((loaded) =>
+        loaded.map<AssistantTemplate>((template) => ({
+          ...template,
+          name_i18n: template.name_i18n ?? {},
+          description_i18n: template.description_i18n ?? {},
+          skills: template.skills ?? [],
+          prompts: template.prompts ?? [],
+          prompts_i18n: template.prompts_i18n ?? {},
+        }))
+      )
+      .catch((loadError: unknown) => {
+        setError(describeError(loadError));
+        return [] as AssistantTemplate[];
+      });
 
     let kaneo: AssistantTemplate[] = [];
     try {
@@ -164,12 +176,12 @@ export function useAssistantTemplates(options: {
       let enabledSkills: string[] = [];
       let customSkills: string[] = [];
       if (template.source === 'official') {
-        enabledSkills = template.skills;
+        enabledSkills = template.skills ?? [];
       } else {
         const installed = await ipcBridge.fs.listAvailableSkills.invoke().catch((): Array<{ name: string }> => []);
         const installedNames = new Set(installed.map((skill) => skill.name));
         const importedSkills = await Promise.all(
-          template.skills.map(async (skill) => {
+          (template.skills ?? []).map(async (skill) => {
             const content = configPackage?.skills[skill];
             if (content === undefined) {
               return installedNames.has(`kaneo-${skill}`) ? `kaneo-${skill}` : null;
@@ -189,10 +201,10 @@ export function useAssistantTemplates(options: {
         agent_id: agentId,
         enabled_skills: enabledSkills.length > 0 ? enabledSkills : undefined,
         custom_skill_names: customSkills.length > 0 ? customSkills : undefined,
-        recommended_prompts: template.prompts.length > 0 ? template.prompts : undefined,
+        recommended_prompts: (template.prompts ?? []).length > 0 ? template.prompts : undefined,
       });
 
-      if (template.content.trim()) {
+      if ((template.content ?? '').trim()) {
         await ipcBridge.fs.writeAssistantRule.invoke({
           assistant_id: created.id,
           locale: createOptions.locale,
