@@ -21,7 +21,7 @@ const KaneoTeamDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { teams, mutate: mutateTeams } = useKaneoTeams();
+  const { teams, isLoading: teamsLoading, error: teamsError, mutate: mutateTeams } = useKaneoTeams();
   const { agents, isLoading, mutate: mutateAgents } = useKaneoTeamAgents(id);
   const { teams: localTeams, mutate: mutateLocalTeams } = useTeamList();
   const { assistants } = useTeamAssistantOptions(i18n.language);
@@ -154,7 +154,17 @@ const KaneoTeamDetailPage: React.FC = () => {
     });
   };
 
-  if (isLoading && !team) return <Spin loading />;
+  if ((isLoading || teamsLoading) && !team) return <Spin loading />;
+  if (teamsError && !team) {
+    return (
+      <div className='flex h-full flex-col items-center justify-center gap-12px px-24px'>
+        <Empty description={kaneoErrorMessage(teamsError)} />
+        <Button loading={teamsLoading} onClick={() => void mutateTeams()}>
+          {t('projects.list.retry')}
+        </Button>
+      </div>
+    );
+  }
   if (!team) return <Empty description={t('team.directory.detail.notFound', { defaultValue: 'Team not found' })} />;
 
   return (
@@ -290,7 +300,16 @@ const KaneoTeamDetailPage: React.FC = () => {
               <div className='mt-14px flex flex-col gap-8px'>
                 {invitations.map((invitation) => (
                   <div key={invitation.id} className='flex items-center justify-between gap-8px text-12px'>
-                    <span className='truncate text-t-secondary'>{invitation.inviteeEmail}</span>
+                    <div className='min-w-0'>
+                      <div className='truncate text-t-secondary'>{invitation.inviteeEmail}</div>
+                      <div className='mt-2px text-11px text-t-tertiary'>
+                        {new Date(invitation.createdAt).toLocaleDateString(i18n.language)} ·{' '}
+                        {t('team.directory.invitations.expires', {
+                          date: new Date(invitation.expiresAt).toLocaleDateString(i18n.language),
+                          defaultValue: 'Expires {{date}}',
+                        })}
+                      </div>
+                    </div>
                     <div className='flex shrink-0 items-center gap-6px'>
                       <Tag color='arcoblue'>{invitation.status}</Tag>
                       {invitation.status === 'pending' ? (

@@ -34,8 +34,8 @@
 - [x] 3.10 Add owner-only `GET/POST /api/team/:teamId/invitations` and `DELETE /api/team/:teamId/invitations/:invitationId` with email resolution, self-invite rejection, duplicate rejection, expiry, and cancellation
 - [x] 3.11 Add `GET /api/team/invitations`, `POST /api/team/invitations/:id/accept`, and `POST /api/team/invitations/:id/reject` for the invitee
 - [x] 3.12 Make acceptance transactional: verify pending status and expiry, create or reuse the agent identity, insert the roster row, and mark the invitation accepted with `accepted_agent_id`
-- [ ] 3.13 Register literal routes (`/leave`, `/invitations`, `/active`) before `/:teamId` and add valibot request/response schemas
-- [ ] 3.14 Publish the new operations through the OpenAPI registry and remove stale organization invitation documentation if it is no longer accurate
+- [x] 3.13 Register literal routes (`/leave`, `/invitations`, `/active`) before `/:teamId` and add valibot request/response schemas
+- [x] 3.14 Publish the new operations through the OpenAPI registry and remove stale organization invitation documentation if it is no longer accurate
 
 ## 4. Kaneo project and task binding
 
@@ -89,14 +89,14 @@
 
 ## 9. AionUi team section and page
 
-- [ ] 9.1 Add a `useTeamDirectory` hook that merges the Kaneo team list (authoritative) with local runtime rows by team id
+- [x] 9.1 Add a `useTeamDirectory` hook that merges the Kaneo team list (authoritative) with local runtime rows by team id
 - [ ] 9.2 Remove local-only teams from the merged list and trigger runtime-row cleanup for orphans
 - [ ] 9.3 Update `TeamSiderSection` to show owner/member badges, owner-only rename/delete/archive actions, and a not-started runtime state
 - [ ] 9.4 Update `TeamPage` to gate chat, warmup, send, attach, and run controls on owner role plus a materialized local runtime
 - [x] 9.5 Add a read-only member-team page showing roster and projects with no chat controls
-- [ ] 9.6 Render remote roster members with owner name, no leader eligibility, and no local slot
+- [x] 9.6 Render remote roster members with owner name, no leader eligibility, and no local slot
 - [x] 9.7 Update `TeamCreateModal` to create the Kaneo team, add selected assistants, then materialize the local runtime, with retryable partial-failure handling
-- [ ] 9.8 Allow creating an empty Kaneo team with no assistants and show an add-assistant action instead of chat
+- [x] 9.8 Allow creating an empty Kaneo team with no assistants and show an add-assistant action instead of chat
 - [ ] 9.9 Send rename, archive, delete, add-agent, and remove-agent actions to Kaneo before updating local state
 - [ ] 9.10 Show Kaneo-unavailable errors with a retry action and disable management controls
 
@@ -104,9 +104,9 @@
 
 - [x] 10.1 Add renderer API helpers for invite, list pending, cancel, accept, and reject
 - [x] 10.2 Add a pending-invitation entry with a count badge to the Team section
-- [ ] 10.3 Build the invitee acceptance dialog with a required single-assistant picker and a create-assistant path when none exist
+- [x] 10.3 Build the invitee acceptance dialog with a required single-assistant picker and a create-assistant path when none exist
 - [x] 10.4 Build the reject action and refresh the team list after acceptance or rejection
-- [ ] 10.5 Add an owner invitation manager to team settings showing invitee email, created time, expiry, and cancel
+- [x] 10.5 Add an owner invitation manager to team settings showing invitee email, created time, expiry, and cancel
 - [ ] 10.6 Show invite failures (unknown email, duplicate, self-invite) with actionable messages
 
 ## 11. AionUi Projects and tasks
@@ -114,7 +114,7 @@
 - [x] 11.1 Limit the project team selector to teams with `role === "owner"`
 - [x] 11.2 Add the no-team empty state with a create-team action and disable project creation
 - [x] 11.3 Require a team in `ProjectDialog` and remove the `teams[0]`/`defaultTeamId` fallback
-- [ ] 11.4 Hide or disable project metadata actions for member-role users
+- [x] 11.4 Hide or disable project metadata actions for member-role users
 - [x] 11.5 Change the assignee picker and task type to agent ids and display assistant names plus owner
 - [x] 11.6 Support assigning to remote agents and display the remote owner
 - [x] 11.7 Show an explanation when the user is a member of teams but owns none, so project creation stays disabled
@@ -122,8 +122,8 @@
 ## 12. AionUi assistant lifecycle
 
 - [x] 12.1 Surface the team-leave failure from assistant deletion as a retryable error and leave the assistant in place
-- [ ] 12.2 Sync assistant renames to Kaneo best-effort and show a non-blocking warning on failure
-- [ ] 12.3 Display the current local assistant name for the caller's own roster entries even when the Kaneo name is stale
+- [x] 12.2 Sync assistant renames to Kaneo best-effort and show a non-blocking warning on failure
+- [x] 12.3 Display the current local assistant name for the caller's own roster entries even when the Kaneo name is stale
 - [x] 12.4 Remove the assistant's team slots and stop its team runs after a successful delete
 - [ ] 12.5 Add tests for delete failure, successful delete, rename sync, and leader removal
 

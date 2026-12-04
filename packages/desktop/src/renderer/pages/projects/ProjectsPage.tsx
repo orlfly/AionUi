@@ -44,7 +44,9 @@ const ProjectsPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
 
   const ownedTeams = useMemo(() => teams.filter((team) => team.role === 'owner'), [teams]);
-  const activeTeamId = teamId && ownedTeams.some((team) => team.id === teamId) ? teamId : undefined;
+  const activeTeamId = teamId && teams.some((team) => team.id === teamId) ? teamId : undefined;
+  const activeTeam = activeTeamId ? teams.find((team) => team.id === activeTeamId) : undefined;
+  const canManageProjects = activeTeam?.role === 'owner';
   const {
     projects,
     loading,
@@ -149,7 +151,7 @@ const ProjectsPage: React.FC = () => {
           </div>
         </div>
         <div className='flex flex-wrap items-center gap-8px'>
-          {ownedTeams.length > 0 && (
+          {teams.length > 0 && (
             <Select
               className='w-180px'
               value={activeTeamId}
@@ -160,9 +162,12 @@ const ProjectsPage: React.FC = () => {
                 localStorage.setItem('kaneo.projects.team', value);
               }}
             >
-              {ownedTeams.map((team: KaneoTeam) => (
+              {teams.map((team: KaneoTeam) => (
                 <Select.Option key={team.id} value={team.id}>
                   {team.name}
+                  {team.role === 'owner'
+                    ? ` (${t('team.directory.role.owner', { defaultValue: 'Owner' })})`
+                    : ` (${t('team.directory.role.member', { defaultValue: 'Member' })})`}
                 </Select.Option>
               ))}
             </Select>
@@ -189,7 +194,7 @@ const ProjectsPage: React.FC = () => {
           <Button
             type='primary'
             icon={<Plus size={14} />}
-            disabled={!activeTeamId}
+            disabled={!canManageProjects}
             onClick={() => {
               setEditing(null);
               setDialogVisible(true);
@@ -201,7 +206,7 @@ const ProjectsPage: React.FC = () => {
       </div>
 
       <div className='min-h-0 flex-1 overflow-y-auto px-20px py-20px md:px-32px'>
-        {ownedTeams.length === 0 && !teamsLoading ? (
+        {teams.length === 0 && !teamsLoading ? (
           <div className='mt-60px'>
             <Empty
               description={t('projects.list.noOwnedTeam', {
@@ -240,17 +245,19 @@ const ProjectsPage: React.FC = () => {
               description={search ? t('projects.list.noResults') : t('projects.list.empty')}
               icon={<FolderOpen size={42} />}
             />
-            <div className='mt-16px text-center'>
-              <Button
-                type='primary'
-                onClick={() => {
-                  setEditing(null);
-                  setDialogVisible(true);
-                }}
-              >
-                {t('projects.list.new')}
-              </Button>
-            </div>
+            {canManageProjects ? (
+              <div className='mt-16px text-center'>
+                <Button
+                  type='primary'
+                  onClick={() => {
+                    setEditing(null);
+                    setDialogVisible(true);
+                  }}
+                >
+                  {t('projects.list.new')}
+                </Button>
+              </div>
+            ) : null}
           </div>
         ) : (
           <div className='grid grid-cols-1 gap-12px sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'>
@@ -265,6 +272,7 @@ const ProjectsPage: React.FC = () => {
                 }}
                 onArchive={() => void handleArchive(project)}
                 onDelete={() => handleDelete(project)}
+                canManage={canManageProjects}
               />
             ))}
           </div>
@@ -293,9 +301,10 @@ type ProjectCardProps = {
   onEdit: () => void;
   onArchive: () => void;
   onDelete: () => void;
+  canManage: boolean;
 };
 
-const ProjectCard: React.FC<ProjectCardProps> = ({ project, onOpen, onEdit, onArchive, onDelete }) => {
+const ProjectCard: React.FC<ProjectCardProps> = ({ project, onOpen, onEdit, onArchive, onDelete, canManage }) => {
   const { t } = useTranslation();
   const total = project.statistics?.totalTasks ?? 0;
   const completion = Math.round(project.statistics?.completionPercentage ?? 0);
@@ -318,38 +327,40 @@ const ProjectCard: React.FC<ProjectCardProps> = ({ project, onOpen, onEdit, onAr
           <div className='truncate text-15px font-medium text-t-primary'>{project.name}</div>
           <div className='mt-2px truncate text-12px text-t-secondary'>{project.slug}</div>
         </div>
-        <Dropdown
-          droplist={
-            <Menu
-              onClickMenuItem={(key) => {
-                if (key === 'edit') onEdit();
-                if (key === 'archive') onArchive();
-                if (key === 'delete') onDelete();
-              }}
-            >
-              <Menu.Item key='edit'>
-                <Edit size={14} /> {t('projects.list.edit')}
-              </Menu.Item>
-              <Menu.Item key='archive'>
-                <FolderOpen size={14} />{' '}
-                {project.archivedAt ? t('projects.list.unarchive') : t('projects.list.archive')}
-              </Menu.Item>
-              <Menu.Item key='delete'>
-                <Delete size={14} /> {t('projects.list.delete')}
-              </Menu.Item>
-            </Menu>
-          }
-          trigger='click'
-          position='br'
-        >
-          <Button
-            type='text'
-            size='small'
-            icon={<MoreOne size={16} />}
-            aria-label={t('projects.list.more')}
-            onClick={(event) => event.stopPropagation()}
-          />
-        </Dropdown>
+        {canManage ? (
+          <Dropdown
+            droplist={
+              <Menu
+                onClickMenuItem={(key) => {
+                  if (key === 'edit') onEdit();
+                  if (key === 'archive') onArchive();
+                  if (key === 'delete') onDelete();
+                }}
+              >
+                <Menu.Item key='edit'>
+                  <Edit size={14} /> {t('projects.list.edit')}
+                </Menu.Item>
+                <Menu.Item key='archive'>
+                  <FolderOpen size={14} />{' '}
+                  {project.archivedAt ? t('projects.list.unarchive') : t('projects.list.archive')}
+                </Menu.Item>
+                <Menu.Item key='delete'>
+                  <Delete size={14} /> {t('projects.list.delete')}
+                </Menu.Item>
+              </Menu>
+            }
+            trigger='click'
+            position='br'
+          >
+            <Button
+              type='text'
+              size='small'
+              icon={<MoreOne size={16} />}
+              aria-label={t('projects.list.more')}
+              onClick={(event) => event.stopPropagation()}
+            />
+          </Dropdown>
+        ) : null}
       </div>
 
       <div className='mt-12px line-clamp-2 min-h-36px text-12px leading-18px text-t-secondary'>

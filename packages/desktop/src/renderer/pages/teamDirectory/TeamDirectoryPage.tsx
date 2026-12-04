@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Badge, Button, Empty, Message, Spin, Tabs, Tag } from '@arco-design/web-react';
+import { Badge, Button, Empty, Input, Message, Modal, Spin, Tabs, Tag } from '@arco-design/web-react';
 import { Peoples, Plus } from '@icon-park/react';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import type { KaneoTeam } from '@/common/types/kaneoProjects';
 import { useTeamList } from '@renderer/pages/team/hooks/useTeamList';
 import TeamCreateModal from '@renderer/pages/team/components/TeamCreateModal';
+import { kaneoErrorMessage, kaneoProjectApi } from '@renderer/services/kaneoProject/api';
 import { useKaneoInvitations, useKaneoTeams } from './hooks/useKaneoTeams';
 import InvitationInbox from './InvitationInbox';
 
@@ -22,6 +23,9 @@ const TeamDirectoryPage: React.FC = () => {
   const { invitations, mutate: mutateInvitations } = useKaneoInvitations();
   const { teams: localTeams, mutate: mutateLocalTeams } = useTeamList();
   const [materializeTeam, setMaterializeTeam] = useState<KaneoTeam | null>(null);
+  const [createVisible, setCreateVisible] = useState(false);
+  const [createName, setCreateName] = useState('');
+  const [creating, setCreating] = useState(false);
 
   const localById = useMemo(() => new Map(localTeams.map((team) => [team.id, team])), [localTeams]);
   const pendingInvitations = invitations.filter((invitation) => invitation.status === 'pending');
@@ -39,20 +43,49 @@ const TeamDirectoryPage: React.FC = () => {
     navigate(`/team-directory/${team.id}`);
   };
 
+  const handleCreate = async () => {
+    if (!createName.trim()) {
+      Message.warning(t('team.create.nameRequired'));
+      return;
+    }
+    setCreating(true);
+    try {
+      const created = await kaneoProjectApi.createTeam.invoke({ name: createName.trim() });
+      setCreateVisible(false);
+      setCreateName('');
+      await mutate();
+      navigate(`/team-directory/${created.id}`);
+    } catch (error) {
+      Message.error(kaneoErrorMessage(error) || t('team.create.error'));
+    } finally {
+      setCreating(false);
+    }
+  };
+
   return (
     <div className='flex h-full min-h-0 flex-col overflow-auto bg-1 px-24px py-20px'>
-      <div className='mb-16px flex items-center gap-10px'>
-        <Peoples theme='outline' size='22' fill='currentColor' />
-        <div className='text-20px font-600 text-t-primary'>{t('team.directory.title', { defaultValue: 'Teams' })}</div>
+      <div className='mb-16px flex items-center justify-between gap-10px'>
+        <div className='flex items-center gap-10px'>
+          <Peoples theme='outline' size='22' fill='currentColor' />
+          <div className='text-20px font-600 text-t-primary'>
+            {t('team.directory.title', { defaultValue: 'Teams' })}
+          </div>
+        </div>
+        <Button type='primary' icon={<Plus theme='outline' size='12' />} onClick={() => setCreateVisible(true)}>
+          {t('team.create.title')}
+        </Button>
       </div>
       <Tabs defaultActiveTab='teams'>
         <Tabs.TabPane key='teams' title={t('team.directory.tab.teams', { defaultValue: 'All teams' })}>
           {isLoading ? (
             <Spin loading />
           ) : teams.length === 0 ? (
-            <Empty
-              description={t('team.directory.empty', { defaultValue: 'No team yet. Create one from the sidebar.' })}
-            />
+            <div className='flex flex-col items-center gap-12px'>
+              <Empty description={t('team.directory.empty', { defaultValue: 'No team yet.' })} />
+              <Button type='primary' icon={<Plus theme='outline' size='12' />} onClick={() => setCreateVisible(true)}>
+                {t('team.create.title')}
+              </Button>
+            </div>
           ) : (
             <div className='grid grid-cols-1 gap-12px md:grid-cols-2 xl:grid-cols-3'>
               {teams.map((team) => {
@@ -138,6 +171,25 @@ const TeamDirectoryPage: React.FC = () => {
           navigate(`/team/${team.id}`);
         }}
       />
+      <Modal
+        visible={createVisible}
+        title={t('team.create.title')}
+        confirmLoading={creating}
+        onOk={() => void handleCreate()}
+        onCancel={() => {
+          setCreateVisible(false);
+          setCreateName('');
+        }}
+        okText={t('team.create.confirm')}
+      >
+        <Input
+          autoFocus
+          value={createName}
+          onChange={setCreateName}
+          placeholder={t('team.create.namePlaceholder')}
+          onPressEnter={() => void handleCreate()}
+        />
+      </Modal>
     </div>
   );
 };
