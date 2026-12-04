@@ -61,19 +61,19 @@ Configuration lives in a main-process file under `userData` (mode `0600`). The d
 
 A new `kaneo_links` table will store one row per AionUi user:
 
-| Column | Purpose |
-| --- | --- |
-| `user_id` | AionUi user id (primary key) |
-| `kaneo_user_id` | Kaneo user id |
-| `kaneo_username` | Deterministic Kaneo username |
-| `kaneo_email` | Deterministic Kaneo email |
-| `team_id` | Default/personal team id |
-| `api_key_id` | Kaneo API key id for revocation |
-| `api_key_ciphertext` | Encrypted API key |
-| `status` | `linked`, `needs_reauth`, or `error` |
-| `warning` | Non-blocking warning such as default admin password |
-| `last_error` | Last stable error code |
-| `created_at`, `updated_at` | Timestamps |
+| Column                     | Purpose                                             |
+| -------------------------- | --------------------------------------------------- |
+| `user_id`                  | AionUi user id (primary key)                        |
+| `kaneo_user_id`            | Kaneo user id                                       |
+| `kaneo_username`           | Deterministic Kaneo username                        |
+| `kaneo_email`              | Deterministic Kaneo email                           |
+| `team_id`                  | Default/personal team id                            |
+| `api_key_id`               | Kaneo API key id for revocation                     |
+| `api_key_ciphertext`       | Encrypted API key                                   |
+| `status`                   | `linked`, `needs_reauth`, or `error`                |
+| `warning`                  | Non-blocking warning such as default admin password |
+| `last_error`               | Last stable error code                              |
+| `created_at`, `updated_at` | Timestamps                                          |
 
 Provisioning sequence for an unlinked user:
 
@@ -100,34 +100,34 @@ A new AionCore crate (`aionui-kaneo`) will own the Kaneo client, link store, pro
 
 The proxy is an explicit allowlist, not a wildcard. Representative mapping:
 
-| AionCore route | Kaneo operation |
-| --- | --- |
-| `GET /api/kaneo/status` | `GET /instance/status` plus link state |
-| `GET /api/kaneo/link` | local link state |
-| `POST /api/kaneo/link` | auto-provision |
-| `POST /api/kaneo/link/manual` | sign in and issue key |
-| `DELETE /api/kaneo/link` | revoke and delete |
-| `GET /api/kaneo/teams` | `GET /team` |
-| `GET /api/kaneo/projects` | `GET /project` |
-| `POST /api/kaneo/projects` | `POST /project` |
-| `GET /api/kaneo/projects/{id}` | `GET /project/{id}` |
-| `PATCH /api/kaneo/projects/{id}` | `PUT /project/{id}` (merge current) |
-| `POST /api/kaneo/projects/{id}/archive` | `PUT /project/{id}/archive` |
-| `POST /api/kaneo/projects/{id}/unarchive` | `PUT /project/{id}/unarchive` |
-| `DELETE /api/kaneo/projects/{id}` | `DELETE /project/{id}` |
-| `GET /api/kaneo/projects/{id}/board` | `GET /task/tasks/{projectId}` |
-| `GET /api/kaneo/projects/{id}/tasks` | `GET /task/tasks/{projectId}` with filters |
-| `POST /api/kaneo/projects/{id}/tasks` | `POST /task/{projectId}` |
-| `GET /api/kaneo/tasks/{id}` | `GET /task/{id}` |
-| `PATCH /api/kaneo/tasks/{id}` | field endpoints or merged `PUT /task/{id}` |
-| `POST /api/kaneo/tasks/{id}/move` | `PUT /task/move/{id}` |
-| `DELETE /api/kaneo/tasks/{id}` | `DELETE /task/{id}` |
-| `GET/POST /api/kaneo/tasks/{id}/comments` | `GET/POST /comment/{taskId}` |
-| `GET /api/kaneo/projects/{id}/columns` | `GET /column/{projectId}` |
-| `GET /api/kaneo/teams/{id}/members` | `GET /team/{teamId}/members` |
-| `GET /api/kaneo/projects/{id}/activity` | `GET /activity/{taskId}` per task or project aggregation |
-| `GET/PATCH /api/kaneo/notifications` | `/notification*` |
-| `GET/POST /api/kaneo/tasks/{id}/time-entries` | `/time-entry*` |
+| AionCore route                                | Kaneo operation                                          |
+| --------------------------------------------- | -------------------------------------------------------- |
+| `GET /api/kaneo/status`                       | `GET /instance/status` plus link state                   |
+| `GET /api/kaneo/link`                         | local link state                                         |
+| `POST /api/kaneo/link`                        | auto-provision                                           |
+| `POST /api/kaneo/link/manual`                 | sign in and issue key                                    |
+| `DELETE /api/kaneo/link`                      | revoke and delete                                        |
+| `GET /api/kaneo/teams`                        | `GET /team`                                              |
+| `GET /api/kaneo/projects`                     | `GET /project`                                           |
+| `POST /api/kaneo/projects`                    | `POST /project`                                          |
+| `GET /api/kaneo/projects/{id}`                | `GET /project/{id}`                                      |
+| `PATCH /api/kaneo/projects/{id}`              | `PUT /project/{id}` (merge current)                      |
+| `POST /api/kaneo/projects/{id}/archive`       | `PUT /project/{id}/archive`                              |
+| `POST /api/kaneo/projects/{id}/unarchive`     | `PUT /project/{id}/unarchive`                            |
+| `DELETE /api/kaneo/projects/{id}`             | `DELETE /project/{id}`                                   |
+| `GET /api/kaneo/projects/{id}/board`          | `GET /task/tasks/{projectId}`                            |
+| `GET /api/kaneo/projects/{id}/tasks`          | `GET /task/tasks/{projectId}` with filters               |
+| `POST /api/kaneo/projects/{id}/tasks`         | `POST /task/{projectId}`                                 |
+| `GET /api/kaneo/tasks/{id}`                   | `GET /task/{id}`                                         |
+| `PATCH /api/kaneo/tasks/{id}`                 | field endpoints or merged `PUT /task/{id}`               |
+| `POST /api/kaneo/tasks/{id}/move`             | `PUT /task/move/{id}`                                    |
+| `DELETE /api/kaneo/tasks/{id}`                | `DELETE /task/{id}`                                      |
+| `GET/POST /api/kaneo/tasks/{id}/comments`     | `GET/POST /comment/{taskId}`                             |
+| `GET /api/kaneo/projects/{id}/columns`        | `GET /column/{projectId}`                                |
+| `GET /api/kaneo/teams/{id}/members`           | `GET /team/{teamId}/members`                             |
+| `GET /api/kaneo/projects/{id}/activity`       | `GET /activity/{taskId}` per task or project aggregation |
+| `GET/PATCH /api/kaneo/notifications`          | `/notification*`                                         |
+| `GET/POST /api/kaneo/tasks/{id}/time-entries` | `/time-entry*`                                           |
 
 Field updates use Kaneo's dedicated field endpoints where they exist (status, priority, assignee, due date, title, description). For fields without a dedicated endpoint (for example `startDate`), AionCore fetches the current task, merges the patch, and sends the full update, so concurrent fields are not clobbered by stale client payloads.
 

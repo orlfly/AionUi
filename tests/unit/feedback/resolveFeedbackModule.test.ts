@@ -18,6 +18,8 @@ describe('resolveFeedbackModule', () => {
   it.each([
     ['/conversation/abc-123', 'conversation-session'],
     ['/team/team-1', 'agent-team'],
+    ['/team-directory', 'agent-team'],
+    ['/team-directory/team-1', 'agent-team'],
     ['/scheduled', 'scheduled-task'],
     ['/scheduled/job-42', 'scheduled-task'],
     ['/assistants', 'assistant-preset'],

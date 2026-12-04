@@ -30,7 +30,7 @@ import { EMPTY_TASK_FILTERS, buildBoardQuery, filterTasks, loadTaskFilters, save
 
 type ViewMode = 'board' | 'list' | 'calendar' | 'timeline';
 
-const VIEWS: ViewMode[] = ['board', 'list', 'calendar', 'timeline'];
+const VIEWS = new Set<ViewMode>(['board', 'list', 'calendar', 'timeline']);
 
 const ProjectWorkspacePage: React.FC = () => {
   const { t } = useTranslation();
@@ -45,11 +45,7 @@ const ProjectWorkspacePage: React.FC = () => {
       ? null
       : (localStorage.getItem(`kaneo.projects.view.${projectId}`) as ViewMode | null);
   const view: ViewMode =
-    rawView && VIEWS.includes(rawView)
-      ? rawView
-      : storedView && VIEWS.includes(storedView)
-        ? storedView
-        : 'board';
+    rawView && VIEWS.has(rawView) ? rawView : storedView && VIEWS.has(storedView) ? storedView : 'board';
   const [filters, setFilters] = useState<KaneoTaskFilters>(() => loadTaskFilters(projectId));
   const [newTaskDueDate, setNewTaskDueDate] = useState<string | undefined>(undefined);
   const boardQuery = useMemo(() => buildBoardQuery(filters), [filters]);

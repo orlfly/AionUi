@@ -348,14 +348,16 @@ export function httpGet<Data, Params = undefined>(
 
 export function httpPost<Data, Params = undefined>(
   path: string | ((params: Params) => string),
-  mapBody?: (params: Params) => unknown
+  mapBody?: (params: Params) => unknown,
+  mapHeaders?: (params: Params) => Record<string, string> | undefined
 ): ProviderLike<Data, Params> {
   return {
     provider: () => {},
     invoke: (async (params?: Params) => {
       const resolvedPath = typeof path === 'function' ? path(params!) : path;
       const body = mapBody ? mapBody(params!) : params;
-      return httpRequest<Data>('POST', resolvedPath, body);
+      const headers = mapHeaders ? mapHeaders(params!) : undefined;
+      return httpRequest<Data>('POST', resolvedPath, body, headers ? { headers } : undefined);
     }) as ProviderLike<Data, Params>['invoke'],
   };
 }

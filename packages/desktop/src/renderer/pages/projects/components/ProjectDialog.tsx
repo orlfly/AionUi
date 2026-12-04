@@ -55,7 +55,7 @@ const ProjectDialog: React.FC<ProjectDialogProps> = ({
       form.resetFields();
       form.setFieldsValue({
         icon: '📋',
-        teamId: defaultTeamId ?? teams[0]?.id,
+        teamId: defaultTeamId ?? undefined,
       });
     }
   }, [visible, project, defaultTeamId, teams, form]);

@@ -2,58 +2,37 @@ import { and, eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db, { schema } from "../database";
 
-const NOT_ASSIGNABLE = "Assignee is not a member of this team";
+const NOT_ASSIGNABLE = "Assignee must be an agent on the project team";
 
-export async function filterAssignableUsers(
-  userIds: string[],
+export async function filterAssignableAgents(
+  agentIds: string[],
   teamId: string,
 ): Promise<Set<string>> {
-  if (userIds.length === 0) {
+  if (agentIds.length === 0) {
     return new Set();
   }
 
   const memberships = await db
-    .select({ userId: schema.teamMemberTable.userId })
-    .from(schema.teamMemberTable)
+    .select({ agentId: schema.teamAgentTable.agentId })
+    .from(schema.teamAgentTable)
     .where(
       and(
-        inArray(schema.teamMemberTable.userId, userIds),
-        eq(schema.teamMemberTable.teamId, teamId),
+        inArray(schema.teamAgentTable.agentId, agentIds),
+        eq(schema.teamAgentTable.teamId, teamId),
       ),
     );
 
-  const assignable = new Set(memberships.map((row) => row.userId));
-  const remaining = userIds.filter((id) => !assignable.has(id));
-
-  if (remaining.length === 0) {
-    return assignable;
-  }
-
-  const admins = await db
-    .select({ id: schema.userTable.id })
-    .from(schema.userTable)
-    .where(
-      and(
-        inArray(schema.userTable.id, remaining),
-        eq(schema.userTable.role, "admin"),
-      ),
-    );
-
-  for (const admin of admins) {
-    assignable.add(admin.id);
-  }
-
-  return assignable;
+  return new Set(memberships.map((row) => row.agentId));
 }
 
-export async function assertAssignableUser(
-  userId: string,
+export async function assertAssignableAgent(
+  agentId: string,
   teamId: string,
 ): Promise<void> {
-  const assignable = await filterAssignableUsers([userId], teamId);
+  const assignable = await filterAssignableAgents([agentId], teamId);
 
-  if (!assignable.has(userId)) {
-    throw new HTTPException(403, { message: NOT_ASSIGNABLE });
+  if (!assignable.has(agentId)) {
+    throw new HTTPException(400, { message: NOT_ASSIGNABLE });
   }
 }
 

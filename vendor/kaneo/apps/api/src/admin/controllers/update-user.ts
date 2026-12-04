@@ -1,6 +1,6 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import db from "../../database";
-import { teamMemberTable, userTable } from "../../database/schema";
+import { userTable } from "../../database/schema";
 
 export type UpdateUserInput = {
   name?: string;
@@ -45,35 +45,7 @@ export async function updateUser(userId: string, input: UpdateUserInput) {
     await db.update(userTable).set(patch).where(eq(userTable.id, userId));
   }
 
-  // (Re)assign workspace membership with a role.
-  if (input.teamId) {
-    const existing = await db
-      .select({ id: teamMemberTable.id })
-      .from(teamMemberTable)
-      .where(
-        and(
-          eq(teamMemberTable.teamId, input.teamId),
-          eq(teamMemberTable.userId, userId),
-        ),
-      )
-      .limit(1);
-    const existingId = existing[0]?.id;
-    if (existingId) {
-      await db
-        .update(teamMemberTable)
-        .set({ role: input.teamRole || "member" })
-        .where(eq(teamMemberTable.id, existingId));
-    } else {
-      await db.insert(teamMemberTable).values({
-        id: crypto.randomUUID(),
-        teamId: input.teamId,
-        userId,
-        role: input.teamRole || "member",
-        joinedAt: new Date(),
-      });
-    }
-  }
-
+  // Team membership is assistant-based and managed by the team owner.
   return { id: userId };
 }
 

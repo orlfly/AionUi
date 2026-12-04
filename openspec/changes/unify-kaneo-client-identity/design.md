@@ -199,21 +199,21 @@ Conversations that referenced deleted assistants remain in the database but are 
 
 ## API Surface
 
-| Method | Path | Auth | Purpose |
-| --- | --- | --- | --- |
-| POST | `/api/auth/kaneo/login` | none | Authenticate against local/external Kaneo and create the AionCore session |
-| POST | `/api/auth/kaneo/register` | none, local first-run only | Create the first local Kaneo administrator |
-| GET | `/api/auth/kaneo/session` | AionCore session | Return mapped user, service mode, base URL, and readiness |
-| POST | `/api/auth/kaneo/logout` | AionCore session | Clear AionCore and Kaneo sessions and revoke agent tokens |
-| POST | `/api/kaneo/agent/sessions` | AionCore session | Mint a project-scoped access token and refresh credential |
-| POST | `/api/kaneo/agent/refresh` | agent refresh credential | Rotate the refresh credential and return a new access token |
-| GET | `/api/kaneo/agent/roles` | AionCore session | List roles available to the signed-in user |
-| GET | `/api/kaneo/agent/bootstrap` | AionCore session | Return the project manifest through the session |
-| GET | `/api/kaneo/agent/templates` | AionCore session | Return legacy role templates |
-| GET | `/api/kaneo/agent/config-package` | AionCore session | Return the role config package |
-| POST | `/api/kaneo/service/local/start` | local IPC only | Start the bundled runtime before login |
-| GET | `/api/kaneo/service/status` | none | Report local/external readiness for the login screen |
-| POST | `/api/kaneo/service/reset` | local session + confirmation | Remove the local data directory |
+| Method | Path                              | Auth                         | Purpose                                                                   |
+| ------ | --------------------------------- | ---------------------------- | ------------------------------------------------------------------------- |
+| POST   | `/api/auth/kaneo/login`           | none                         | Authenticate against local/external Kaneo and create the AionCore session |
+| POST   | `/api/auth/kaneo/register`        | none, local first-run only   | Create the first local Kaneo administrator                                |
+| GET    | `/api/auth/kaneo/session`         | AionCore session             | Return mapped user, service mode, base URL, and readiness                 |
+| POST   | `/api/auth/kaneo/logout`          | AionCore session             | Clear AionCore and Kaneo sessions and revoke agent tokens                 |
+| POST   | `/api/kaneo/agent/sessions`       | AionCore session             | Mint a project-scoped access token and refresh credential                 |
+| POST   | `/api/kaneo/agent/refresh`        | agent refresh credential     | Rotate the refresh credential and return a new access token               |
+| GET    | `/api/kaneo/agent/roles`          | AionCore session             | List roles available to the signed-in user                                |
+| GET    | `/api/kaneo/agent/bootstrap`      | AionCore session             | Return the project manifest through the session                           |
+| GET    | `/api/kaneo/agent/templates`      | AionCore session             | Return legacy role templates                                              |
+| GET    | `/api/kaneo/agent/config-package` | AionCore session             | Return the role config package                                            |
+| POST   | `/api/kaneo/service/local/start`  | local IPC only               | Start the bundled runtime before login                                    |
+| GET    | `/api/kaneo/service/status`       | none                         | Report local/external readiness for the login screen                      |
+| POST   | `/api/kaneo/service/reset`        | local session + confirmation | Remove the local data directory                                           |
 
 The existing `/api/kaneo/*` project routes remain, but resolve their credential from `kaneo_sessions`.
 

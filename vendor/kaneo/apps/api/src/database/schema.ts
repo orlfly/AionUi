@@ -148,12 +148,52 @@ export const teamTable = pgTable("team", {
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
   description: text("description"),
+  ownerUserId: text("owner_user_id")
+    .notNull()
+    .references(() => userTable.id, {
+      onDelete: "cascade",
+      onUpdate: "cascade",
+    }),
   archivedAt: timestamp("archived_at", { mode: "date" }),
   createdAt: timestamp("created_at", { mode: "date" }).notNull(),
-});
+}, (table) => [index("team_ownerUserId_idx").on(table.ownerUserId)]);
 
-export const teamMemberTable = pgTable(
-  "team_member",
+// Identity only: an AionUi assistant stays local, and Kaneo records just
+// enough to put it on a team roster.
+export const agentTable = pgTable(
+  "agent",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    ownerUserId: text("owner_user_id")
+      .notNull()
+      .references(() => userTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    localAssistantId: text("local_assistant_id").notNull(),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" })
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    unique("agent_owner_assistant_unique").on(
+      table.ownerUserId,
+      table.localAssistantId,
+    ),
+    index("agent_ownerUserId_idx").on(table.ownerUserId),
+    index("agent_localAssistantId_idx").on(table.localAssistantId),
+  ],
+);
+
+export const teamAgentTable = pgTable(
+  "team_agent",
   {
     id: text("id")
       .$defaultFn(() => createId())
@@ -162,19 +202,72 @@ export const teamMemberTable = pgTable(
       .notNull()
       .references(() => teamTable.id, {
         onDelete: "cascade",
+        onUpdate: "cascade",
       }),
-    userId: text("user_id")
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agentTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    addedByUserId: text("added_by_user_id")
       .notNull()
       .references(() => userTable.id, {
         onDelete: "cascade",
+        onUpdate: "cascade",
       }),
-    role: text("role").default("member").notNull(),
     joinedAt: timestamp("joined_at", { mode: "date" }).notNull(),
   },
   (table) => [
-    index("team_member_teamId_idx").on(table.teamId),
-    index("team_member_userId_idx").on(table.userId),
-    unique("team_member_team_user_unique").on(table.teamId, table.userId),
+    unique("team_agent_team_agent_unique").on(table.teamId, table.agentId),
+    index("team_agent_teamId_idx").on(table.teamId),
+    index("team_agent_agentId_idx").on(table.agentId),
+  ],
+);
+
+export const teamInvitationTable = pgTable(
+  "team_invitation",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    teamId: text("team_id")
+      .notNull()
+      .references(() => teamTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    inviterUserId: text("inviter_user_id")
+      .notNull()
+      .references(() => userTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    inviteeUserId: text("invitee_user_id")
+      .notNull()
+      .references(() => userTable.id, {
+        onDelete: "cascade",
+        onUpdate: "cascade",
+      }),
+    inviteeEmail: text("invitee_email").notNull(),
+    status: text("status").default("pending").notNull(),
+    acceptedAgentId: text("accepted_agent_id").references(() => agentTable.id, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .defaultNow()
+      .notNull(),
+    expiresAt: timestamp("expires_at", { mode: "date" }).notNull(),
+    respondedAt: timestamp("responded_at", { mode: "date" }),
+  },
+  (table) => [
+    index("team_invitation_teamId_idx").on(table.teamId),
+    index("team_invitation_inviteeUserId_idx").on(table.inviteeUserId),
+    index("team_invitation_status_idx").on(table.status),
+    uniqueIndex("team_invitation_pending_unique")
+      .on(table.teamId, table.inviteeUserId)
+      .where(sql`${table.status} = 'pending'`),
   ],
 );
 
@@ -298,7 +391,7 @@ export const taskTable = pgTable(
       }),
     position: integer("position").default(0),
     number: integer("number").default(1),
-    userId: text("assignee_id").references(() => userTable.id, {
+    userId: text("assignee_agent_id").references(() => agentTable.id, {
       onDelete: "set null",
       onUpdate: "cascade",
     }),
@@ -330,7 +423,7 @@ export const taskTable = pgTable(
   (table) => [
     index("task_projectId_idx").on(table.projectId),
     index("task_dueDate_idx").on(table.dueDate),
-    index("task_assigneeId_idx").on(table.userId),
+    index("task_assigneeAgentId_idx").on(table.userId),
     index("task_columnId_idx").on(table.columnId),
     index("task_claimedBy_idx").on(table.claimedBy),
     index("task_reviewClaimedBy_idx").on(table.reviewClaimedBy),
@@ -957,7 +1050,6 @@ export const session = sessionTable;
 export const account = accountTable;
 export const verification = verificationTable;
 export const team = teamTable;
-export const teamMember = teamMemberTable;
 export const apikey = apikeyTable;
 export const deviceCode = deviceCodeTable;
 
@@ -987,7 +1079,6 @@ export const chatConfig = chatConfigTable;
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),
-  teamMembers: many(teamMember),
 }));
 
 export const sessionRelations = relations(session, ({ one }) => ({
@@ -1005,19 +1096,7 @@ export const accountRelations = relations(account, ({ one }) => ({
 }));
 
 export const teamRelations = relations(team, ({ many }) => ({
-  teamMembers: many(teamMember),
   projects: many(projectTable),
-}));
-
-export const teamMemberRelations = relations(teamMember, ({ one }) => ({
-  team: one(team, {
-    fields: [teamMember.teamId],
-    references: [team.id],
-  }),
-  user: one(user, {
-    fields: [teamMember.userId],
-    references: [user.id],
-  }),
 }));
 
 export const chatMessageRelations = relations(chatMessage, ({ one }) => ({

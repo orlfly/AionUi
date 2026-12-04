@@ -1,11 +1,11 @@
 import { and, between, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import db from "../database";
 import {
+  agentTable,
   columnTable,
   projectTable,
   taskReminderSentTable,
   taskTable,
-  teamMemberTable,
   userNotificationPreferenceTable,
 } from "../database/schema";
 import createNotification from "../notification/controllers/create-notification";
@@ -43,7 +43,8 @@ async function getTasksNeedingReminder(
     .select({
       id: taskTable.id,
       title: taskTable.title,
-      userId: taskTable.userId,
+      userId: agentTable.ownerUserId,
+      taskAssigneeId: taskTable.userId,
       dueDate: taskTable.dueDate,
       projectId: taskTable.projectId,
       leadTimeMinutes:
@@ -51,17 +52,11 @@ async function getTasksNeedingReminder(
     })
     .from(taskTable)
     .innerJoin(projectTable, eq(projectTable.id, taskTable.projectId))
-    .innerJoin(
-      teamMemberTable,
-      and(
-        eq(teamMemberTable.teamId, projectTable.teamId),
-        eq(teamMemberTable.userId, taskTable.userId),
-      ),
-    )
+    .innerJoin(agentTable, eq(agentTable.id, taskTable.userId))
     .leftJoin(columnTable, eq(taskTable.columnId, columnTable.id))
     .leftJoin(
       userNotificationPreferenceTable,
-      eq(userNotificationPreferenceTable.userId, taskTable.userId),
+      eq(userNotificationPreferenceTable.userId, agentTable.ownerUserId),
     )
     .leftJoin(
       taskReminderSentTable,

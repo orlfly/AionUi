@@ -30,6 +30,8 @@ export type ICreateTeamParams = {
   workspace: string;
   workspace_mode: WorkspaceMode;
   agents: TeamAssistantInput[];
+  /** Kaneo team id; when set the local runtime reuses it as its primary key. */
+  kaneo_team_id?: string;
 };
 
 export type IAddTeamAssistantParams = {

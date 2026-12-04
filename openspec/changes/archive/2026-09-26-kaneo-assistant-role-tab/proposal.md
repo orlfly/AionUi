@@ -15,9 +15,11 @@ Kaneo-backed assistants are currently created through a detached "Import from Ka
 ## Capabilities
 
 ### New Capabilities
+
 - `kaneo-assistant-create-tab`: The dedicated Kaneo tab on the assistants home page: role/project listing from Kaneo, API-key entry, role→project binding, explicit role selection, assistant instances grouped under their role, and assistant instance creation.
 
 ### Modified Capabilities
+
 - `kaneo-assistant-workspace`: Assistant instance creation moves from the import modal into the create-flow Kaneo tab; per-project per-role workspace allocation and guidance preselection requirements carry over unchanged but now mutate through the create tab.
 - `kaneo-credential-storage`: Storage/rotation events now originate from the create-flow Kaneo tab instead of the import modal (same PUT-once API contract); the old modal-only entry requirement is retired.
 

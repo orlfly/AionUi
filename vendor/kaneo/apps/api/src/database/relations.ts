@@ -1,6 +1,7 @@
 import { relations } from "drizzle-orm";
 import {
   accountTable,
+  agentTable,
   activityTable,
   apikeyTable,
   assetTable,
@@ -19,7 +20,8 @@ import {
   taskRelationTable,
   taskReminderSentTable,
   taskTable,
-  teamMemberTable,
+  teamAgentTable,
+  teamInvitationTable,
   teamTable,
   timeEntryTable,
   userNotificationPreferenceTable,
@@ -33,8 +35,9 @@ import {
 export const userTableRelations = relations(userTable, ({ many, one }) => ({
   sessions: many(sessionTable),
   accounts: many(accountTable),
-  teamMembers: many(teamMemberTable),
-  assignedTasks: many(taskTable),
+  agents: many(agentTable),
+  addedTeamAgents: many(teamAgentTable),
+  sentTeamInvitations: many(teamInvitationTable),
   timeEntries: many(timeEntryTable),
   activities: many(activityTable),
   comments: many(commentTable),
@@ -64,22 +67,58 @@ export const verificationTableRelations = relations(
   () => ({}),
 );
 
-export const teamTableRelations = relations(teamTable, ({ many }) => ({
-  members: many(teamMemberTable),
+export const teamTableRelations = relations(teamTable, ({ many, one }) => ({
+  owner: one(userTable, {
+    fields: [teamTable.ownerUserId],
+    references: [userTable.id],
+  }),
+  agents: many(teamAgentTable),
+  invitations: many(teamInvitationTable),
   projects: many(projectTable),
   assets: many(assetTable),
   notificationTeamRules: many(userNotificationTeamRuleTable),
 }));
 
-export const teamMemberTableRelations = relations(
-  teamMemberTable,
+export const agentTableRelations = relations(agentTable, ({ one, many }) => ({
+  owner: one(userTable, {
+    fields: [agentTable.ownerUserId],
+    references: [userTable.id],
+  }),
+  teamMemberships: many(teamAgentTable),
+  assignedTasks: many(taskTable),
+}));
+
+export const teamAgentTableRelations = relations(
+  teamAgentTable,
   ({ one }) => ({
     team: one(teamTable, {
-      fields: [teamMemberTable.teamId],
+      fields: [teamAgentTable.teamId],
       references: [teamTable.id],
     }),
-    user: one(userTable, {
-      fields: [teamMemberTable.userId],
+    agent: one(agentTable, {
+      fields: [teamAgentTable.agentId],
+      references: [agentTable.id],
+    }),
+    addedBy: one(userTable, {
+      fields: [teamAgentTable.addedByUserId],
+      references: [userTable.id],
+    }),
+  }),
+);
+
+export const teamInvitationTableRelations = relations(
+  teamInvitationTable,
+  ({ one }) => ({
+    team: one(teamTable, {
+      fields: [teamInvitationTable.teamId],
+      references: [teamTable.id],
+    }),
+    inviter: one(userTable, {
+      fields: [teamInvitationTable.inviterUserId],
+      references: [userTable.id],
+    }),
+    invitee: one(userTable, {
+      fields: [teamInvitationTable.inviteeUserId],
       references: [userTable.id],
     }),
   }),
@@ -131,9 +170,9 @@ export const taskTableRelations = relations(taskTable, ({ one, many }) => ({
     fields: [taskTable.projectId],
     references: [projectTable.id],
   }),
-  assignee: one(userTable, {
+  assignee: one(agentTable, {
     fields: [taskTable.userId],
-    references: [userTable.id],
+    references: [agentTable.id],
   }),
   column: one(columnTable, {
     fields: [taskTable.columnId],

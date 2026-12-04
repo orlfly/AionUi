@@ -33,6 +33,10 @@
     "unreachableHint": "Kaneo API'sine ulaşılamıyor. Yerel Kaneo hizmetini başlatın veya KANEO_API_URL değerini güncelleyin."
   },
   "list": {
+    "selectTeam": "Select a team",
+    "selectTeamHint": "Select a team to view its projects.",
+    "noOwnedTeam": "Create a team before creating a project. Only team owners can create projects.",
+    "manageTeams": "Manage teams",
     "saved": "Proje kaydedildi",
     "deleteTitle": "Projeyi sil",
     "deleteConfirm": "\"{{name}}\" silinsin mi? Bu işlem projeyi ve görevlerini Kaneo'dan kalıcı olarak kaldırır.",

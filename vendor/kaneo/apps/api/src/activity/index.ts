@@ -1,4 +1,7 @@
+import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import db from "../database";
+import { agentTable } from "../database/schema";
 import { subscribeToEvent } from "../events";
 import {
   apiRouter,
@@ -333,6 +336,11 @@ subscribeToEvent<{
   type: string;
   agentKeyId?: string;
 }>("task.assignee_changed", async (data) => {
+  const [agent] = await db
+    .select({ ownerUserId: agentTable.ownerUserId })
+    .from(agentTable)
+    .where(eq(agentTable.id, data.newAssigneeId))
+    .limit(1);
   await createActivity(
     data.taskId,
     data.type,
@@ -341,7 +349,7 @@ subscribeToEvent<{
     {
       newAssigneeId: data.newAssigneeId,
       newAssignee: data.newAssignee,
-      isSelfAssigned: data.userId === data.newAssigneeId,
+      isSelfAssigned: agent?.ownerUserId === data.userId,
     },
     data.agentKeyId,
   );

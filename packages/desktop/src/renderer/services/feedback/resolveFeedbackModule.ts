@@ -18,6 +18,7 @@ import type { FeedbackModuleTag } from '@/common/types/feedbackDiagnostics';
  */
 const ROUTE_MODULE_MAP: ReadonlyArray<readonly [prefix: string, tag: FeedbackModuleTag]> = [
   ['/conversation', 'conversation-session'],
+  ['/team-directory', 'agent-team'],
   ['/team', 'agent-team'],
   ['/scheduled', 'scheduled-task'],
   // Projects is a product surface without a dedicated feedback taxonomy yet.

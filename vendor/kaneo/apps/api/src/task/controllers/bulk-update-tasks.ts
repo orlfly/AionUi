@@ -2,17 +2,17 @@ import { and, eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
+  agentTable,
   columnTable,
   labelTable,
   projectTable,
   taskTable,
-  teamMemberTable,
-  userTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { removeLabelFromGitea } from "../../plugins/gitea/utils/sync-label-to-gitea";
 import { removeLabelFromGitHub } from "../../plugins/github/utils/sync-label-to-github";
-import { assertAssignableUser } from "../../utils/assert-assignable-user";
+import { assertAssignableAgent } from "../../utils/assert-assignable-user";
+import { resolveTeamRole } from "../../utils/team-role";
 import {
   assertValidPriority,
   assertValidTaskStatus,
@@ -75,18 +75,9 @@ async function bulkUpdateTasks({
     });
   }
 
-  const [membership] = await db
-    .select({ id: teamMemberTable.id })
-    .from(teamMemberTable)
-    .where(
-      and(
-        eq(teamMemberTable.userId, userId),
-        eq(teamMemberTable.teamId, teamId),
-      ),
-    )
-    .limit(1);
+  const role = await resolveTeamRole(userId, teamId);
 
-  if (!membership) {
+  if (!role) {
     throw new HTTPException(403, {
       message: "You don't have access to this team",
     });
@@ -176,14 +167,14 @@ async function bulkUpdateTasks({
       if (value) {
         // Upstream security hardening: bulk assignment must not bypass the
         // assignee membership check used by the single-task endpoints.
-        await assertAssignableUser(value, teamId);
+        await assertAssignableAgent(value, teamId);
       }
       const newAssigneeName = value
         ? (
             await db
-              .select({ name: userTable.name })
-              .from(userTable)
-              .where(eq(userTable.id, value))
+              .select({ name: agentTable.name })
+              .from(agentTable)
+              .where(eq(agentTable.id, value))
               .limit(1)
           )[0]?.name
         : undefined;

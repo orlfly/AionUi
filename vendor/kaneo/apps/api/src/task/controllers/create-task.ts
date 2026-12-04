@@ -3,17 +3,17 @@ import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
+  agentTable,
   columnTable,
   customFieldDefinitionTable,
   customFieldValueTable,
   taskTable,
-  userTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
 import type { TaskRelationInput } from "../../task-relation/controllers/insert-task-relations";
 import { insertTaskRelations } from "../../task-relation/controllers/insert-task-relations";
 import {
-  assertAssignableUser,
+  assertAssignableAgent,
   getProjectTeamId,
 } from "../../utils/assert-assignable-user";
 import {
@@ -81,7 +81,7 @@ async function createTask({
   const resolvedRequiredRole = requiredRole ?? agentRole ?? null;
   const normalizedCustomFields = deduplicateCustomFields(customFields);
 
-  const normalizedUserId = userId?.trim() || undefined;
+  const normalizedAssigneeId = userId?.trim() || undefined;
 
   await assertValidTaskStatus(resolvedStatus, projectId);
 
@@ -111,16 +111,16 @@ async function createTask({
 
   let assignee: { name: string } | undefined;
 
-  if (normalizedUserId) {
-    await assertAssignableUser(
-      normalizedUserId,
+  if (normalizedAssigneeId) {
+    await assertAssignableAgent(
+      normalizedAssigneeId,
       await getProjectTeamId(projectId),
     );
 
     [assignee] = await db
-      .select({ name: userTable.name })
-      .from(userTable)
-      .where(eq(userTable.id, normalizedUserId));
+      .select({ name: agentTable.name })
+      .from(agentTable)
+      .where(eq(agentTable.id, normalizedAssigneeId));
   }
 
   const column = await db.query.columnTable.findFirst({
@@ -151,7 +151,7 @@ async function createTask({
           .insert(taskTable)
           .values({
             projectId,
-            userId: normalizedUserId ?? null,
+            userId: normalizedAssigneeId ?? null,
             title: title || "",
             status: resolvedStatus,
             columnId: column?.id ?? null,

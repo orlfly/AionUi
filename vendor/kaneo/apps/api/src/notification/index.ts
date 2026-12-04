@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import db from "../database";
-import { projectTable, taskTable } from "../database/schema";
+import { agentTable, projectTable, taskTable } from "../database/schema";
 import { subscribeToEvent } from "../events";
 import {
   apiRouter,
@@ -19,6 +19,15 @@ import {
   notificationSchema,
 } from "./response";
 import { createNotificationBody, notificationParam } from "./schema";
+
+async function resolveAgentOwner(agentId: string): Promise<string | null> {
+  const [agent] = await db
+    .select({ ownerUserId: agentTable.ownerUserId })
+    .from(agentTable)
+    .where(eq(agentTable.id, agentId))
+    .limit(1);
+  return agent?.ownerUserId ?? null;
+}
 
 const listNotificationsRoute = createRoute({
   method: "get",
@@ -186,7 +195,10 @@ subscribeToEvent<{
   title: string;
   assigneeId?: string;
 }>("task.status_changed", async (data) => {
-  if (data.assigneeId && data.assigneeId !== data.userId) {
+  const ownerUserId = data.assigneeId
+    ? await resolveAgentOwner(data.assigneeId)
+    : null;
+  if (ownerUserId && ownerUserId !== data.userId) {
     const [task] = await db
       .select({ projectId: taskTable.projectId })
       .from(taskTable)
@@ -202,7 +214,7 @@ subscribeToEvent<{
       : [];
 
     await createNotification({
-      userId: data.assigneeId,
+      userId: ownerUserId,
       type: "task_status_changed",
       eventData: {
         taskTitle: data.title,
@@ -225,7 +237,10 @@ subscribeToEvent<{
   newAssigneeId: string;
   title: string;
 }>("task.assignee_changed", async (data) => {
-  if (data.newAssigneeId) {
+  const ownerUserId = data.newAssigneeId
+    ? await resolveAgentOwner(data.newAssigneeId)
+    : null;
+  if (ownerUserId && ownerUserId !== data.userId) {
     const [task] = await db
       .select({ projectId: taskTable.projectId })
       .from(taskTable)
@@ -241,7 +256,7 @@ subscribeToEvent<{
       : [];
 
     await createNotification({
-      userId: data.newAssigneeId,
+      userId: ownerUserId,
       type: "task_assignee_changed",
       eventData: {
         taskTitle: data.title,

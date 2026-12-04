@@ -19,16 +19,32 @@ export function notificationResourceAccess(
     OR (${resourceType}::text = 'task' AND EXISTS (
       SELECT 1 FROM task AS notification_task
       JOIN project AS notification_project ON notification_project.id = notification_task.project_id
-      JOIN team_member AS notification_member ON notification_member.team_id = notification_project.team_id
       JOIN team AS notification_team ON notification_team.id = notification_project.team_id
-      WHERE notification_task.id = ${resourceId} AND notification_member.user_id = ${userId}
+      WHERE notification_task.id = ${resourceId}
         AND notification_team.archived_at IS NULL
+        AND (
+          notification_team.owner_user_id = ${userId}
+          OR EXISTS (
+            SELECT 1 FROM team_agent AS notification_agent
+            JOIN agent AS notification_identity ON notification_identity.id = notification_agent.agent_id
+            WHERE notification_agent.team_id = notification_project.team_id
+              AND notification_identity.owner_user_id = ${userId}
+          )
+        )
     ))
     OR (${resourceType}::text IN ('workspace', 'team') AND EXISTS (
-      SELECT 1 FROM team_member AS notification_member
-      JOIN team AS notification_team ON notification_team.id = notification_member.team_id
-      WHERE notification_member.team_id = ${resourceId} AND notification_member.user_id = ${userId}
+      SELECT 1 FROM team AS notification_team
+      WHERE notification_team.id = ${resourceId}
         AND notification_team.archived_at IS NULL
+        AND (
+          notification_team.owner_user_id = ${userId}
+          OR EXISTS (
+            SELECT 1 FROM team_agent AS notification_agent
+            JOIN agent AS notification_identity ON notification_identity.id = notification_agent.agent_id
+            WHERE notification_agent.team_id = notification_team.id
+              AND notification_identity.owner_user_id = ${userId}
+          )
+        )
     ))
   )`;
 }

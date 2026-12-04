@@ -1,8 +1,17 @@
 import type { TeamRole } from "@kaneo/permissions";
 import { createId } from "@paralleldrive/cuid2";
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { teamMemberTable, teamTable, userTable } from "../../database/schema";
+import {
+  agentTable,
+  projectTable,
+  teamAgentTable,
+  teamInvitationTable,
+  teamTable,
+  userTable,
+} from "../../database/schema";
+import { resolveTeamRole } from "../../utils/team-role";
 
 export type { TeamRole };
 
@@ -10,15 +19,39 @@ export type TeamSummary = {
   id: string;
   name: string;
   slug: string;
+  description: string | null;
   role: TeamRole;
   memberCount: number;
+  projectCount: number;
   createdAt: Date;
   archivedAt: Date | null;
 };
 
-export type TeamDetail = TeamSummary & {
-  description: string | null;
+export type TeamAgentSummary = {
+  id: string;
+  name: string;
+  ownerUserId: string;
+  ownerName: string;
+  joinedAt: Date;
+  isMine: boolean;
+  localAssistantId: string | null;
 };
+
+export type TeamInvitationSummary = {
+  id: string;
+  teamId: string;
+  teamName: string;
+  inviterUserId: string;
+  inviterName: string;
+  inviteeUserId: string;
+  inviteeEmail: string;
+  status: string;
+  createdAt: Date;
+  expiresAt: Date;
+  respondedAt: Date | null;
+};
+
+const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function slugify(name: string): string {
   return name
@@ -34,8 +67,6 @@ async function uniqueSlug(baseName: string): Promise<string> {
   const base = slugify(baseName) || "team";
   let candidate = base;
   let suffix = 1;
-  // Try the base first, then append an incrementing suffix until we find a free one.
-  // Bounded loop to avoid runaway in pathological cases.
   while (suffix < 1_000) {
     const existing = await db
       .select({ id: teamTable.id })
@@ -46,189 +77,147 @@ async function uniqueSlug(baseName: string): Promise<string> {
     suffix += 1;
     candidate = `${base}-${suffix}`;
   }
-  // Fallback: append a short random suffix.
   return `${base}-${createId().slice(0, 6)}`;
 }
 
-export type CreateTeamResult = {
-  team: TeamDetail;
-  teamMemberId: string;
+const memberCountSql = sql<number>`(
+  SELECT count(*)::int FROM team_agent ta WHERE ta.team_id = ${teamTable.id}
+)`;
+const projectCountSql = sql<number>`(
+  SELECT count(*)::int FROM project p
+  WHERE p.team_id = ${teamTable.id} AND p.archived_at IS NULL
+)`;
+
+const teamSelection = {
+  id: teamTable.id,
+  name: teamTable.name,
+  slug: teamTable.slug,
+  description: teamTable.description,
+  createdAt: teamTable.createdAt,
+  archivedAt: teamTable.archivedAt,
+  memberCount: memberCountSql,
+  projectCount: projectCountSql,
 };
 
-export async function createTeam(
-  ownerId: string,
-  name: string,
-): Promise<CreateTeamResult> {
-  const trimmed = name.trim();
-  if (!trimmed) {
-    throw new Error("Team name is required");
-  }
-
-  return db.transaction(async (tx) => {
-    const slug = await uniqueSlug(trimmed);
-    const now = new Date();
-    const [created] = await tx
-      .insert(teamTable)
-      .values({
-        name: trimmed,
-        slug,
-        createdAt: now,
-      })
-      .returning();
-
-    if (!created) {
-      throw new Error("Failed to create team");
-    }
-
-    const teamMemberId = createId();
-    await tx.insert(teamMemberTable).values({
-      id: teamMemberId,
-      teamId: created.id,
-      userId: ownerId,
-      role: "owner",
-      joinedAt: now,
-    });
-
-    return {
-      team: {
-        id: created.id,
-        name: created.name,
-        slug: created.slug,
-        description: created.description,
-        role: "owner",
-        memberCount: 1,
-        createdAt: created.createdAt,
-        archivedAt: created.archivedAt,
-      },
-      teamMemberId,
-    };
-  });
+function archivedFilter(includeArchived: boolean) {
+  return includeArchived ? undefined : sql`${teamTable.archivedAt} IS NULL`;
 }
 
 export async function listTeamsForUser(
   userId: string,
   options: { includeArchived?: boolean } = {},
 ): Promise<TeamSummary[]> {
-  const memberRows = await db
-    .select({
-      id: teamTable.id,
-      name: teamTable.name,
-      slug: teamTable.slug,
-      role: teamMemberTable.role,
-      createdAt: teamTable.createdAt,
-      archivedAt: teamTable.archivedAt,
-      memberCount: count(teamMemberTable.id),
-    })
-    .from(teamMemberTable)
-    .innerJoin(teamTable, eq(teamMemberTable.teamId, teamTable.id))
+  const archived = archivedFilter(options.includeArchived === true);
+
+  const owned = await db
+    .select({ ...teamSelection, role: sql<"owner">`'owner'` })
+    .from(teamTable)
+    .where(and(eq(teamTable.ownerUserId, userId), archived));
+
+  const member = await db
+    .select({ ...teamSelection, role: sql<"member">`'member'` })
+    .from(teamTable)
     .where(
       and(
-        eq(teamMemberTable.userId, userId),
-        options.includeArchived
-          ? sql`true`
-          : sql`${teamTable.archivedAt} IS NULL`,
+        archived,
+        sql`EXISTS (
+          SELECT 1 FROM team_agent ta
+          JOIN agent a ON a.id = ta.agent_id
+          WHERE ta.team_id = ${teamTable.id}
+            AND a.owner_user_id = ${userId}
+        )`,
       ),
-    )
-    .groupBy(
-      teamTable.id,
-      teamTable.name,
-      teamTable.slug,
-      teamMemberTable.role,
-      teamTable.createdAt,
-      teamTable.archivedAt,
-    )
-    .orderBy(desc(teamTable.createdAt));
+    );
 
-  return memberRows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    slug: row.slug,
-    role: row.role as TeamRole,
-    memberCount: Number(row.memberCount ?? 0),
-    createdAt: row.createdAt,
-    archivedAt: row.archivedAt,
-  }));
+  const merged = new Map<string, TeamSummary>();
+  for (const row of owned) merged.set(row.id, row);
+  for (const row of member) {
+    if (!merged.has(row.id)) merged.set(row.id, row);
+  }
+
+  return [...merged.values()].sort(
+    (left, right) => right.createdAt.getTime() - left.createdAt.getTime(),
+  );
+}
+
+export async function createTeam(
+  ownerId: string,
+  name: string,
+): Promise<TeamSummary> {
+  const trimmed = name.trim();
+  if (!trimmed) {
+    throw new HTTPException(400, { message: "Team name is required" });
+  }
+
+  const now = new Date();
+  const slug = await uniqueSlug(trimmed);
+  const [created] = await db
+    .insert(teamTable)
+    .values({
+      name: trimmed,
+      slug,
+      ownerUserId: ownerId,
+      createdAt: now,
+    })
+    .returning();
+
+  if (!created) {
+    throw new HTTPException(500, { message: "Failed to create team" });
+  }
+
+  return {
+    id: created.id,
+    name: created.name,
+    slug: created.slug,
+    description: created.description,
+    role: "owner",
+    memberCount: 0,
+    projectCount: 0,
+    createdAt: created.createdAt,
+    archivedAt: created.archivedAt,
+  };
 }
 
 export async function getTeam(
   teamId: string,
-  viewerId: string,
-): Promise<TeamDetail | null> {
-  const [membership] = await db
-    .select({ role: teamMemberTable.role })
-    .from(teamMemberTable)
-    .where(
-      and(
-        eq(teamMemberTable.teamId, teamId),
-        eq(teamMemberTable.userId, viewerId),
-      ),
-    )
-    .limit(1);
-
-  if (!membership) return null;
-
+  role: TeamRole,
+): Promise<TeamSummary> {
   const [team] = await db
-    .select({
-      id: teamTable.id,
-      name: teamTable.name,
-      slug: teamTable.slug,
-      description: teamTable.description,
-      createdAt: teamTable.createdAt,
-      archivedAt: teamTable.archivedAt,
-      memberCount: count(teamMemberTable.id),
-    })
+    .select(teamSelection)
     .from(teamTable)
-    .leftJoin(teamMemberTable, eq(teamMemberTable.teamId, teamTable.id))
     .where(eq(teamTable.id, teamId))
-    .groupBy(
-      teamTable.id,
-      teamTable.name,
-      teamTable.slug,
-      teamTable.description,
-      teamTable.createdAt,
-      teamTable.archivedAt,
-    )
     .limit(1);
 
-  if (!team) return null;
+  if (!team) {
+    throw new HTTPException(404, { message: "Team not found" });
+  }
 
-  return {
-    id: team.id,
-    name: team.name,
-    slug: team.slug,
-    description: team.description,
-    role: membership.role as TeamRole,
-    memberCount: Number(team.memberCount ?? 0),
-    createdAt: team.createdAt,
-    archivedAt: team.archivedAt,
-  };
+  return { ...team, role };
 }
-
-export type UpdateTeamInput = {
-  name?: string;
-  slug?: string;
-};
 
 export async function updateTeam(
   teamId: string,
-  input: UpdateTeamInput,
-): Promise<void> {
-  const patch: Record<string, unknown> = {};
-  if (typeof input.name === "string") {
-    const trimmed = input.name.trim();
-    if (!trimmed) throw new Error("Team name cannot be empty");
-    patch.name = trimmed;
+  input: { name?: string; description?: string | null },
+): Promise<TeamSummary> {
+  const [updated] = await db
+    .update(teamTable)
+    .set({
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.description !== undefined
+        ? { description: input.description }
+        : {}),
+    })
+    .where(eq(teamTable.id, teamId))
+    .returning(teamSelection);
+
+  if (!updated) {
+    throw new HTTPException(404, { message: "Team not found" });
   }
-  if (typeof input.slug === "string") {
-    const trimmed = input.slug.trim();
-    if (!trimmed) throw new Error("Team slug cannot be empty");
-    patch.slug = trimmed;
-  }
-  if (Object.keys(patch).length === 0) return;
-  await db.update(teamTable).set(patch).where(eq(teamTable.id, teamId));
+
+  return { ...updated, role: "owner" };
 }
 
-export async function setTeamArchived(
+export async function archiveTeam(
   teamId: string,
   archived: boolean,
 ): Promise<void> {
@@ -238,201 +227,564 @@ export async function setTeamArchived(
     .where(eq(teamTable.id, teamId));
 }
 
-export const archiveTeam = (teamId: string) => setTeamArchived(teamId, true);
-export const unarchiveTeam = (teamId: string) => setTeamArchived(teamId, false);
-
 export async function deleteTeam(teamId: string): Promise<void> {
+  const [activeProjects] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(projectTable)
+    .where(
+      and(
+        eq(projectTable.teamId, teamId),
+        sql`${projectTable.archivedAt} IS NULL`,
+      ),
+    );
+
+  if (Number(activeProjects?.count ?? 0) > 0) {
+    throw new HTTPException(409, {
+      message:
+        "Team has active projects. Archive, delete, or move them before deleting the team.",
+    });
+  }
+
   await db.delete(teamTable).where(eq(teamTable.id, teamId));
 }
 
-type ListTeamMembersRow = {
-  id: string;
-  name: string;
-  email: string;
-  image: string | null;
-  role: TeamRole;
-  joinedAt: Date;
-};
-
-export async function listTeamMembers(
+export async function listTeamAgents(
   teamId: string,
-): Promise<ListTeamMembersRow[]> {
+  callerId: string,
+): Promise<TeamAgentSummary[]> {
   const rows = await db
     .select({
-      id: userTable.id,
-      name: userTable.name,
-      email: userTable.email,
-      image: userTable.image,
-      role: teamMemberTable.role,
-      joinedAt: teamMemberTable.joinedAt,
+      id: agentTable.id,
+      name: agentTable.name,
+      ownerUserId: agentTable.ownerUserId,
+      ownerName: userTable.name,
+      localAssistantId: agentTable.localAssistantId,
+      joinedAt: teamAgentTable.joinedAt,
     })
-    .from(teamMemberTable)
-    .innerJoin(userTable, eq(teamMemberTable.userId, userTable.id))
-    .where(eq(teamMemberTable.teamId, teamId));
-  return rows.map((row) => ({
-    ...row,
-    role: row.role as TeamRole,
-  }));
-}
+    .from(teamAgentTable)
+    .innerJoin(agentTable, eq(teamAgentTable.agentId, agentTable.id))
+    .innerJoin(userTable, eq(agentTable.ownerUserId, userTable.id))
+    .where(eq(teamAgentTable.teamId, teamId))
+    .orderBy(asc(teamAgentTable.joinedAt), asc(agentTable.name));
 
-export type AddTeamMemberResult =
-  | { added: true; teamMemberId: string; role: TeamRole }
-  | { added: false; reason: "already_member" };
-
-export async function addTeamMember(
-  teamId: string,
-  userId: string,
-  role: TeamRole,
-): Promise<AddTeamMemberResult> {
-  return db.transaction(async (tx) => {
-    const [existing] = await tx
-      .select({ id: teamMemberTable.id })
-      .from(teamMemberTable)
-      .where(
-        and(
-          eq(teamMemberTable.teamId, teamId),
-          eq(teamMemberTable.userId, userId),
-        ),
-      )
-      .limit(1);
-
-    if (existing) {
-      return { added: false as const, reason: "already_member" as const };
-    }
-
-    const [user] = await tx
-      .select({ id: userTable.id })
-      .from(userTable)
-      .where(eq(userTable.id, userId))
-      .limit(1);
-
-    if (!user) {
-      throw new Error("User does not exist");
-    }
-
-    const teamMemberId = createId();
-    await tx.insert(teamMemberTable).values({
-      id: teamMemberId,
-      teamId,
-      userId,
-      role,
-      joinedAt: new Date(),
-    });
-
+  return rows.map((row) => {
+    const isMine = row.ownerUserId === callerId;
     return {
-      added: true as const,
-      teamMemberId,
-      role,
+      id: row.id,
+      name: row.name,
+      ownerUserId: row.ownerUserId,
+      ownerName: row.ownerName,
+      joinedAt: row.joinedAt,
+      isMine,
+      localAssistantId: isMine ? row.localAssistantId : null,
     };
   });
 }
 
-async function countOwners(
-  teamId: string,
-  tx: typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0],
-): Promise<number> {
-  const [row] = await tx
-    .select({ value: count(teamMemberTable.id) })
-    .from(teamMemberTable)
+async function findOrCreateAgent(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  ownerUserId: string,
+  assistantId: string,
+  assistantName: string,
+): Promise<string> {
+  const [existing] = await tx
+    .select({ id: agentTable.id })
+    .from(agentTable)
     .where(
       and(
-        eq(teamMemberTable.teamId, teamId),
-        eq(teamMemberTable.role, "owner"),
+        eq(agentTable.ownerUserId, ownerUserId),
+        eq(agentTable.localAssistantId, assistantId),
       ),
-    );
-  return Number(row?.value ?? 0);
-}
+    )
+    .limit(1);
 
-export type RemoveTeamMemberResult =
-  | { removed: true }
-  | { removed: false; reason: "last_owner" | "not_found" };
-
-export async function removeTeamMember(
-  teamId: string,
-  userId: string,
-): Promise<RemoveTeamMemberResult> {
-  return db.transaction(async (tx) => {
-    const [member] = await tx
-      .select({ role: teamMemberTable.role })
-      .from(teamMemberTable)
-      .where(
-        and(
-          eq(teamMemberTable.teamId, teamId),
-          eq(teamMemberTable.userId, userId),
-        ),
-      )
-      .limit(1);
-
-    if (!member) {
-      return { removed: false as const, reason: "not_found" as const };
-    }
-
-    if (member.role === "owner") {
-      const ownerCount = await countOwners(teamId, tx);
-      if (ownerCount <= 1) {
-        return { removed: false as const, reason: "last_owner" as const };
-      }
-    }
-
+  if (existing) {
     await tx
-      .delete(teamMemberTable)
-      .where(
-        and(
-          eq(teamMemberTable.teamId, teamId),
-          eq(teamMemberTable.userId, userId),
-        ),
-      );
-
-    return { removed: true as const };
-  });
-}
-
-export type UpdateTeamMemberResult =
-  | { updated: true; role: TeamRole }
-  | { updated: false; reason: "last_owner" | "not_found" };
-
-export async function updateTeamMemberRole(
-  teamId: string,
-  userId: string,
-  role: TeamRole,
-): Promise<UpdateTeamMemberResult> {
-  if (role !== "owner" && role !== "member") {
-    throw new Error(`Unknown team role: ${role}`);
+      .update(agentTable)
+      .set({ name: assistantName })
+      .where(eq(agentTable.id, existing.id));
+    return existing.id;
   }
 
+  const [created] = await tx
+    .insert(agentTable)
+    .values({
+      ownerUserId,
+      localAssistantId: assistantId,
+      name: assistantName,
+    })
+    .returning({ id: agentTable.id });
+
+  if (!created) {
+    throw new HTTPException(500, { message: "Failed to create agent" });
+  }
+  return created.id;
+}
+
+function normalizeAssistantInput(assistantId: string, assistantName: string) {
+  const normalizedId = assistantId.trim();
+  const normalizedName = assistantName.trim();
+  if (!normalizedId) {
+    throw new HTTPException(400, { message: "assistantId is required" });
+  }
+  if (!normalizedName) {
+    throw new HTTPException(400, { message: "assistantName is required" });
+  }
+  if (normalizedName.length > 160) {
+    throw new HTTPException(400, {
+      message: "assistantName must be 160 characters or fewer",
+    });
+  }
+  return { assistantId: normalizedId, assistantName: normalizedName };
+}
+
+export async function addTeamAgent(
+  teamId: string,
+  ownerUserId: string,
+  assistantIdInput: string,
+  assistantNameInput: string,
+): Promise<TeamAgentSummary> {
+  const { assistantId, assistantName } = normalizeAssistantInput(
+    assistantIdInput,
+    assistantNameInput,
+  );
+
+  const agentId = await db.transaction(async (tx) => {
+    const id = await findOrCreateAgent(
+      tx,
+      ownerUserId,
+      assistantId,
+      assistantName,
+    );
+
+    const [duplicate] = await tx
+      .select({ id: teamAgentTable.id })
+      .from(teamAgentTable)
+      .where(
+        and(eq(teamAgentTable.teamId, teamId), eq(teamAgentTable.agentId, id)),
+      )
+      .limit(1);
+
+    if (duplicate) {
+      throw new HTTPException(409, {
+        message: "Assistant is already a member of this team",
+      });
+    }
+
+    await tx.insert(teamAgentTable).values({
+      teamId,
+      agentId: id,
+      addedByUserId: ownerUserId,
+      joinedAt: new Date(),
+    });
+
+    return id;
+  });
+
+  const agents = await listTeamAgents(teamId, ownerUserId);
+  const added = agents.find((agent) => agent.id === agentId);
+  if (!added) {
+    throw new HTTPException(500, { message: "Failed to add assistant" });
+  }
+  return added;
+}
+
+export async function removeTeamAgent(
+  teamId: string,
+  agentId: string,
+): Promise<void> {
+  const [removed] = await db
+    .delete(teamAgentTable)
+    .where(
+      and(eq(teamAgentTable.teamId, teamId), eq(teamAgentTable.agentId, agentId)),
+    )
+    .returning({ agentId: teamAgentTable.agentId });
+
+  if (!removed) {
+    throw new HTTPException(404, {
+      message: "Assistant is not a member of this team",
+    });
+  }
+
+  const [remaining] = await db
+    .select({ id: teamAgentTable.id })
+    .from(teamAgentTable)
+    .where(eq(teamAgentTable.agentId, agentId))
+    .limit(1);
+
+  if (!remaining) {
+    await db.delete(agentTable).where(eq(agentTable.id, agentId));
+  }
+}
+
+export async function leaveTeams(
+  userId: string,
+  assistantId: string,
+): Promise<{ leftTeams: string[] }> {
+  const [agent] = await db
+    .select({ id: agentTable.id })
+    .from(agentTable)
+    .where(
+      and(
+        eq(agentTable.ownerUserId, userId),
+        eq(agentTable.localAssistantId, assistantId),
+      ),
+    )
+    .limit(1);
+
+  if (!agent) {
+    return { leftTeams: [] };
+  }
+
+  const left = await db
+    .delete(teamAgentTable)
+    .where(eq(teamAgentTable.agentId, agent.id))
+    .returning({ teamId: teamAgentTable.teamId });
+
+  await db.delete(agentTable).where(eq(agentTable.id, agent.id));
+
+  return { leftTeams: left.map((row) => row.teamId) };
+}
+
+export async function renameAgent(
+  userId: string,
+  agentId: string,
+  name: string,
+): Promise<void> {
+  const trimmed = name.trim();
+  if (!trimmed) {
+    throw new HTTPException(400, { message: "Agent name is required" });
+  }
+  if (trimmed.length > 160) {
+    throw new HTTPException(400, {
+      message: "Agent name must be 160 characters or fewer",
+    });
+  }
+
+  const [updated] = await db
+    .update(agentTable)
+    .set({ name: trimmed })
+    .where(
+      and(eq(agentTable.id, agentId), eq(agentTable.ownerUserId, userId)),
+    )
+    .returning({ id: agentTable.id });
+
+  if (!updated) {
+    throw new HTTPException(404, { message: "Agent not found" });
+  }
+}
+
+export async function createInvitation(
+  teamId: string,
+  inviterUserId: string,
+  email: string,
+): Promise<TeamInvitationSummary> {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail) {
+    throw new HTTPException(400, { message: "Invitee email is required" });
+  }
+
+  const [invitee] = await db
+    .select({ id: userTable.id, name: userTable.name, email: userTable.email })
+    .from(userTable)
+    .where(sql`lower(${userTable.email}) = ${normalizedEmail}`)
+    .limit(1);
+
+  if (!invitee) {
+    throw new HTTPException(404, { message: "Invitee not found" });
+  }
+  if (invitee.id === inviterUserId) {
+    throw new HTTPException(400, {
+      message: "You cannot invite yourself",
+    });
+  }
+
+  const [existingMember] = await db
+    .select({ id: teamAgentTable.id })
+    .from(teamAgentTable)
+    .innerJoin(agentTable, eq(teamAgentTable.agentId, agentTable.id))
+    .where(
+      and(
+        eq(teamAgentTable.teamId, teamId),
+        eq(agentTable.ownerUserId, invitee.id),
+      ),
+    )
+    .limit(1);
+
+  if (existingMember) {
+    throw new HTTPException(409, {
+      message: "Invitee already has an assistant in this team",
+    });
+  }
+
+  const [pending] = await db
+    .select({ id: teamInvitationTable.id })
+    .from(teamInvitationTable)
+    .where(
+      and(
+        eq(teamInvitationTable.teamId, teamId),
+        eq(teamInvitationTable.inviteeUserId, invitee.id),
+        eq(teamInvitationTable.status, "pending"),
+      ),
+    )
+    .limit(1);
+
+  if (pending) {
+    throw new HTTPException(409, {
+      message: "An invitation is already pending for this user",
+    });
+  }
+
+  const [created] = await db
+    .insert(teamInvitationTable)
+    .values({
+      teamId,
+      inviterUserId,
+      inviteeUserId: invitee.id,
+      inviteeEmail: invitee.email,
+      status: "pending",
+      expiresAt: new Date(Date.now() + INVITATION_TTL_MS),
+    })
+    .returning();
+
+  if (!created) {
+    throw new HTTPException(500, { message: "Failed to create invitation" });
+  }
+
+  const [team] = await db
+    .select({ name: teamTable.name })
+    .from(teamTable)
+    .where(eq(teamTable.id, teamId))
+    .limit(1);
+  const [inviter] = await db
+    .select({ name: userTable.name })
+    .from(userTable)
+    .where(eq(userTable.id, inviterUserId))
+    .limit(1);
+
+  return {
+    id: created.id,
+    teamId,
+    teamName: team?.name ?? "",
+    inviterUserId,
+    inviterName: inviter?.name ?? "",
+    inviteeUserId: invitee.id,
+    inviteeEmail: created.inviteeEmail,
+    status: created.status,
+    createdAt: created.createdAt,
+    expiresAt: created.expiresAt,
+    respondedAt: created.respondedAt,
+  };
+}
+
+export async function listTeamInvitations(
+  teamId: string,
+): Promise<TeamInvitationSummary[]> {
+  const rows = await db
+    .select({
+      id: teamInvitationTable.id,
+      teamId: teamInvitationTable.teamId,
+      teamName: teamTable.name,
+      inviterUserId: teamInvitationTable.inviterUserId,
+      inviterName: userTable.name,
+      inviteeUserId: teamInvitationTable.inviteeUserId,
+      inviteeEmail: teamInvitationTable.inviteeEmail,
+      status: teamInvitationTable.status,
+      createdAt: teamInvitationTable.createdAt,
+      expiresAt: teamInvitationTable.expiresAt,
+      respondedAt: teamInvitationTable.respondedAt,
+    })
+    .from(teamInvitationTable)
+    .innerJoin(teamTable, eq(teamInvitationTable.teamId, teamTable.id))
+    .innerJoin(
+      userTable,
+      eq(teamInvitationTable.inviterUserId, userTable.id),
+    )
+    .where(eq(teamInvitationTable.teamId, teamId))
+    .orderBy(desc(teamInvitationTable.createdAt));
+
+  return rows;
+}
+
+export async function listUserInvitations(
+  userId: string,
+): Promise<TeamInvitationSummary[]> {
+  await db
+    .update(teamInvitationTable)
+    .set({ status: "expired", respondedAt: new Date() })
+    .where(
+      and(
+        eq(teamInvitationTable.inviteeUserId, userId),
+        eq(teamInvitationTable.status, "pending"),
+        sql`${teamInvitationTable.expiresAt} <= now()`,
+      ),
+    );
+
+  const rows = await db
+    .select({
+      id: teamInvitationTable.id,
+      teamId: teamInvitationTable.teamId,
+      teamName: teamTable.name,
+      inviterUserId: teamInvitationTable.inviterUserId,
+      inviterName: userTable.name,
+      inviteeUserId: teamInvitationTable.inviteeUserId,
+      inviteeEmail: teamInvitationTable.inviteeEmail,
+      status: teamInvitationTable.status,
+      createdAt: teamInvitationTable.createdAt,
+      expiresAt: teamInvitationTable.expiresAt,
+      respondedAt: teamInvitationTable.respondedAt,
+    })
+    .from(teamInvitationTable)
+    .innerJoin(teamTable, eq(teamInvitationTable.teamId, teamTable.id))
+    .innerJoin(
+      userTable,
+      eq(teamInvitationTable.inviterUserId, userTable.id),
+    )
+    .where(
+      and(
+        eq(teamInvitationTable.inviteeUserId, userId),
+        eq(teamInvitationTable.status, "pending"),
+      ),
+    )
+    .orderBy(desc(teamInvitationTable.createdAt));
+
+  return rows;
+}
+
+export async function cancelInvitation(
+  teamId: string,
+  invitationId: string,
+): Promise<void> {
+  const [cancelled] = await db
+    .update(teamInvitationTable)
+    .set({ status: "cancelled", respondedAt: new Date() })
+    .where(
+      and(
+        eq(teamInvitationTable.id, invitationId),
+        eq(teamInvitationTable.teamId, teamId),
+        eq(teamInvitationTable.status, "pending"),
+      ),
+    )
+    .returning({ id: teamInvitationTable.id });
+
+  if (!cancelled) {
+    throw new HTTPException(404, {
+      message: "Pending invitation not found",
+    });
+  }
+}
+
+export async function acceptInvitation(
+  invitationId: string,
+  userId: string,
+  assistantIdInput: string,
+  assistantNameInput: string,
+  ): Promise<{ teamId: string; agentId: string }> {
+  const { assistantId, assistantName } = normalizeAssistantInput(
+    assistantIdInput,
+    assistantNameInput,
+  );
+
   return db.transaction(async (tx) => {
-    const [member] = await tx
-      .select({ role: teamMemberTable.role })
-      .from(teamMemberTable)
+    const [invitation] = await tx
+      .select()
+      .from(teamInvitationTable)
       .where(
         and(
-          eq(teamMemberTable.teamId, teamId),
-          eq(teamMemberTable.userId, userId),
+          eq(teamInvitationTable.id, invitationId),
+          eq(teamInvitationTable.inviteeUserId, userId),
+        ),
+      )
+      .for("update")
+      .limit(1);
+
+    if (!invitation) {
+      throw new HTTPException(404, { message: "Invitation not found" });
+    }
+    if (invitation.status !== "pending") {
+      throw new HTTPException(409, {
+        message: `Invitation is ${invitation.status}`,
+      });
+    }
+    if (invitation.expiresAt.getTime() <= Date.now()) {
+      await tx
+        .update(teamInvitationTable)
+        .set({ status: "expired", respondedAt: new Date() })
+        .where(eq(teamInvitationTable.id, invitation.id));
+      throw new HTTPException(410, { message: "Invitation has expired" });
+    }
+
+    const [existingMember] = await tx
+      .select({ id: teamAgentTable.id })
+      .from(teamAgentTable)
+      .innerJoin(agentTable, eq(teamAgentTable.agentId, agentTable.id))
+      .where(
+        and(
+          eq(teamAgentTable.teamId, invitation.teamId),
+          eq(agentTable.ownerUserId, userId),
         ),
       )
       .limit(1);
 
-    if (!member) {
-      return { updated: false as const, reason: "not_found" as const };
+    if (existingMember) {
+      throw new HTTPException(409, {
+        message: "You already have an assistant in this team",
+      });
     }
 
-    if (member.role === "owner" && role === "member") {
-      const ownerCount = await countOwners(teamId, tx);
-      if (ownerCount <= 1) {
-        return { updated: false as const, reason: "last_owner" as const };
-      }
-    }
+    const agentId = await findOrCreateAgent(
+      tx,
+      userId,
+      assistantId,
+      assistantName,
+    );
+
+    await tx.insert(teamAgentTable).values({
+      teamId: invitation.teamId,
+      agentId,
+      addedByUserId: userId,
+      joinedAt: new Date(),
+    });
 
     await tx
-      .update(teamMemberTable)
-      .set({ role })
-      .where(
-        and(
-          eq(teamMemberTable.teamId, teamId),
-          eq(teamMemberTable.userId, userId),
-        ),
-      );
+      .update(teamInvitationTable)
+      .set({
+        status: "accepted",
+        acceptedAgentId: agentId,
+        respondedAt: new Date(),
+      })
+      .where(eq(teamInvitationTable.id, invitation.id));
 
-    return { updated: true as const, role };
+    return { teamId: invitation.teamId, agentId };
   });
+}
+
+export async function rejectInvitation(
+  invitationId: string,
+  userId: string,
+): Promise<void> {
+  const [rejected] = await db
+    .update(teamInvitationTable)
+    .set({ status: "rejected", respondedAt: new Date() })
+    .where(
+      and(
+        eq(teamInvitationTable.id, invitationId),
+        eq(teamInvitationTable.inviteeUserId, userId),
+        eq(teamInvitationTable.status, "pending"),
+      ),
+    )
+    .returning({ id: teamInvitationTable.id });
+
+  if (!rejected) {
+    throw new HTTPException(404, {
+      message: "Pending invitation not found",
+    });
+  }
+}
+
+export async function getTeamRoleForCaller(
+  teamId: string,
+  userId: string,
+): Promise<TeamRole | null> {
+  return resolveTeamRole(userId, teamId);
 }

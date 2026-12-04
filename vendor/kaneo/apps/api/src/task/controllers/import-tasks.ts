@@ -4,7 +4,7 @@ import db from "../../database";
 import { columnTable, projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import {
-  filterAssignableUsers,
+  filterAssignableAgents,
   getProjectTeamId,
 } from "../../utils/assert-assignable-user";
 import {
@@ -52,7 +52,7 @@ async function importTasks(
         .filter((id): id is string => Boolean(id)),
     ),
   ];
-  const assignableIds = await filterAssignableUsers(
+  const assignableIds = await filterAssignableAgents(
     assigneeIds,
     await getProjectTeamId(projectId),
   );
@@ -65,7 +65,7 @@ async function importTasks(
     if (assigneeId && !assignableIds.has(assigneeId)) {
       results.push({
         success: false,
-        error: "Assignee is not a member of this team",
+        error: "Assignee must be an agent on the project team",
         task: taskData,
       });
       continue;

@@ -34,20 +34,23 @@ const ProjectsPage: React.FC = () => {
   const { status, loading: statusLoading, refresh } = useKaneoStatus();
   const linked = status?.status === 'linked';
   const { teams, loading: teamsLoading } = useKaneoTeams(Boolean(linked));
-  const [teamId, setTeamId] = useState<string | undefined>(undefined);
+  const [teamId, setTeamId] = useState<string | undefined>(
+    () => localStorage.getItem('kaneo.projects.team') ?? undefined
+  );
   const [includeArchived, setIncludeArchived] = useState(false);
   const [search, setSearch] = useState('');
   const [dialogVisible, setDialogVisible] = useState(false);
   const [editing, setEditing] = useState<KaneoProject | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const activeTeamId = teamId ?? status?.teamId ?? teams.find((team) => team.isDefault)?.id ?? teams[0]?.id;
+  const ownedTeams = useMemo(() => teams.filter((team) => team.role === 'owner'), [teams]);
+  const activeTeamId = teamId && ownedTeams.some((team) => team.id === teamId) ? teamId : undefined;
   const {
     projects,
     loading,
     error,
     refresh: refreshProjects,
-  } = useKaneoProjects(activeTeamId, includeArchived, Boolean(linked));
+  } = useKaneoProjects(activeTeamId, includeArchived, Boolean(linked) && Boolean(activeTeamId));
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -146,17 +149,18 @@ const ProjectsPage: React.FC = () => {
           </div>
         </div>
         <div className='flex flex-wrap items-center gap-8px'>
-          {teams.length > 1 && (
+          {ownedTeams.length > 0 && (
             <Select
               className='w-180px'
               value={activeTeamId}
               loading={teamsLoading}
+              placeholder={t('projects.list.selectTeam', { defaultValue: 'Select a team' })}
               onChange={(value) => {
                 setTeamId(value);
                 localStorage.setItem('kaneo.projects.team', value);
               }}
             >
-              {teams.map((team: KaneoTeam) => (
+              {ownedTeams.map((team: KaneoTeam) => (
                 <Select.Option key={team.id} value={team.id}>
                   {team.name}
                 </Select.Option>
@@ -185,6 +189,7 @@ const ProjectsPage: React.FC = () => {
           <Button
             type='primary'
             icon={<Plus size={14} />}
+            disabled={!activeTeamId}
             onClick={() => {
               setEditing(null);
               setDialogVisible(true);
@@ -196,7 +201,29 @@ const ProjectsPage: React.FC = () => {
       </div>
 
       <div className='min-h-0 flex-1 overflow-y-auto px-20px py-20px md:px-32px'>
-        {loading && !projects.length ? (
+        {ownedTeams.length === 0 && !teamsLoading ? (
+          <div className='mt-60px'>
+            <Empty
+              description={t('projects.list.noOwnedTeam', {
+                defaultValue: 'Create a team before creating a project. Only team owners can create projects.',
+              })}
+              icon={<FolderOpen size={42} />}
+            />
+            <div className='mt-16px text-center'>
+              <Button type='primary' onClick={() => navigate('/team-directory')}>
+                {t('projects.list.manageTeams', { defaultValue: 'Manage teams' })}
+              </Button>
+            </div>
+          </div>
+        ) : !activeTeamId ? (
+          <div className='mt-60px'>
+            <Empty
+              description={t('projects.list.selectTeamHint', {
+                defaultValue: 'Select a team to view its projects.',
+              })}
+            />
+          </div>
+        ) : loading && !projects.length ? (
           <div className='flex h-240px items-center justify-center'>
             <Spin size={32} />
           </div>
@@ -247,7 +274,7 @@ const ProjectsPage: React.FC = () => {
       <ProjectDialog
         visible={dialogVisible}
         project={editing}
-        teams={teams}
+        teams={ownedTeams}
         defaultTeamId={activeTeamId}
         submitting={submitting}
         onCancel={() => {

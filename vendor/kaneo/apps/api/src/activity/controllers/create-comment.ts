@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
   activityTable,
+  agentTable,
   projectTable,
   taskTable,
   userTable,
@@ -84,20 +85,30 @@ async function createComment(
     });
   }
 
+  const assigneeOwnerId = task?.assigneeId
+    ? (
+        await db
+          .select({ ownerUserId: agentTable.ownerUserId })
+          .from(agentTable)
+          .where(eq(agentTable.id, task.assigneeId))
+          .limit(1)
+      )[0]?.ownerUserId ?? null
+    : null;
+
   if (
-    task?.assigneeId &&
-    task.assigneeId !== userId &&
-    !mentionedIds.includes(task.assigneeId)
+    assigneeOwnerId &&
+    assigneeOwnerId !== userId &&
+    !mentionedIds.includes(assigneeOwnerId)
   ) {
     await createNotification({
-      userId: task.assigneeId,
+      userId: assigneeOwnerId,
       type: "task_comment",
       eventData: {
-        taskTitle: task.title,
+        taskTitle: task?.title ?? null,
         commenterName: user?.name ?? null,
         commentPreview: content.slice(0, 160),
-        projectId: task.projectId,
-        teamId: task.teamId,
+        projectId: task?.projectId ?? null,
+        teamId: task?.teamId ?? null,
       },
       resourceId: taskId,
       resourceType: "task",

@@ -25,6 +25,8 @@ const ComponentsShowcase = React.lazy(() => import('@renderer/pages/TestShowcase
 const ScheduledTasksPage = React.lazy(() => import('@renderer/pages/cron/ScheduledTasksPage'));
 const TaskDetailPage = React.lazy(() => import('@renderer/pages/cron/ScheduledTasksPage/TaskDetailPage'));
 const TeamIndex = React.lazy(() => import('@renderer/pages/team'));
+const TeamDirectoryPage = React.lazy(() => import('@renderer/pages/teamDirectory/TeamDirectoryPage'));
+const KaneoTeamDetailPage = React.lazy(() => import('@renderer/pages/teamDirectory/KaneoTeamDetailPage'));
 const ProjectsPage = React.lazy(() => import('@renderer/pages/projects/ProjectsPage'));
 const ProjectWorkspacePage = React.lazy(() => import('@renderer/pages/projects/ProjectWorkspacePage'));
 
@@ -61,6 +63,8 @@ const PanelRoute: React.FC<{ layout: React.ReactElement }> = ({ layout }) => {
               path='/team/:id'
               element={TEAM_MODE_ENABLED ? withRouteFallback(TeamIndex) : <Navigate to='/guid' replace />}
             />
+            <Route path='/team-directory' element={withRouteFallback(TeamDirectoryPage)} />
+            <Route path='/team-directory/:id' element={withRouteFallback(KaneoTeamDetailPage)} />
             <Route path='/settings/model' element={withRouteFallback(ModeSettings)} />
             <Route path='/assistants' element={withRouteFallback(AssistantSettings)} />
             {/* Assistants moved out of Settings to a top-level entry; keep a redirect

@@ -915,7 +915,11 @@ try {
   if (builderArgs.includes('--linux') || builderArgs.includes('--all')) {
     const { spawnSync: verifySpawn } = require('child_process');
     const debPathCandidates = [
-      path.resolve(__dirname, '../out', `AionUi-${JSON.parse(fs.readFileSync(path.resolve(__dirname, '../package.json'), 'utf8')).version}-linux-${targetArch === 'arm64' ? 'arm64' : 'amd64'}.deb`),
+      path.resolve(
+        __dirname,
+        '../out',
+        `AionUi-${JSON.parse(fs.readFileSync(path.resolve(__dirname, '../package.json'), 'utf8')).version}-linux-${targetArch === 'arm64' ? 'arm64' : 'amd64'}.deb`
+      ),
     ];
     for (const debPath of debPathCandidates) {
       if (!fs.existsSync(debPath)) continue;

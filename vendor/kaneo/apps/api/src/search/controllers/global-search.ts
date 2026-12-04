@@ -1,13 +1,14 @@
 import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import db from "../../database";
 import {
+  agentTable,
   activityTable,
   projectTable,
   taskTable,
-  teamMemberTable,
   teamTable,
   userTable,
 } from "../../database/schema";
+import { listAccessibleTeamIds } from "../../utils/team-role";
 import { escapeLikePattern } from "../like-pattern";
 import { TASK_SHORT_ID_PATTERN } from "../task-short-id";
 
@@ -122,12 +123,7 @@ async function globalSearch(params: SearchParams): Promise<{
     return { results: [], totalCount: 0, searchQuery: query };
   }
 
-  const userTeams = await db
-    .select({ teamId: teamMemberTable.teamId })
-    .from(teamMemberTable)
-    .where(eq(teamMemberTable.userId, resolvedUserId));
-
-  const accessibleTeamIds = userTeams.map((w) => w.teamId).filter(Boolean);
+  const accessibleTeamIds = await listAccessibleTeamIds(resolvedUserId);
 
   if (accessibleTeamIds.length === 0) {
     return { results: [], totalCount: 0, searchQuery: query };
@@ -171,7 +167,7 @@ async function globalSearch(params: SearchParams): Promise<{
           teamId: projectTable.teamId,
           teamName: teamTable.name,
           userId: taskTable.userId,
-          userName: userTable.name,
+          userName: agentTable.name,
           createdAt: taskTable.createdAt,
           taskNumber: taskTable.number,
           priority: taskTable.priority,
@@ -180,7 +176,7 @@ async function globalSearch(params: SearchParams): Promise<{
         .from(taskTable)
         .leftJoin(projectTable, eq(taskTable.projectId, projectTable.id))
         .leftJoin(teamTable, eq(projectTable.teamId, teamTable.id))
-        .leftJoin(userTable, eq(taskTable.userId, userTable.id))
+        .leftJoin(agentTable, eq(taskTable.userId, agentTable.id))
         .where(
           and(
             teamFilter,
@@ -238,7 +234,7 @@ async function globalSearch(params: SearchParams): Promise<{
         teamId: projectTable.teamId,
         teamName: teamTable.name,
         userId: taskTable.userId,
-        userName: userTable.name,
+        userName: agentTable.name,
         createdAt: taskTable.createdAt,
         taskNumber: taskTable.number,
         priority: taskTable.priority,
@@ -248,7 +244,7 @@ async function globalSearch(params: SearchParams): Promise<{
       .from(taskTable)
       .leftJoin(projectTable, eq(taskTable.projectId, projectTable.id))
       .leftJoin(teamTable, eq(projectTable.teamId, teamTable.id))
-      .leftJoin(userTable, eq(taskTable.userId, userTable.id))
+      .leftJoin(agentTable, eq(taskTable.userId, agentTable.id))
       .where(
         and(
           teamFilter,
@@ -357,7 +353,6 @@ async function globalSearch(params: SearchParams): Promise<{
         relevanceScore: teamRelevanceScore.as("relevanceScore"),
       })
       .from(teamTable)
-      .leftJoin(teamMemberTable, eq(teamTable.id, teamMemberTable.teamId))
       .where(
         and(
           inArray(teamTable.id, accessibleTeamIds),

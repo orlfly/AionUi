@@ -9,6 +9,7 @@ import {
 import getProjectTaskRelations from "../task-relation/controllers/get-project-task-relations";
 import { taskRelationWithTasksListSchema } from "../task-relation/response";
 import { requireWorkspacePermission } from "../utils/require-workspace-permission";
+import { requireTeamRole } from "../utils/require-team-role";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
 import archiveProjectCtrl from "./controllers/archive-project";
 import createProjectCtrl from "./controllers/create-project";
@@ -55,6 +56,7 @@ const createProjectRoute = createRoute({
     "Create a project in a workspace. The slug becomes the prefix of its task identifiers.",
   middleware: [
     workspaceAccess.fromBody(),
+    requireTeamRole("owner"),
     requireWorkspacePermission({ project: ["create"] }),
   ] as const,
   request: {
@@ -100,6 +102,7 @@ const reorderProjectsRoute = createRoute({
     "Set the sidebar order of a workspace's projects. The given positions express relative order only -- the workspace is renumbered to 0..n-1.",
   middleware: [
     workspaceAccess.fromQuery(),
+    requireTeamRole("owner"),
     requireWorkspacePermission({ project: ["update"] }),
   ] as const,
   request: {
@@ -130,6 +133,7 @@ const updateProjectRoute = createRoute({
     "Replace a project's name, icon, slug, description, and visibility.",
   middleware: [
     workspaceAccess.fromProject(),
+    requireTeamRole("owner"),
     requireWorkspacePermission({ project: ["update"] }),
   ] as const,
   request: {
@@ -158,6 +162,7 @@ const deleteProjectRoute = createRoute({
     "Permanently delete a project and everything in it. Archive it instead to keep the data.",
   middleware: [
     workspaceAccess.fromProject(),
+    requireTeamRole("owner"),
     requireWorkspacePermission({ project: ["delete"] }),
   ] as const,
   request: { params: projectParam },
@@ -182,6 +187,7 @@ const archiveProjectRoute = createRoute({
     "Hide a project from the default list without deleting it. Reversible with unarchive.",
   middleware: [
     workspaceAccess.fromProject(),
+    requireTeamRole("owner"),
     requireWorkspacePermission({ project: ["update"] }),
   ] as const,
   request: { params: projectParam },
@@ -205,6 +211,7 @@ const unarchiveProjectRoute = createRoute({
   description: "Return an archived project to the default list.",
   middleware: [
     workspaceAccess.fromProject(),
+    requireTeamRole("owner"),
     requireWorkspacePermission({ project: ["update"] }),
   ] as const,
   request: { params: projectParam },

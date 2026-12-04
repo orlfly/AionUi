@@ -1,10 +1,13 @@
 import { APIError } from "better-auth/api";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import db from "../../database";
-import { teamMemberTable, teamTable } from "../../database/schema";
+import {
+  agentTable,
+  teamAgentTable,
+  teamTable,
+} from "../../database/schema";
 import {
   formatBlockedTeamsMessage,
-  hasOwnerRole,
   planAccountDeletion,
   type TeamMembershipSummary,
 } from "../account-deletion";
@@ -12,42 +15,36 @@ import {
 async function collectMemberships(
   userId: string,
 ): Promise<TeamMembershipSummary[]> {
-  const memberships = await db
-    .select({
-      teamId: teamMemberTable.teamId,
-      role: teamMemberTable.role,
-    })
-    .from(teamMemberTable)
-    .where(eq(teamMemberTable.userId, userId));
+  const ownedTeams = await db
+    .select({ teamId: teamTable.id, teamName: teamTable.name })
+    .from(teamTable)
+    .where(eq(teamTable.ownerUserId, userId));
 
-  if (memberships.length === 0) {
+  if (ownedTeams.length === 0) {
     return [];
   }
 
-  const teamIds = memberships.map((membership) => membership.teamId);
-
-  const members = await db
-    .select({
-      teamId: teamMemberTable.teamId,
-      teamName: teamTable.name,
-      role: teamMemberTable.role,
-    })
-    .from(teamMemberTable)
-    .innerJoin(teamTable, eq(teamMemberTable.teamId, teamTable.id))
-    .where(inArray(teamMemberTable.teamId, teamIds));
-
-  return memberships.map((membership) => {
-    const teamMembers = members.filter(
-      (member) => member.teamId === membership.teamId,
+  const teamIds = ownedTeams.map((team) => team.teamId);
+  const otherOwnersRoster = await db
+    .select({ teamId: teamAgentTable.teamId })
+    .from(teamAgentTable)
+    .innerJoin(agentTable, eq(teamAgentTable.agentId, agentTable.id))
+    .where(
+      and(
+        inArray(teamAgentTable.teamId, teamIds),
+        ne(agentTable.ownerUserId, userId),
+      ),
     );
 
+  return ownedTeams.map((team) => {
+    const memberCount =
+      otherOwnersRoster.filter((row) => row.teamId === team.teamId).length + 1;
     return {
-      teamId: membership.teamId,
-      teamName: teamMembers[0]?.teamName ?? "team",
-      isOwner: hasOwnerRole(membership.role),
-      memberCount: teamMembers.length,
-      ownerCount: teamMembers.filter((member) => hasOwnerRole(member.role))
-        .length,
+      teamId: team.teamId,
+      teamName: team.teamName,
+      isOwner: true,
+      memberCount,
+      ownerCount: 1,
     };
   });
 }
@@ -65,17 +62,6 @@ export async function deleteAccountData(userId: string) {
     await db
       .delete(teamTable)
       .where(inArray(teamTable.id, plan.teamIdsToDelete));
-  }
-
-  if (plan.teamIdsToLeave.length > 0) {
-    await db
-      .delete(teamMemberTable)
-      .where(
-        and(
-          eq(teamMemberTable.userId, userId),
-          inArray(teamMemberTable.teamId, plan.teamIdsToLeave),
-        ),
-      );
   }
 
   return plan;

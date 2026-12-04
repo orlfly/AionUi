@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import db from "../../database";
 import {
   activityTable,
+  agentTable,
   taskReminderSentTable,
   type taskTable,
   userTable,
@@ -17,12 +18,23 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Changes = Partial<
   Pick<
     Task,
-    "title" | "status" | "priority" | "description" | "userId" | "dueDate"
+    | "title"
+    | "status"
+    | "priority"
+    | "description"
+    | "userId"
+    | "dueDate"
   >
 >;
 export type TaskBefore = Pick<
   Task,
-  "id" | "projectId" | "title" | "status" | "priority" | "userId" | "dueDate"
+  | "id"
+  | "projectId"
+  | "title"
+  | "status"
+  | "priority"
+  | "userId"
+  | "dueDate"
 > & { description?: string | null; columnId?: string | null };
 
 export async function recordTaskMutation(
@@ -121,9 +133,9 @@ export async function publishTaskMutation(
         : after.userId
           ? (
               await db
-                .select({ name: userTable.name })
-                .from(userTable)
-                .where(eq(userTable.id, after.userId))
+                .select({ name: agentTable.name })
+                .from(agentTable)
+                .where(eq(agentTable.id, after.userId))
                 .limit(1)
             )[0]
           : undefined;

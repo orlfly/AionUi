@@ -33,6 +33,10 @@
     "unreachableHint": "Kaneo API에 연결할 수 없습니다. 로컬 Kaneo 서비스를 시작하거나 KANEO_API_URL을 업데이트하세요."
   },
   "list": {
+    "selectTeam": "Select a team",
+    "selectTeamHint": "Select a team to view its projects.",
+    "noOwnedTeam": "Create a team before creating a project. Only team owners can create projects.",
+    "manageTeams": "Manage teams",
     "saved": "프로젝트가 저장되었습니다",
     "deleteTitle": "프로젝트 삭제",
     "deleteConfirm": "\"{{name}}\"을(를) 삭제할까요? 이 프로젝트와 해당 작업이 Kaneo에서 영구적으로 제거됩니다.",

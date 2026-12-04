@@ -1,8 +1,7 @@
-import { and, eq } from "drizzle-orm";
 import type { Context, Next } from "hono";
 import { HTTPException } from "hono/http-exception";
-import db, { schema } from "../database";
 import { isInstanceAdmin } from "./is-instance-admin";
+import { resolveTeamRole } from "./team-role";
 
 // Back-compat shim for the old workspace permission vocabulary. The team
 // model collapses viewer/member/admin/owner into a binary owner/member
@@ -67,23 +66,13 @@ export async function hasWorkspacePermission(
   const userId = c.get("userId");
   if (!userId) return false;
 
-  const [member] = await db
-    .select({ role: schema.teamMemberTable.role })
-    .from(schema.teamMemberTable)
-    .where(
-      and(
-        eq(schema.teamMemberTable.teamId, teamId),
-        eq(schema.teamMemberTable.userId, userId),
-      ),
-    )
-    .limit(1);
-
-  if (!member?.role) return false;
+  const role = await resolveTeamRole(userId, teamId);
+  if (!role) return false;
 
   if (satisfies(MANAGE_SETTINGS, permissions)) {
     // Integration settings and impersonation stay owner-tier in the team
     // model; plain members do not pass.
-    return ["owner", "admin"].includes(member.role);
+    return role === "owner";
   }
 
   return true;
@@ -111,25 +100,13 @@ export function requireWorkspacePermission(permissions: PermissionMap) {
       throw new HTTPException(401, { message: "Unauthorized" });
     }
 
-    const [member] = await db
-      .select({ role: schema.teamMemberTable.role })
-      .from(schema.teamMemberTable)
-      .where(
-        and(
-          eq(schema.teamMemberTable.teamId, teamId),
-          eq(schema.teamMemberTable.userId, userId),
-        ),
-      )
-      .limit(1);
+    const role = await resolveTeamRole(userId, teamId);
 
-    if (!member?.role) {
+    if (!role) {
       throw new HTTPException(403, { message: "Insufficient permissions" });
     }
 
-    if (
-      satisfies(MANAGE_SETTINGS, permissions) &&
-      !["owner", "admin"].includes(member.role)
-    ) {
+    if (satisfies(MANAGE_SETTINGS, permissions) && role !== "owner") {
       throw new HTTPException(403, { message: "Insufficient permissions" });
     }
 

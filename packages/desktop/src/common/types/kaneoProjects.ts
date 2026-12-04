@@ -24,9 +24,43 @@ export type KaneoTeam = {
   id: string;
   name: string;
   slug: string;
+  description: string | null;
   role: string | null;
   memberCount: number | null;
+  projectCount: number | null;
+  ownerUserId: string | null;
+  createdAt: string | null;
+  archivedAt: string | null;
   isDefault: boolean;
+};
+
+/** An assistant identity on a Kaneo team roster. */
+export type KaneoTeamAgent = {
+  id: string;
+  name: string;
+  ownerUserId: string;
+  ownerName: string;
+  joinedAt: string;
+  isMine: boolean;
+  /** Only populated for the caller's own assistants. */
+  localAssistantId: string | null;
+};
+
+export type KaneoTeamInvitationStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'expired';
+
+/** A team invitation, either sent by a team owner or received by the caller. */
+export type KaneoTeamInvitation = {
+  id: string;
+  teamId: string;
+  teamName: string;
+  inviterUserId: string;
+  inviterName: string;
+  inviteeUserId: string;
+  inviteeEmail: string;
+  status: KaneoTeamInvitationStatus;
+  createdAt: string;
+  expiresAt: string;
+  respondedAt: string | null;
 };
 
 export type KaneoProjectStatistics = {
@@ -162,10 +196,13 @@ export type KaneoActivity = {
 export type KaneoMember = {
   id: string;
   name: string;
-  email: string;
-  image: string | null;
-  role: string;
+  email?: string | null;
+  image?: string | null;
+  role?: string;
   joinedAt?: string;
+  ownerName?: string;
+  isMine?: boolean;
+  localAssistantId?: string | null;
 };
 
 export type KaneoNotification = {

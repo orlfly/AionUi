@@ -1,4 +1,50 @@
 {
+  "directory": {
+    "manage": "团队管理",
+    "title": "团队",
+    "tab": { "teams": "全部团队", "invitations": "邀请" },
+    "empty": "暂无团队，请从侧边栏创建。",
+    "role": { "owner": "创建者", "member": "成员" },
+    "memberCount": "{{count}} 个助手",
+    "projectCount": "{{count}} 个项目",
+    "materialize": "启动团队运行时",
+    "materializeSuccess": "团队运行时已启动",
+    "invitations": {
+      "empty": "暂无邀请",
+      "from": "{{name}} 邀请你加入",
+      "reject": "拒绝",
+      "accept": "接受",
+      "accepted": "已接受邀请",
+      "rejected": "已拒绝邀请",
+      "selectAssistant": "选择一个助手",
+      "pickAssistantTitle": "选择一个助手加入",
+      "pickAssistantHint": "团队成员是助手，请选择要加入该团队的本地助手。"
+    },
+    "detail": {
+      "agentAdded": "助手已加入团队",
+      "agentRemoved": "助手已移出团队",
+      "invited": "邀请已发送",
+      "renamed": "团队已重命名",
+      "deleteTitle": "删除该团队？",
+      "deleteHint": "团队不能有进行中的项目。团队成员关系将从 Kaneo 移除。",
+      "notFound": "团队不存在",
+      "openRuntime": "打开团队运行时",
+      "delete": "删除团队",
+      "members": "助手成员",
+      "mine": "我的",
+      "remove": "移除",
+      "noMembers": "暂无助手成员",
+      "addAssistant": "添加我的助手",
+      "add": "添加",
+      "settings": "团队设置",
+      "rename": "重命名",
+      "inviteTitle": "邀请用户",
+      "inviteHint": "被邀请人需选择一个助手加入。",
+      "invitePlaceholder": "user@example.com",
+      "invite": "邀请",
+      "cancel": "取消"
+    }
+  },
   "sider": {
     "title": "团队",
     "createTeam": "新建团队",
@@ -76,6 +122,7 @@
     "memberHint": "没有合适的助手当队员？创建后可让 Leader 在对话中创建临时队员。"
   },
   "removeAgent": {
+    "leader": "请先选择其他团队负责人，再移除当前负责人。",
     "confirmTitle": "移除团队成员",
     "confirmContent": "确定将该成员移出团队吗？",
     "confirmContentActive": "该成员正在工作中，确定要强制移除吗？其当前工作会被中断。"

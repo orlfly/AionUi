@@ -28,6 +28,7 @@ import { hasRegisteredUsers } from "./utils/instance-bootstrap";
 import { isCloud } from "./utils/is-cloud";
 import { isDisposableEmail } from "./utils/is-disposable-email";
 import { isLocalSignInPath } from "./utils/is-local-sign-in-path";
+import { listAccessibleTeamIds } from "./utils/team-role";
 import { authCaptchaPaths, verifyTurnstile } from "./utils/verify-turnstile";
 
 config();
@@ -99,7 +100,6 @@ export const auth = betterAuth({
       session: schema.sessionTable,
       verification: schema.verificationTable,
       team: schema.teamTable,
-      teamMember: schema.teamMemberTable,
       apikey: schema.apikeyTable,
       deviceCode: schema.deviceCodeTable,
     },
@@ -383,14 +383,10 @@ export const auth = betterAuth({
       if (ctx.path.startsWith("/sign-up") || ctx.path.startsWith("/sign-in")) {
         const newSession = ctx.context.newSession;
         if (newSession) {
-          const teamMembership = await db
-            .select({ teamId: schema.teamMemberTable.teamId })
-            .from(schema.teamMemberTable)
-            .where(eq(schema.teamMemberTable.userId, newSession.user.id))
-            .orderBy(schema.teamMemberTable.joinedAt)
-            .limit(1);
-
-          const activeTeamId = teamMembership[0]?.teamId || null;
+          const accessibleTeamIds = await listAccessibleTeamIds(
+            newSession.user.id,
+          );
+          const activeTeamId = accessibleTeamIds[0] || null;
 
           if (activeTeamId) {
             await db

@@ -13,12 +13,9 @@ import {
 } from "drizzle-orm";
 
 import db from "../../database";
-import {
-  projectTable,
-  taskTable,
-  teamMemberTable,
-} from "../../database/schema";
+import { projectTable, taskTable } from "../../database/schema";
 import { hasOpenBlocker } from "../../task-relation/blockers";
+import { listAccessibleTeamIds } from "../../utils/team-role";
 import { claimTask } from "./claim-task";
 
 /**
@@ -48,17 +45,12 @@ export async function claimNextTask({
   claimed: true;
   resumed: boolean;
 } | null> {
-  // Find all team IDs the user belongs to.
-  const teamMemberships = await db
-    .select({ teamId: teamMemberTable.teamId })
-    .from(teamMemberTable)
-    .where(eq(teamMemberTable.userId, userId));
+  // Find all team IDs the user can access through ownership or a roster agent.
+  const teamIds = await listAccessibleTeamIds(userId);
 
-  if (teamMemberships.length === 0) {
+  if (teamIds.length === 0) {
     return null;
   }
-
-  const teamIds = teamMemberships.map((m) => m.teamId);
 
   // Find all projects in those teams (or just the specified project).
   const projectQuery = projectId
@@ -102,11 +94,16 @@ export async function claimNextTask({
   // role-matched work would be masked. Fall back to `userId` when there is no
   // key (human caller) or for tasks assigned but never claimed by a key.
   const hasAgentKey = agentKeyId !== undefined && agentKeyId !== "";
+  const assignedToMyAgent = sql<boolean>`EXISTS (
+    SELECT 1 FROM "agent" a
+    WHERE a.id = ${taskTable.userId}
+      AND a.owner_user_id = ${userId}
+  )`;
   const mineCondition: SQL = isCodeReview
     ? eq(taskTable.reviewClaimedBy, agentKeyId ?? "")
     : hasAgentKey
-      ? sql<boolean>`(${taskTable.claimedBy} = ${agentKeyId} OR (${taskTable.claimedBy} IS NULL AND ${taskTable.userId} = ${userId}))`
-      : eq(taskTable.userId, userId);
+      ? sql<boolean>`(${taskTable.claimedBy} = ${agentKeyId} OR (${taskTable.claimedBy} IS NULL AND ${assignedToMyAgent}))`
+      : assignedToMyAgent;
   const freeCondition: SQL = isCodeReview
     ? isNull(taskTable.reviewClaimedBy)
     : isNull(taskTable.userId);

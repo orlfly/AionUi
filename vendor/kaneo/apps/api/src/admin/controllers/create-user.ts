@@ -3,8 +3,6 @@ import { eq } from "drizzle-orm";
 import db from "../../database";
 import {
   accountTable,
-  teamMemberTable,
-  teamTable,
   userTable,
 } from "../../database/schema";
 import { hashPassword, isValidUsername, normalizeUsername } from "../password";
@@ -66,23 +64,9 @@ export async function createUser(input: CreateUserInput) {
       password: hashed,
     });
 
-    if (input.teamId) {
-      const [workspace] = await tx
-        .select({ id: teamTable.id })
-        .from(teamTable)
-        .where(eq(teamTable.id, input.teamId))
-        .limit(1);
-      if (!workspace) {
-        throw new Error("Team not found.");
-      }
-      await tx.insert(teamMemberTable).values({
-        id: createId(),
-        teamId: input.teamId,
-        userId,
-        role: input.teamRole || "member",
-        joinedAt: now,
-      });
-    }
+    // Team membership is assistant-based. A team owner adds an assistant
+    // identity; an administrator cannot attach a user directly.
+    void now;
   });
 
   return { id: userId, username };

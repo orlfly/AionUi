@@ -117,6 +117,8 @@ import type {
   KaneoSearchResult,
   KaneoTaskDetail,
   KaneoTeam,
+  KaneoTeamAgent,
+  KaneoTeamInvitation,
   KaneoTimeEntry,
   KaneoUpdateProjectInput,
   KaneoUpdateTaskInput,
@@ -2282,11 +2284,15 @@ export const realtime = {
 
 export const team = {
   create: withResponseMap(
-    httpPost<TTeam, ICreateTeamParams>('/api/teams', (p) => ({
-      name: p.name,
-      agents: p.agents.map(toBackendAssistant),
-      ...(p.workspace ? { workspace: p.workspace } : {}),
-    })),
+    httpPost<TTeam, ICreateTeamParams>(
+      '/api/teams',
+      (p) => ({
+        name: p.name,
+        agents: p.agents.map(toBackendAssistant),
+        ...(p.workspace ? { workspace: p.workspace } : {}),
+      }),
+      (p) => (p.kaneo_team_id ? { 'X-Kaneo-Team-Id': p.kaneo_team_id } : undefined)
+    ),
     fromBackendTeam
   ),
   list: withResponseMap(
@@ -2571,6 +2577,45 @@ export const kaneoProjects = {
   teams: httpGet<KaneoTeam[]>('/api/kaneo/teams'),
   members: httpGet<KaneoMember[], { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/members`),
   teamLabels: httpGet<KaneoLabel[], { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/labels`),
+  createTeam: httpPost<KaneoTeam, { name: string }>('/api/kaneo/teams', (p) => ({ name: p.name })),
+  updateTeam: httpPatch<KaneoTeam, { teamId: string; name?: string }>(
+    (p) => `/api/kaneo/teams/${kaneoId(p.teamId)}`,
+    (p) => (p.name === undefined ? {} : { name: p.name })
+  ),
+  deleteTeam: httpDelete<unknown, { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}`),
+  teamAgents: httpGet<KaneoTeamAgent[], { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/agents`),
+  addTeamAgent: httpPost<KaneoTeamAgent, { teamId: string; assistantId: string; assistantName: string }>(
+    (p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/agents`,
+    (p) => ({ assistantId: p.assistantId, assistantName: p.assistantName })
+  ),
+  removeTeamAgent: httpDelete<unknown, { teamId: string; agentId: string }>(
+    (p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/agents/${kaneoId(p.agentId)}`
+  ),
+  leaveTeams: httpPost<{ leftTeams: string[] }, { assistantId: string }>('/api/kaneo/teams/leave', (p) => ({
+    assistantId: p.assistantId,
+  })),
+  teamInvitations: httpGet<KaneoTeamInvitation[], { teamId: string }>(
+    (p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/invitations`
+  ),
+  inviteToTeam: httpPost<KaneoTeamInvitation, { teamId: string; email: string }>(
+    (p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/invitations`,
+    (p) => ({ email: p.email })
+  ),
+  cancelTeamInvitation: httpDelete<unknown, { teamId: string; invitationId: string }>(
+    (p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/invitations/${kaneoId(p.invitationId)}`
+  ),
+  teamInvitationsInbox: httpGet<KaneoTeamInvitation[]>('/api/kaneo/teams/invitations'),
+  acceptTeamInvitation: httpPost<KaneoTeamAgent, { invitationId: string; assistantId: string; assistantName: string }>(
+    (p) => `/api/kaneo/teams/invitations/${kaneoId(p.invitationId)}/accept`,
+    (p) => ({ assistantId: p.assistantId, assistantName: p.assistantName })
+  ),
+  rejectTeamInvitation: httpPost<unknown, { invitationId: string }>(
+    (p) => `/api/kaneo/teams/invitations/${kaneoId(p.invitationId)}/reject`
+  ),
+  renameTeamAgent: httpPatch<unknown, { agentId: string; name: string }>(
+    (p) => `/api/kaneo/agents/${kaneoId(p.agentId)}/name`,
+    (p) => ({ name: p.name })
+  ),
 
   projects: httpGet<KaneoProjectList, { teamId?: string; includeArchived?: boolean }>((p) => {
     const query = new URLSearchParams();

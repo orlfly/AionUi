@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import {
   accountTableRelations,
+  agentTableRelations,
   activityTableRelations,
   apikeyTableRelations,
   assetTableRelations,
@@ -21,7 +22,8 @@ import {
   taskRelationTableRelations,
   taskReminderSentTableRelations,
   taskTableRelations,
-  teamMemberTableRelations,
+  teamAgentTableRelations,
+  teamInvitationTableRelations,
   teamTableRelations,
   timeEntryTableRelations,
   userNotificationPreferenceTableRelations,
@@ -34,6 +36,7 @@ import {
 import { resolveDatabaseConnectionString } from "./resolve-database-url";
 import {
   accountTable,
+  agentTable,
   activityTable,
   apikeyTable,
   assetTable,
@@ -57,7 +60,8 @@ import {
   taskRelationTable,
   taskReminderSentTable,
   taskTable,
-  teamMemberTable,
+  teamAgentTable,
+  teamInvitationTable,
   teamTable,
   timeEntryTable,
   userAvatarTable,
@@ -73,6 +77,7 @@ config();
 
 export const schema = {
   accountTable,
+  agentTable,
   assetTable,
   activityTable,
   apikeyTable,
@@ -96,7 +101,8 @@ export const schema = {
   taskRelationTable,
   taskReminderSentTable,
   taskTable,
-  teamMemberTable,
+  teamAgentTable,
+  teamInvitationTable,
   teamTable,
   timeEntryTable,
   userTable,
@@ -123,7 +129,8 @@ export const schema = {
   taskRelationTableRelations,
   taskReminderSentTableRelations,
   taskTableRelations,
-  teamMemberTableRelations,
+  teamAgentTableRelations,
+  teamInvitationTableRelations,
   teamTableRelations,
   timeEntryTableRelations,
   userTableRelations,

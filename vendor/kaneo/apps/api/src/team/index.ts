@@ -3,22 +3,29 @@ import { Hono } from "hono";
 import { describeRoute, resolver, validator } from "hono-openapi";
 import * as v from "valibot";
 import db from "../database";
-import { sessionTable, teamMemberTable } from "../database/schema";
+import { sessionTable } from "../database/schema";
 import { publishEvent } from "../events";
 import { requireTeamRole } from "../utils/require-team-role";
 import { teamAccess } from "../utils/team-access-middleware";
+import { resolveTeamRole } from "../utils/team-role";
 import {
-  addTeamMember,
+  acceptInvitation,
+  addTeamAgent,
   archiveTeam,
+  cancelInvitation,
+  createInvitation,
   createTeam,
   deleteTeam,
   getTeam,
-  listTeamMembers,
+  leaveTeams,
+  listTeamAgents,
+  listTeamInvitations,
   listTeamsForUser,
-  removeTeamMember,
-  unarchiveTeam,
+  listUserInvitations,
+  rejectInvitation,
+  removeTeamAgent,
+  renameAgent,
   updateTeam,
-  updateTeamMemberRole,
 } from "./controllers/index";
 
 const teamSchema = v.object({
@@ -28,20 +35,41 @@ const teamSchema = v.object({
   description: v.nullable(v.string()),
   role: v.picklist(["owner", "member"] as const),
   memberCount: v.number(),
+  projectCount: v.number(),
   createdAt: v.date(),
   archivedAt: v.nullable(v.date()),
 });
 
-const teamMemberSchema = v.object({
+const teamAgentSchema = v.object({
   id: v.string(),
   name: v.string(),
-  email: v.string(),
-  image: v.nullable(v.string()),
-  role: v.picklist(["owner", "member"] as const),
+  ownerUserId: v.string(),
+  ownerName: v.string(),
   joinedAt: v.date(),
+  isMine: v.boolean(),
+  localAssistantId: v.nullable(v.string()),
+});
+
+const teamInvitationSchema = v.object({
+  id: v.string(),
+  teamId: v.string(),
+  teamName: v.string(),
+  inviterUserId: v.string(),
+  inviterName: v.string(),
+  inviteeUserId: v.string(),
+  inviteeEmail: v.string(),
+  status: v.string(),
+  createdAt: v.date(),
+  expiresAt: v.date(),
+  respondedAt: v.nullable(v.date()),
 });
 
 const httpError = v.object({ message: v.string() });
+
+const assistantInput = v.object({
+  assistantId: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
+  assistantName: v.pipe(v.string(), v.minLength(1), v.maxLength(160)),
+});
 
 const team = new Hono<{
   Variables: {
@@ -50,16 +78,16 @@ const team = new Hono<{
     teamRole: "owner" | "member";
   };
 }>()
-  // List teams the caller belongs to.
   .get(
     "/",
     describeRoute({
       operationId: "listTeams",
       tags: ["Teams"],
-      description: "List teams the calling user is a member of",
+      description:
+        "List teams the caller owns or where the caller has an assistant on the roster",
       responses: {
         200: {
-          description: "Teams the caller belongs to",
+          description: "Accessible teams",
           content: {
             "application/json": { schema: resolver(v.array(teamSchema)) },
           },
@@ -77,13 +105,12 @@ const team = new Hono<{
     },
   )
 
-  // Create a team (caller becomes owner).
   .post(
     "/",
     describeRoute({
       operationId: "createTeam",
       tags: ["Teams"],
-      description: "Create a new team; the caller is added as owner",
+      description: "Create a team; the caller becomes its owner",
       responses: {
         200: {
           description: "Team created",
@@ -91,9 +118,7 @@ const team = new Hono<{
         },
         400: {
           description: "Validation error",
-          content: {
-            "application/json": { schema: resolver(httpError) },
-          },
+          content: { "application/json": { schema: resolver(httpError) } },
         },
       },
     }),
@@ -106,24 +131,22 @@ const team = new Hono<{
     async (c) => {
       const userId = c.get("userId");
       const { name } = c.req.valid("json");
-      const { team } = await createTeam(userId, name);
+      const created = await createTeam(userId, name);
       publishEvent("team.created", {
-        teamId: team.id,
-        teamName: team.name,
+        teamId: created.id,
+        teamName: created.name,
         ownerId: userId,
       });
-      return c.json(team);
+      return c.json(created, 200);
     },
   )
 
-  // Read the caller's persisted active team id. Registered before `/:teamId`
-  // so the literal path "active" is not consumed by the param route.
   .get(
     "/active",
     describeRoute({
       operationId: "getActiveTeam",
       tags: ["Teams"],
-      description: "Read the caller's persisted active team id.",
+      description: "Read the caller's persisted active team id",
       responses: {
         200: {
           description: "Active team id (null when none)",
@@ -147,23 +170,225 @@ const team = new Hono<{
     },
   )
 
-  // Get a single team the caller belongs to.
+  .put(
+    "/active",
+    describeRoute({
+      operationId: "setActiveTeam",
+      tags: ["Teams"],
+      description: "Mark an accessible team as the caller's active team",
+      responses: {
+        200: {
+          description: "Active team updated",
+          content: {
+            "application/json": {
+              schema: resolver(v.object({ teamId: v.nullable(v.string()) })),
+            },
+          },
+        },
+        403: {
+          description: "No access to the team",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
+      },
+    }),
+    validator("json", v.object({ teamId: v.nullable(v.string()) })),
+    async (c) => {
+      const userId = c.get("userId");
+      const { teamId } = c.req.valid("json");
+      if (teamId && !(await resolveTeamRole(userId, teamId))) {
+        return c.json({ message: "No access to this team" }, 403);
+      }
+      await db
+        .update(sessionTable)
+        .set({ activeTeamId: teamId })
+        .where(eq(sessionTable.userId, userId));
+      return c.json({ teamId }, 200);
+    },
+  )
+
+  .get(
+    "/invitations",
+    describeRoute({
+      operationId: "listUserTeamInvitations",
+      tags: ["Team Invitations"],
+      description: "List the caller's pending team invitations",
+      responses: {
+        200: {
+          description: "Pending invitations",
+          content: {
+            "application/json": {
+              schema: resolver(v.array(teamInvitationSchema)),
+            },
+          },
+        },
+      },
+    }),
+    async (c) => {
+      const userId = c.get("userId");
+      return c.json(await listUserInvitations(userId));
+    },
+  )
+
+  .post(
+    "/invitations/:invitationId/accept",
+    describeRoute({
+      operationId: "acceptTeamInvitation",
+      tags: ["Team Invitations"],
+      description:
+        "Accept an invitation by designating one local assistant to join the team",
+      responses: {
+        200: {
+          description: "Invitation accepted",
+          content: {
+            "application/json": {
+              schema: resolver(
+                v.object({ teamId: v.string(), agentId: v.string() }),
+              ),
+            },
+          },
+        },
+        403: {
+          description: "Invitation belongs to another user",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
+        404: {
+          description: "Invitation not found",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
+        409: {
+          description: "Invitation is no longer pending",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
+        410: {
+          description: "Invitation expired",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
+      },
+    }),
+    validator("param", v.object({ invitationId: v.string() })),
+    validator("json", assistantInput),
+    async (c) => {
+      const userId = c.get("userId");
+      const { invitationId } = c.req.valid("param");
+      const { assistantId, assistantName } = c.req.valid("json");
+      const result = await acceptInvitation(
+        invitationId,
+        userId,
+        assistantId,
+        assistantName,
+      );
+      return c.json(result, 200);
+    },
+  )
+
+  .post(
+    "/invitations/:invitationId/reject",
+    describeRoute({
+      operationId: "rejectTeamInvitation",
+      tags: ["Team Invitations"],
+      description: "Reject a pending team invitation",
+      responses: {
+        200: {
+          description: "Invitation rejected",
+          content: {
+            "application/json": { schema: resolver(v.object({ ok: v.boolean() })) },
+          },
+        },
+        404: {
+          description: "Invitation not found",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
+      },
+    }),
+    validator("param", v.object({ invitationId: v.string() })),
+    async (c) => {
+      const userId = c.get("userId");
+      const { invitationId } = c.req.valid("param");
+      await rejectInvitation(invitationId, userId);
+      return c.json({ ok: true }, 200);
+    },
+  )
+
+  .post(
+    "/leave",
+    describeRoute({
+      operationId: "leaveTeams",
+      tags: ["Teams"],
+      description:
+        "Remove the caller's assistant identity from every team roster",
+      responses: {
+        200: {
+          description: "Teams the assistant left",
+          content: {
+            "application/json": {
+              schema: resolver(v.object({ leftTeams: v.array(v.string()) })),
+            },
+          },
+        },
+      },
+    }),
+    validator(
+      "json",
+      v.object({ assistantId: v.pipe(v.string(), v.minLength(1)) }),
+    ),
+    async (c) => {
+      const userId = c.get("userId");
+      const { assistantId } = c.req.valid("json");
+      return c.json(await leaveTeams(userId, assistantId), 200);
+    },
+  )
+
+  .patch(
+    "/agents/:agentId/name",
+    describeRoute({
+      operationId: "renameAgentIdentity",
+      tags: ["Teams"],
+      description: "Update the display name of the caller's agent identity",
+      responses: {
+        200: {
+          description: "Renamed",
+          content: {
+            "application/json": { schema: resolver(v.object({ ok: v.boolean() })) },
+          },
+        },
+        404: {
+          description: "Agent not found",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
+      },
+    }),
+    validator("param", v.object({ agentId: v.string() })),
+    validator(
+      "json",
+      v.object({ name: v.pipe(v.string(), v.minLength(1), v.maxLength(160)) }),
+    ),
+    async (c) => {
+      const userId = c.get("userId");
+      const { agentId } = c.req.valid("param");
+      const { name } = c.req.valid("json");
+      await renameAgent(userId, agentId, name);
+      return c.json({ ok: true }, 200);
+    },
+  )
+
   .get(
     "/:teamId",
     describeRoute({
       operationId: "getTeam",
       tags: ["Teams"],
-      description: "Get the details of a team the caller belongs to",
+      description: "Get a team the caller can access",
       responses: {
         200: {
           description: "Team details",
           content: { "application/json": { schema: resolver(teamSchema) } },
         },
         403: {
-          description: "Authorization error",
-          content: {
-            "application/json": { schema: resolver(httpError) },
-          },
+          description: "No access to the team",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
+        404: {
+          description: "Team not found",
+          content: { "application/json": { schema: resolver(httpError) } },
         },
       },
     }),
@@ -171,121 +396,25 @@ const team = new Hono<{
     teamAccess.fromTeam(),
     async (c) => {
       const { teamId } = c.req.valid("param");
-      const userId = c.get("userId");
-      const team = await getTeam(teamId, userId);
-      if (!team) {
-        return c.json({ message: "Team not found" }, 404);
-      }
-      return c.json(team);
-    },
-  )
-  // Persist the active team on the user's most recent session.
-  // Used by the web app to remember which team the caller is currently viewing.
-  .put(
-    "/active",
-    describeRoute({
-      operationId: "setActiveTeam",
-      tags: ["Teams"],
-      description: "Mark a team as the caller's active team.",
-      responses: {
-        200: {
-          description: "Active team updated",
-          content: {
-            "application/json": {
-              schema: resolver(v.object({ teamId: v.string() })),
-            },
-          },
-        },
-      },
-    }),
-    validator("json", v.object({ teamId: v.string() })),
-    async (c) => {
-      const userId = c.get("userId");
-      const { teamId } = c.req.valid("json");
-
-      // Verify the caller actually belongs to this team before marking it
-      // active. Without this guard any authenticated user could spoof the
-      // session column.
-      const [membership] = await db
-        .select({ id: teamMemberTable.id })
-        .from(teamMemberTable)
-        .where(
-          and(
-            eq(teamMemberTable.teamId, teamId),
-            eq(teamMemberTable.userId, userId),
-          ),
-        )
-        .limit(1);
-
-      if (!membership) {
-        return c.json({ message: "Not a member of this team" }, 403);
-      }
-
-      const [latestSession] = await db
-        .select({ id: sessionTable.id })
-        .from(sessionTable)
-        .where(eq(sessionTable.userId, userId))
-        .orderBy(sessionTable.createdAt)
-        .limit(1);
-
-      if (latestSession) {
-        await db
-          .update(sessionTable)
-          .set({ activeTeamId: teamId })
-          .where(eq(sessionTable.id, latestSession.id));
-      }
-
-      return c.json({ teamId });
-    },
-  )
-  .delete(
-    "/active",
-    describeRoute({
-      operationId: "clearActiveTeam",
-      tags: ["Teams"],
-      description: "Clear the caller's active team marker.",
-      responses: {
-        200: {
-          description: "Active team cleared",
-          content: {
-            "application/json": {
-              schema: resolver(v.object({ cleared: v.boolean() })),
-            },
-          },
-        },
-      },
-    }),
-    async (c) => {
-      const userId = c.get("userId");
-      const [latestSession] = await db
-        .select({ id: sessionTable.id })
-        .from(sessionTable)
-        .where(eq(sessionTable.userId, userId))
-        .orderBy(sessionTable.createdAt)
-        .limit(1);
-
-      if (latestSession) {
-        await db
-          .update(sessionTable)
-          .set({ activeTeamId: null })
-          .where(eq(sessionTable.id, latestSession.id));
-      }
-
-      return c.json({ cleared: true });
+      const role = c.get("teamRole");
+      return c.json(await getTeam(teamId, role), 200);
     },
   )
 
-  // Update a team (owner only).
-  .put(
+  .patch(
     "/:teamId",
     describeRoute({
       operationId: "updateTeam",
       tags: ["Teams"],
-      description: "Update the name or slug of a team (owner only)",
+      description: "Rename or describe a team; owner only",
       responses: {
         200: {
-          description: "Team updated",
+          description: "Updated team",
           content: { "application/json": { schema: resolver(teamSchema) } },
+        },
+        403: {
+          description: "Owner role required",
+          content: { "application/json": { schema: resolver(httpError) } },
         },
       },
     }),
@@ -293,8 +422,10 @@ const team = new Hono<{
     validator(
       "json",
       v.object({
-        name: v.optional(v.string()),
-        slug: v.optional(v.string()),
+        name: v.optional(
+          v.pipe(v.string(), v.minLength(1), v.maxLength(120)),
+        ),
+        description: v.optional(v.nullable(v.string())),
       }),
     ),
     teamAccess.fromTeam(),
@@ -302,29 +433,32 @@ const team = new Hono<{
     async (c) => {
       const { teamId } = c.req.valid("param");
       const input = c.req.valid("json");
-      await updateTeam(teamId, input);
-      const userId = c.get("userId");
-      const team = await getTeam(teamId, userId);
-      return c.json(team);
+      const updated = await updateTeam(teamId, input);
+      publishEvent("team.updated", { teamId, name: updated.name });
+      return c.json(updated, 200);
     },
   )
 
-  // Delete a team (owner only).
   .delete(
     "/:teamId",
     describeRoute({
       operationId: "deleteTeam",
       tags: ["Teams"],
-      description:
-        "Delete a team. Cascades to projects, columns, tasks, and memberships (owner only).",
+      description: "Delete a team with no active projects; owner only",
       responses: {
         200: {
-          description: "Team deleted",
+          description: "Deleted",
           content: {
-            "application/json": {
-              schema: resolver(v.object({ deleted: v.boolean() })),
-            },
+            "application/json": { schema: resolver(v.object({ ok: v.boolean() })) },
           },
+        },
+        403: {
+          description: "Owner role required",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
+        409: {
+          description: "Team still has active projects",
+          content: { "application/json": { schema: resolver(httpError) } },
         },
       },
     }),
@@ -334,24 +468,22 @@ const team = new Hono<{
     async (c) => {
       const { teamId } = c.req.valid("param");
       await deleteTeam(teamId);
-      return c.json({ deleted: true });
+      publishEvent("team.deleted", { teamId });
+      return c.json({ ok: true }, 200);
     },
   )
 
-  // Archive a team (owner only).
   .put(
     "/:teamId/archive",
     describeRoute({
       operationId: "archiveTeam",
       tags: ["Teams"],
-      description: "Archive a team (owner only).",
+      description: "Archive a team; owner only",
       responses: {
         200: {
-          description: "Team archived",
+          description: "Archived",
           content: {
-            "application/json": {
-              schema: resolver(v.object({ archived: v.boolean() })),
-            },
+            "application/json": { schema: resolver(v.object({ ok: v.boolean() })) },
           },
         },
       },
@@ -361,25 +493,22 @@ const team = new Hono<{
     requireTeamRole("owner"),
     async (c) => {
       const { teamId } = c.req.valid("param");
-      await archiveTeam(teamId);
-      return c.json({ archived: true });
+      await archiveTeam(teamId, true);
+      return c.json({ ok: true }, 200);
     },
   )
 
-  // Unarchive a team (owner only).
   .put(
     "/:teamId/unarchive",
     describeRoute({
       operationId: "unarchiveTeam",
       tags: ["Teams"],
-      description: "Unarchive a team (owner only).",
+      description: "Restore an archived team; owner only",
       responses: {
         200: {
-          description: "Team unarchived",
+          description: "Restored",
           content: {
-            "application/json": {
-              schema: resolver(v.object({ archived: v.boolean() })),
-            },
+            "application/json": { schema: resolver(v.object({ ok: v.boolean() })) },
           },
         },
       },
@@ -389,24 +518,23 @@ const team = new Hono<{
     requireTeamRole("owner"),
     async (c) => {
       const { teamId } = c.req.valid("param");
-      await unarchiveTeam(teamId);
-      return c.json({ archived: false });
+      await archiveTeam(teamId, false);
+      return c.json({ ok: true }, 200);
     },
   )
 
-  // List team members (any role).
   .get(
-    "/:teamId/members",
+    "/:teamId/agents",
     describeRoute({
-      operationId: "listTeamMembers",
+      operationId: "listTeamAgents",
       tags: ["Teams"],
-      description: "List members of a team",
+      description: "List the assistant roster of a team",
       responses: {
         200: {
-          description: "Team members",
+          description: "Roster",
           content: {
             "application/json": {
-              schema: resolver(v.array(teamMemberSchema)),
+              schema: resolver(v.array(teamAgentSchema)),
             },
           },
         },
@@ -415,138 +543,200 @@ const team = new Hono<{
     validator("param", v.object({ teamId: v.string() })),
     teamAccess.fromTeam(),
     async (c) => {
+      const userId = c.get("userId");
       const { teamId } = c.req.valid("param");
-      const members = await listTeamMembers(teamId);
-      return c.json(members);
+      return c.json(await listTeamAgents(teamId, userId));
     },
   )
 
-  // Add a user to the team (owner only).
   .post(
-    "/:teamId/members",
+    "/:teamId/agents",
     describeRoute({
-      operationId: "addTeamMember",
+      operationId: "addTeamAgent",
       tags: ["Teams"],
-      description: "Add a user to a team with a role (owner only).",
+      description: "Add one of the caller's assistants to the roster; owner only",
       responses: {
         200: {
-          description: "Membership added",
+          description: "Roster entry",
           content: {
-            "application/json": {
-              schema: resolver(
-                v.object({ added: v.boolean(), role: v.string() }),
-              ),
-            },
+            "application/json": { schema: resolver(teamAgentSchema) },
           },
         },
+        403: {
+          description: "Owner role required",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
         409: {
-          description: "User is already a member",
-          content: {
-            "application/json": { schema: resolver(httpError) },
-          },
+          description: "Assistant already on the roster",
+          content: { "application/json": { schema: resolver(httpError) } },
         },
       },
     }),
     validator("param", v.object({ teamId: v.string() })),
-    validator(
-      "json",
-      v.object({
-        userId: v.string(),
-        role: v.picklist(["owner", "member"] as const),
-      }),
-    ),
+    validator("json", assistantInput),
+    teamAccess.fromTeam(),
+    requireTeamRole("owner"),
+    async (c) => {
+      const userId = c.get("userId");
+      const { teamId } = c.req.valid("param");
+      const { assistantId, assistantName } = c.req.valid("json");
+      const added = await addTeamAgent(
+        teamId,
+        userId,
+        assistantId,
+        assistantName,
+      );
+      publishEvent("team.agent_added", {
+        teamId,
+        agentId: added.id,
+        ownerUserId: userId,
+      });
+      return c.json(added, 200);
+    },
+  )
+
+  .delete(
+    "/:teamId/agents/:agentId",
+    describeRoute({
+      operationId: "removeTeamAgent",
+      tags: ["Teams"],
+      description: "Remove any assistant from the roster; owner only",
+      responses: {
+        200: {
+          description: "Removed",
+          content: {
+            "application/json": { schema: resolver(v.object({ ok: v.boolean() })) },
+          },
+        },
+        403: {
+          description: "Owner role required",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
+        404: {
+          description: "Assistant not on the roster",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
+      },
+    }),
+    validator("param", v.object({ teamId: v.string(), agentId: v.string() })),
+    teamAccess.fromTeam(),
+    requireTeamRole("owner"),
+    async (c) => {
+      const { teamId, agentId } = c.req.valid("param");
+      await removeTeamAgent(teamId, agentId);
+      publishEvent("team.agent_removed", { teamId, agentId });
+      return c.json({ ok: true }, 200);
+    },
+  )
+
+  .get(
+    "/:teamId/invitations",
+    describeRoute({
+      operationId: "listTeamInvitations",
+      tags: ["Team Invitations"],
+      description: "List invitations for a team; owner only",
+      responses: {
+        200: {
+          description: "Invitations",
+          content: {
+            "application/json": {
+              schema: resolver(v.array(teamInvitationSchema)),
+            },
+          },
+        },
+        403: {
+          description: "Owner role required",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
+      },
+    }),
+    validator("param", v.object({ teamId: v.string() })),
     teamAccess.fromTeam(),
     requireTeamRole("owner"),
     async (c) => {
       const { teamId } = c.req.valid("param");
-      const { userId, role } = c.req.valid("json");
-      const result = await addTeamMember(teamId, userId, role);
-      if (!result.added) {
-        return c.json({ message: "User is already a member" }, 409);
-      }
-      return c.json({ added: true, role: result.role });
+      return c.json(await listTeamInvitations(teamId));
     },
   )
 
-  // Change a member's role (owner only).
-  .patch(
-    "/:teamId/members/:userId",
+  .post(
+    "/:teamId/invitations",
     describeRoute({
-      operationId: "updateTeamMember",
-      tags: ["Teams"],
-      description: "Change a member's role (owner only).",
+      operationId: "createTeamInvitation",
+      tags: ["Team Invitations"],
+      description: "Invite an existing user by email; owner only",
       responses: {
         200: {
-          description: "Role updated",
+          description: "Created invitation",
           content: {
-            "application/json": {
-              schema: resolver(v.object({ role: v.string() })),
-            },
+            "application/json": { schema: resolver(teamInvitationSchema) },
           },
         },
+        403: {
+          description: "Owner role required",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
+        404: {
+          description: "Invitee not found",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
         409: {
-          description: "Last owner protection",
-          content: {
-            "application/json": { schema: resolver(httpError) },
-          },
+          description: "Invitee already has an assistant or a pending invitation",
+          content: { "application/json": { schema: resolver(httpError) } },
         },
       },
     }),
-    validator("param", v.object({ teamId: v.string(), userId: v.string() })),
+    validator("param", v.object({ teamId: v.string() })),
+    validator("json", v.object({ email: v.pipe(v.string(), v.minLength(3)) })),
+    teamAccess.fromTeam(),
+    requireTeamRole("owner"),
+    async (c) => {
+      const userId = c.get("userId");
+      const { teamId } = c.req.valid("param");
+      const { email } = c.req.valid("json");
+      const created = await createInvitation(teamId, userId, email);
+      publishEvent("team.invitation_created", {
+        teamId,
+        invitationId: created.id,
+        inviteeUserId: created.inviteeUserId,
+      });
+      return c.json(created, 200);
+    },
+  )
+
+  .delete(
+    "/:teamId/invitations/:invitationId",
+    describeRoute({
+      operationId: "cancelTeamInvitation",
+      tags: ["Team Invitations"],
+      description: "Cancel a pending invitation; owner only",
+      responses: {
+        200: {
+          description: "Cancelled",
+          content: {
+            "application/json": { schema: resolver(v.object({ ok: v.boolean() })) },
+          },
+        },
+        403: {
+          description: "Owner role required",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
+        404: {
+          description: "Pending invitation not found",
+          content: { "application/json": { schema: resolver(httpError) } },
+        },
+      },
+    }),
     validator(
-      "json",
-      v.object({ role: v.picklist(["owner", "member"] as const) }),
+      "param",
+      v.object({ teamId: v.string(), invitationId: v.string() }),
     ),
     teamAccess.fromTeam(),
     requireTeamRole("owner"),
     async (c) => {
-      const { teamId, userId } = c.req.valid("param");
-      const { role } = c.req.valid("json");
-      const result = await updateTeamMemberRole(teamId, userId, role);
-      if (!result.updated) {
-        return c.json({ message: `Cannot change role: ${result.reason}` }, 409);
-      }
-      return c.json({ role: result.role });
-    },
-  )
-
-  // Remove a member (owner only).
-  .delete(
-    "/:teamId/members/:userId",
-    describeRoute({
-      operationId: "removeTeamMember",
-      tags: ["Teams"],
-      description: "Remove a member from a team (owner only).",
-      responses: {
-        200: {
-          description: "Member removed",
-          content: {
-            "application/json": {
-              schema: resolver(v.object({ removed: v.boolean() })),
-            },
-          },
-        },
-        409: {
-          description: "Last owner protection",
-          content: {
-            "application/json": { schema: resolver(httpError) },
-          },
-        },
-      },
-    }),
-    validator("param", v.object({ teamId: v.string(), userId: v.string() })),
-    teamAccess.fromTeam(),
-    requireTeamRole("owner"),
-    async (c) => {
-      const { teamId, userId } = c.req.valid("param");
-      const result = await removeTeamMember(teamId, userId);
-      if (!result.removed) {
-        return c.json(
-          { message: `Cannot remove member: ${result.reason}` },
-          409,
-        );
-      }
-      return c.json({ removed: true });
+      const { teamId, invitationId } = c.req.valid("param");
+      await cancelInvitation(teamId, invitationId);
+      return c.json({ ok: true }, 200);
     },
   );
 

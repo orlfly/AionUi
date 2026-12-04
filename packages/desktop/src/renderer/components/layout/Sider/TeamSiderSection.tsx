@@ -17,6 +17,7 @@ import { blurActiveElement } from '@renderer/utils/ui/focus';
 import { useTeamList } from '@renderer/pages/team/hooks/useTeamList';
 import { useSiderTeamBadges } from '@renderer/pages/team/hooks/useSiderTeamBadges';
 import TeamCreateModal from '@renderer/pages/team/components/TeamCreateModal';
+import { kaneoProjectApi, kaneoErrorMessage } from '@renderer/services/kaneoProject/api';
 import { ipcBridge } from '@/common';
 import SiderItem from './SiderItem';
 import type { SiderMenuItem } from './SiderItem';
@@ -77,6 +78,7 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
     if (!renameId || !renameName.trim()) return;
     setRenameLoading(true);
     try {
+      await kaneoProjectApi.updateTeam.invoke({ teamId: renameId, name: renameName.trim() });
       await ipcBridge.team.renameTeam.invoke({ id: renameId, name: renameName.trim() });
       await refreshTeams();
       await globalMutate(`team/${renameId}`);
@@ -86,7 +88,7 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
       setRenameName('');
     } catch (err) {
       console.error('Failed to rename team:', err);
-      Message.error(t('team.sider.rename'));
+      Message.error(kaneoErrorMessage(err) || t('team.sider.rename'));
     } finally {
       setRenameLoading(false);
     }
@@ -284,6 +286,19 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
                 </div>
               );
             })}
+          {expanded && (
+            <SiderItem
+              icon={<Peoples theme='outline' size='16' fill='currentColor' style={{ lineHeight: 0 }} />}
+              name={t('team.directory.manage', { defaultValue: 'Team management' })}
+              selected={pathname.startsWith('/team-directory')}
+              onClick={() => {
+                cleanupSiderTooltips();
+                blurActiveElement();
+                Promise.resolve(navigate('/team-directory')).catch(console.error);
+                if (onSessionClick) onSessionClick();
+              }}
+            />
+          )}
         </div>
       )}
       <TeamCreateModal

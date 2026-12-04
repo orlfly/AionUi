@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { taskTable, userTable } from "../../database/schema";
+import { agentTable, taskTable } from "../../database/schema";
 
 async function getTask(taskId: string) {
   const task = await db
@@ -23,13 +23,13 @@ async function getTask(taskId: string) {
       claimedAt: taskTable.claimedAt,
       reviewClaimedBy: taskTable.reviewClaimedBy,
       reviewClaimedAt: taskTable.reviewClaimedAt,
-      assigneeName: userTable.name,
-      assigneeId: userTable.id,
+      assigneeName: agentTable.name,
+      assigneeId: agentTable.id,
       projectId: taskTable.projectId,
       requiredRole: taskTable.requiredRole,
     })
     .from(taskTable)
-    .leftJoin(userTable, eq(taskTable.userId, userTable.id))
+    .leftJoin(agentTable, eq(taskTable.userId, agentTable.id))
     .where(eq(taskTable.id, taskId))
     .limit(1);
 

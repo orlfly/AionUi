@@ -20,6 +20,7 @@ import useSWR from 'swr';
 import { revalidateAcpConfigOptions } from '@/renderer/hooks/agent/useAcpConfigOptions';
 import { getConversationOrNull } from '@/renderer/pages/conversation/utils/conversationCache';
 import { removeTeamAssistantWithCronCleanup } from '../utils/removeTeamAssistantWithCronCleanup';
+import { kaneoProjectApi } from '@renderer/services/kaneoProject/api';
 import {
   applyTeamRuntimeStatusToMembershipMutationState,
   applyTeamSessionStatusToMembershipMutationState,
@@ -129,6 +130,11 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
 
   const addAssistant = useCallback(
     async (assistant: TeamAssistantInput): Promise<TeamAssistant> => {
+      await kaneoProjectApi.addTeamAgent.invoke({
+        teamId: team.id,
+        assistantId: assistant.assistant_id,
+        assistantName: assistant.assistant_name,
+      });
       const created = await ipcBridge.team.addAgent.invoke({ team_id: team.id, assistant });
       await mutateTeam();
       return created;
@@ -146,6 +152,14 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
 
   const removeAssistant = useCallback(
     async (slot_id: string) => {
+      const slot = team.assistants.find((assistant) => assistant.slot_id === slot_id);
+      if (slot?.assistant_id) {
+        const roster = await kaneoProjectApi.teamAgents.invoke({ teamId: team.id });
+        const identity = roster.find((agent) => agent.isMine && agent.localAssistantId === slot.assistant_id);
+        if (identity) {
+          await kaneoProjectApi.removeTeamAgent.invoke({ teamId: team.id, agentId: identity.id });
+        }
+      }
       await removeTeamAssistantWithCronCleanup({
         team,
         slot_id,

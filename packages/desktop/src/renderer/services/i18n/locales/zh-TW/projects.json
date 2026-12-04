@@ -33,6 +33,10 @@
     "unreachableHint": "無法連線至 Kaneo API。請啟動本機 Kaneo 服務或更新 KANEO_API_URL。"
   },
   "list": {
+    "selectTeam": "Select a team",
+    "selectTeamHint": "Select a team to view its projects.",
+    "noOwnedTeam": "Create a team before creating a project. Only team owners can create projects.",
+    "manageTeams": "Manage teams",
     "saved": "專案已儲存",
     "deleteTitle": "刪除專案",
     "deleteConfirm": "刪除「{{name}}」？這會從 Kaneo 永久移除該專案及其任務。",

@@ -12,6 +12,9 @@ import type { Assistant } from '@/common/types/agent/assistantTypes';
 const createTeamInvokeMock = vi.fn();
 const resolveDefaultTeamAgentModelMock = vi.fn();
 const messageErrorMock = vi.fn();
+const kaneoCreateTeamMock = vi.fn();
+const kaneoAddTeamAgentMock = vi.fn();
+const kaneoTeamAgentsMock = vi.fn();
 
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
@@ -105,6 +108,15 @@ vi.mock('@/common', () => ({
   },
 }));
 
+vi.mock('@renderer/services/kaneoProject/api', () => ({
+  kaneoProjectApi: {
+    createTeam: { invoke: (...args: unknown[]) => kaneoCreateTeamMock(...args) },
+    addTeamAgent: { invoke: (...args: unknown[]) => kaneoAddTeamAgentMock(...args) },
+    teamAgents: { invoke: (...args: unknown[]) => kaneoTeamAgentsMock(...args) },
+  },
+  kaneoErrorMessage: (error: unknown) => String(error),
+}));
+
 vi.mock('@renderer/pages/team/components/teamCreateModelResolver', () => ({
   resolveDefaultTeamAgentModel: (...args: unknown[]) => resolveDefaultTeamAgentModelMock(...args),
 }));
@@ -125,6 +137,12 @@ describe('TeamCreateModal', () => {
   beforeEach(() => {
     createTeamInvokeMock.mockReset();
     createTeamInvokeMock.mockResolvedValue({ id: 'team-1', assistants: [], agents: [] });
+    kaneoCreateTeamMock.mockReset();
+    kaneoCreateTeamMock.mockResolvedValue({ id: 'kaneo-team-1', name: 'Team' });
+    kaneoAddTeamAgentMock.mockReset();
+    kaneoAddTeamAgentMock.mockResolvedValue({});
+    kaneoTeamAgentsMock.mockReset();
+    kaneoTeamAgentsMock.mockResolvedValue([]);
     resolveDefaultTeamAgentModelMock.mockReset();
     resolveDefaultTeamAgentModelMock.mockResolvedValue(undefined);
     messageErrorMock.mockReset();
@@ -429,6 +447,7 @@ describe('TeamCreateModal · mobile (narrow screen)', () => {
     await waitFor(() => expect(createTeamInvokeMock).toHaveBeenCalledTimes(1));
     const payload = createTeamInvokeMock.mock.calls[0][0];
     expect(payload.name).toBe('Mobile Team');
+    expect(payload.kaneo_team_id).toBe('kaneo-team-1');
     expect(payload.agents[0]).toMatchObject({ role: 'leader', assistant_id: 'bare-aionrs' });
   });
 });

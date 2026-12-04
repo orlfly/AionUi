@@ -5,7 +5,7 @@ import { columnTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { deleteOrphanedAssets } from "../../storage/cleanup-assets";
 import {
-  assertAssignableUser,
+  assertAssignableAgent,
   getProjectTeamId,
 } from "../../utils/assert-assignable-user";
 import { boardDescription, descriptionDeferred } from "../description-pages";
@@ -85,7 +85,7 @@ async function updateTask(
   // bypass the assignee membership check used by the dedicated endpoint.
   const normalizedUserId = userId?.trim() || undefined;
   if (normalizedUserId) {
-    await assertAssignableUser(
+    await assertAssignableAgent(
       normalizedUserId,
       await getProjectTeamId(projectId),
     );
@@ -103,7 +103,7 @@ async function updateTask(
       description,
       priority,
       position,
-      userId: userId || null,
+      userId: normalizedUserId ?? null,
       requiredRole: requiredRole ?? null,
     })
     .where(eq(taskTable.id, id))

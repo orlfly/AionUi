@@ -3,6 +3,7 @@ import { HUMAN_REQUIRED_ROLE, isHumanRequiredRole } from "@kaneo/permissions";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db, { schema } from "../../database";
+import { agentTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { listOpenBlockers } from "../../task-relation/blockers";
 
@@ -54,12 +55,14 @@ export async function claimTask({
       id: schema.taskTable.id,
       status: schema.taskTable.status,
       userId: schema.taskTable.userId,
+      assigneeOwnerId: agentTable.ownerUserId,
       claimedBy: schema.taskTable.claimedBy,
       requiredRole: schema.taskTable.requiredRole,
       reviewClaimedBy: schema.taskTable.reviewClaimedBy,
       title: schema.taskTable.title,
     })
     .from(schema.taskTable)
+    .leftJoin(agentTable, eq(agentTable.id, schema.taskTable.userId))
     .where(eq(schema.taskTable.id, taskId))
     .limit(1);
 
@@ -79,8 +82,8 @@ export async function claimTask({
   // it yet. A task held by another persona's key is never mine.
   const ownedByCaller = hasAgentKey
     ? candidate.claimedBy === agentKeyId ||
-      (candidate.claimedBy === null && candidate.userId === userId)
-    : candidate.userId === userId;
+      (candidate.claimedBy === null && candidate.assigneeOwnerId === userId)
+    : candidate.assigneeOwnerId === userId;
   const isMineInProgress =
     !isCodeReview && candidate.status === "in-progress" && ownedByCaller;
   const statusAllowed = isCodeReview
@@ -128,7 +131,7 @@ export async function claimTask({
     };
   }
 
-  const assignedToMe = candidate.userId === userId;
+  const assignedToMe = candidate.assigneeOwnerId === userId;
   const claimedByAnotherPersona =
     hasAgentKey &&
     candidate.claimedBy !== null &&
@@ -197,7 +200,13 @@ export async function claimTask({
     eq(schema.taskTable.status, claimableStatus),
   ];
   if (assignedToMe) {
-    whereClauses.push(eq(schema.taskTable.userId, userId));
+    whereClauses.push(
+      sql`EXISTS (
+        SELECT 1 FROM "agent" a
+        WHERE a.id = ${schema.taskTable.userId}
+          AND a.owner_user_id = ${userId}
+      )`,
+    );
   } else if (isCodeReview) {
     // Take the review lock only if it is free or already held by this key.
     whereClauses.push(
@@ -230,7 +239,6 @@ export async function claimTask({
             reviewClaimedAt: now,
           }
         : {
-            userId,
             claimedBy: agentKeyId ?? null,
             claimedAt: now,
             status: "in-progress",
@@ -279,7 +287,7 @@ export async function claimTask({
       oldStatus: "to-do",
       newStatus: "in-progress",
       title: claimed.title,
-      assigneeId: userId,
+      assigneeId: claimed.userId,
       type: "status_changed",
     });
   }

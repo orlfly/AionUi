@@ -19,7 +19,6 @@ import adminRoutes from "./admin";
 import agentConfig from "./agent/agents";
 import projectContextApi from "./agent/project-context";
 import { auth } from "./auth";
-import { organizationRoutes } from "./auth-openapi";
 import chat from "./chat";
 import chatPublic from "./chat/public";
 import column from "./column";
@@ -552,7 +551,6 @@ export function createApp() {
     scheme: "bearer",
     description: "API key or session token (Bearer)",
   });
-  organizationRoutes(api.openAPIRegistry);
 
   // Registry-based document for @hono/zod-openapi routers, plus hono-openapi's
   // marker-based spec for legacy plain-Hono routers (chat, team, integrations).

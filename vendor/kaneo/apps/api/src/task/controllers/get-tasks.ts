@@ -13,12 +13,12 @@ import {
 } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import {
+  agentTable,
   columnTable,
   externalLinkTable,
   labelTable,
   projectTable,
   taskTable,
-  userTable,
 } from "../../database/schema";
 
 import { boundedTaskRead, type TaskReadDatabase } from "../bounded-read";
@@ -172,9 +172,9 @@ async function getTasksPage(
     claimedAt: taskTable.claimedAt,
     reviewClaimedBy: taskTable.reviewClaimedBy,
     reviewClaimedAt: taskTable.reviewClaimedAt,
-    assigneeName: userTable.name,
-    assigneeId: userTable.id,
-    assigneeImage: userTable.image,
+    assigneeName: agentTable.name,
+    assigneeId: agentTable.id,
+    assigneeImage: sql<string | null>`null`,
     projectId: taskTable.projectId,
     requiredRole: taskTable.requiredRole,
   };
@@ -182,7 +182,7 @@ async function getTasksPage(
   const query = db
     .select(taskSelection)
     .from(taskTable)
-    .leftJoin(userTable, eq(taskTable.userId, userTable.id))
+    .leftJoin(agentTable, eq(taskTable.userId, agentTable.id))
     .leftJoin(projectTable, eq(taskTable.projectId, projectTable.id))
     .where(whereClause)
     .orderBy(orderByClause, asc(taskTable.id));

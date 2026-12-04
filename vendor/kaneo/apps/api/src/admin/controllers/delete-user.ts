@@ -1,6 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import db from "../../database";
-import { teamMemberTable, userTable } from "../../database/schema";
+import { teamTable, userTable } from "../../database/schema";
 
 export async function deleteUser(userId: string) {
   const [target] = await db
@@ -27,19 +27,14 @@ export async function deleteUser(userId: string) {
   // Refuse to delete a user who owns a team: deleting the user would
   // cascade and destroy the team. The admin should transfer ownership first.
   const owned = await db
-    .select({ id: teamMemberTable.id })
-    .from(teamMemberTable)
-    .where(
-      and(
-        eq(teamMemberTable.userId, userId),
-        eq(teamMemberTable.role, "owner"),
-      ),
-    )
+    .select({ id: teamTable.id })
+    .from(teamTable)
+    .where(eq(teamTable.ownerUserId, userId))
     .limit(1);
 
   if (owned.length > 0) {
     throw new Error(
-      "This user owns a workspace. Transfer workspace ownership before deleting the user.",
+      "This user owns a team. Transfer team ownership before deleting the user.",
     );
   }
 

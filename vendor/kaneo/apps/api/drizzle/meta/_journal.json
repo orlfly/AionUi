@@ -372,6 +372,27 @@
       "when": 1791473285186,
       "tag": "0052_tan_alex_wilder",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796352630289,
+      "tag": "0053_team_agent_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796352770733,
+      "tag": "0054_drop_legacy_assignee",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796357629759,
+      "tag": "0055_drop_team_member",
+      "breakpoints": true
     }
   ]
 }

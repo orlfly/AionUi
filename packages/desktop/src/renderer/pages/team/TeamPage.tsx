@@ -45,6 +45,7 @@ import { setCurrentProject } from '@/renderer/pages/conversation/explorer/curren
 import { setCurrentConversation } from '@/renderer/pages/conversation/explorer/currentConversationStore';
 import { getSnapshotConversationProjectId } from '@/renderer/pages/conversation/GroupedHistory/hooks/useConversationListSync';
 import { isBackendHttpError } from '@/common/adapter/httpBridge';
+import { kaneoProjectApi } from '@renderer/services/kaneoProject/api';
 
 type Props = {
   team: TTeam;
@@ -968,6 +969,14 @@ const TeamPage: React.FC<Props> = ({ team }) => {
   const handleRemoveAssistantWithConfirm = useCallback(
     (slot_id: string) => {
       if (membershipMutationBusy) return;
+      if (team.assistants.find((assistant) => assistant.slot_id === slot_id)?.role === 'leader') {
+        Message.warning(
+          t('team.removeAgent.leader', {
+            defaultValue: 'Choose another team leader before removing the current leader.',
+          })
+        );
+        return;
+      }
 
       const doRemoveAssistant = async () => {
         try {
@@ -991,12 +1000,13 @@ const TeamPage: React.FC<Props> = ({ team }) => {
         onOk: doRemoveAssistant,
       });
     },
-    [membershipMutationBusy, statusMap, removeAssistant, t]
+    [membershipMutationBusy, statusMap, removeAssistant, t, team.assistants]
   );
 
   const handleRenameTeam = useCallback(
     async (new_name: string): Promise<boolean> => {
       try {
+        await kaneoProjectApi.updateTeam.invoke({ teamId: team.id, name: new_name });
         await ipcBridge.team.renameTeam.invoke({ id: team.id, name: new_name });
         await mutateTeam();
         await globalMutate(`teams/${user?.id ?? 'system_default_user'}`);

@@ -1,4 +1,50 @@
 {
+  "directory": {
+    "manage": "Team management",
+    "title": "Teams",
+    "tab": { "teams": "All teams", "invitations": "Invitations" },
+    "empty": "No team yet. Create one from the sidebar.",
+    "role": { "owner": "Owner", "member": "Member" },
+    "memberCount": "{{count}} assistants",
+    "projectCount": "{{count}} projects",
+    "materialize": "Start team runtime",
+    "materializeSuccess": "Team runtime started",
+    "invitations": {
+      "empty": "No invitations",
+      "from": "Invited by {{name}}",
+      "reject": "Reject",
+      "accept": "Accept",
+      "accepted": "Invitation accepted",
+      "rejected": "Invitation rejected",
+      "selectAssistant": "Choose one assistant",
+      "pickAssistantTitle": "Join with one assistant",
+      "pickAssistantHint": "Team members are assistants. Choose which local assistant joins this team."
+    },
+    "detail": {
+      "agentAdded": "Assistant added to the team",
+      "agentRemoved": "Assistant removed from the team",
+      "invited": "Invitation sent",
+      "renamed": "Team renamed",
+      "deleteTitle": "Delete this team?",
+      "deleteHint": "The team must have no active project. Team membership is removed from Kaneo.",
+      "notFound": "Team not found",
+      "openRuntime": "Open team runtime",
+      "delete": "Delete team",
+      "members": "Assistant members",
+      "mine": "Mine",
+      "remove": "Remove",
+      "noMembers": "No assistant member yet",
+      "addAssistant": "Add one of my assistants",
+      "add": "Add",
+      "settings": "Team settings",
+      "rename": "Rename",
+      "inviteTitle": "Invite a user",
+      "inviteHint": "The invitee joins by choosing exactly one of their assistants.",
+      "invitePlaceholder": "user@example.com",
+      "invite": "Invite",
+      "cancel": "Cancel"
+    }
+  },
   "sider": {
     "title": "Équipes",
     "createTeam": "Nouvelle équipe",
@@ -76,6 +122,7 @@
     "memberHint": "Aucun assistant adapté comme membre ? Après la création, laissez le chef créer des membres temporaires dans la discussion."
   },
   "removeAgent": {
+    "leader": "Choose another team leader before removing the current leader.",
     "confirmTitle": "Retirer un membre de l'équipe",
     "confirmContent": "Ce membre est actuellement actif. Forcer la suppression ?",
     "confirmContentActive": "Ce membre est en train de travailler. Le retirer quand même ? Son travail en cours sera interrompu."

@@ -2,10 +2,10 @@ import { eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
+  agentTable,
   labelTable,
   projectTable,
   taskTable,
-  userTable,
 } from "../../database/schema";
 
 async function exportTasks(projectId: string) {
@@ -32,11 +32,11 @@ async function exportTasks(projectId: string) {
       position: taskTable.position,
       createdAt: taskTable.createdAt,
       userId: taskTable.userId,
-      assigneeName: userTable.name,
-      assigneeId: userTable.id,
+      assigneeName: agentTable.name,
+      assigneeId: agentTable.id,
     })
     .from(taskTable)
-    .leftJoin(userTable, eq(taskTable.userId, userTable.id))
+    .leftJoin(agentTable, eq(taskTable.userId, agentTable.id))
     .where(eq(taskTable.projectId, projectId))
     .orderBy(taskTable.position);
 

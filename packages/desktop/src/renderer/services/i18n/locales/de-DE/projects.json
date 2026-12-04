@@ -33,6 +33,10 @@
     "unreachableHint": "Die Kaneo-API ist nicht erreichbar. Starte den lokalen Kaneo-Dienst oder aktualisiere KANEO_API_URL."
   },
   "list": {
+    "selectTeam": "Select a team",
+    "selectTeamHint": "Select a team to view its projects.",
+    "noOwnedTeam": "Create a team before creating a project. Only team owners can create projects.",
+    "manageTeams": "Manage teams",
     "saved": "Projekt gespeichert",
     "deleteTitle": "Projekt löschen",
     "deleteConfirm": "„{{name}}“ löschen? Dadurch werden das Projekt und seine Aufgaben dauerhaft aus Kaneo entfernt.",

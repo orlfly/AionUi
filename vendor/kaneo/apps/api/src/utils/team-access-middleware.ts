@@ -3,6 +3,7 @@ import type { Context, Next } from "hono";
 import { HTTPException } from "hono/http-exception";
 import db, { schema } from "../database";
 import { assertProjectScope } from "./agent-role";
+import { resolveTeamRole } from "./team-role";
 
 type TeamIdSource =
   | { type: "query"; key: string }
@@ -145,24 +146,15 @@ export function teamAccessMiddleware(config: TeamAccessMiddlewareConfig) {
       );
     }
 
-    // Authorization: caller must be a member of this team (any role).
-    const [member] = await db
-      .select({ role: schema.teamMemberTable.role })
-      .from(schema.teamMemberTable)
-      .where(
-        and(
-          eq(schema.teamMemberTable.teamId, teamId),
-          eq(schema.teamMemberTable.userId, userId),
-        ),
-      )
-      .limit(1);
+    // Authorization: the caller must own the team or own a roster agent.
+    const role = await resolveTeamRole(userId, teamId);
 
-    if (!member?.role) {
+    if (!role) {
       throw new HTTPException(403, { message: "Not a member of this team" });
     }
 
     c.set("teamId", teamId);
-    c.set("teamRole", member.role);
+    c.set("teamRole", role);
 
     return next();
   };

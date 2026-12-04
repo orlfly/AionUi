@@ -1,10 +1,10 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { taskTable, userTable } from "../../database/schema";
+import { agentTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import {
-  assertAssignableUser,
+  assertAssignableAgent,
   getProjectTeamId,
 } from "../../utils/assert-assignable-user";
 
@@ -35,7 +35,7 @@ async function updateTaskAssignee({
   // Membership check first so a foreign assignee surfaces as 403 rather than
   // the 409 already-assigned guard masking the authorization failure.
   if (nextAssigneeId) {
-    await assertAssignableUser(
+    await assertAssignableAgent(
       nextAssigneeId,
       await getProjectTeamId(existingTask.projectId),
     );
@@ -72,9 +72,9 @@ async function updateTaskAssignee({
   const newAssigneeName = nextAssigneeId
     ? (
         await db
-          .select({ name: userTable.name })
-          .from(userTable)
-          .where(eq(userTable.id, nextAssigneeId))
+          .select({ name: agentTable.name })
+          .from(agentTable)
+          .where(eq(agentTable.id, nextAssigneeId))
           .limit(1)
       )[0]?.name
     : undefined;

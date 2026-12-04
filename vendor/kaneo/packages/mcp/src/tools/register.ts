@@ -698,13 +698,13 @@ export function registerTools(
     "list_workspace_members",
     {
       description:
-        "List the members of a team. Use this to resolve the user ID an assignee tool expects.",
+        "List the assistant agents on a team roster. Use this to resolve the agent ID an assignee tool expects.",
       inputSchema: z.object({ workspaceId: nonEmptyString }),
     },
     async (args) =>
       run(() =>
         client.json(
-          `/api/team/${encodeURIComponent(args.workspaceId)}/members`,
+          `/api/team/${encodeURIComponent(args.workspaceId)}/agents`,
         ),
       ),
   );
@@ -829,12 +829,12 @@ export function registerTools(
     "update_task_assignee",
     {
       description:
-        "Assign a task to a team member, or pass a null userId to unassign it.",
+        "Assign a task to an assistant agent on the project team, or pass a null userId to unassign it.",
       inputSchema: z.object({
         taskId: nonEmptyString,
         userId: nonEmptyString
           .nullable()
-          .describe("Member user ID, or null to unassign"),
+          .describe("Team agent ID from the roster, or null to unassign"),
       }),
     },
     async (args) =>

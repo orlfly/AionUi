@@ -15,21 +15,21 @@ Recorded 2026-12-03.
 
 ## Checks run
 
-| Check                                                               | Result                                                                                        |
-| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `bunx tsc --noEmit`                                                 | pass                                                                                          |
-| `bunx oxlint`                                                       | 0 errors (942 pre-existing warnings)                                                          |
-| `bunx vitest run`                                                   | 546 files, 5199 tests passed, 10 skipped                                                      |
-| `node scripts/check-i18n.js`                                        | pass                                                                                          |
-| Packaged Linux app: login page copy and **Start** button            | translations render, status reaches Running, `/api/health` 200, quit stops API and PostgreSQL |
-| Packaged Linux app: invalid and valid credentials                   | error alert visible; valid login reaches `#/guid`                                             |
+| Check                                                               | Result                                                                                          |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `bunx tsc --noEmit`                                                 | pass                                                                                            |
+| `bunx oxlint`                                                       | 0 errors (942 pre-existing warnings)                                                            |
+| `bunx vitest run`                                                   | 546 files, 5199 tests passed, 10 skipped                                                        |
+| `node scripts/check-i18n.js`                                        | pass                                                                                            |
+| Packaged Linux app: login page copy and **Start** button            | translations render, status reaches Running, `/api/health` 200, quit stops API and PostgreSQL   |
+| Packaged Linux app: invalid and valid credentials                   | error alert visible; valid login reaches `#/guid`                                               |
 | Packaged Linux app: assistants Kaneo tab and Projects               | 5 role cards, create button and project selector render; project board opens; no upstream error |
-| Packaged Linux app: logout                                           | logout button visible, token cleared, redirected to `#/login`                                   |
-| Packaged Linux app: launch without pressing Start                    | bundled API auto-starts; Projects and Kaneo tab load without upstream errors                     |
-| `cargo fmt --all -- --check`                                        | pass                                                                                          |
-| `cargo test -p aionui-kaneo -p aionui-auth --offline`               | pass                                                                                          |
-| `cargo test -p aionui-db --test kaneo_identity_migration --offline` | 4 tests pass                                                                                  |
-| `openspec validate unify-kaneo-client-identity`                     | valid                                                                                         |
+| Packaged Linux app: logout                                          | logout button visible, token cleared, redirected to `#/login`                                   |
+| Packaged Linux app: launch without pressing Start                   | bundled API auto-starts; Projects and Kaneo tab load without upstream errors                    |
+| `cargo fmt --all -- --check`                                        | pass                                                                                            |
+| `cargo test -p aionui-kaneo -p aionui-auth --offline`               | pass                                                                                            |
+| `cargo test -p aionui-db --test kaneo_identity_migration --offline` | 4 tests pass                                                                                    |
+| `openspec validate unify-kaneo-client-identity`                     | valid                                                                                           |
 
 ## Known gaps
 

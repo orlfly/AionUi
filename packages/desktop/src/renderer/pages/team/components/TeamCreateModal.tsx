@@ -11,6 +11,7 @@ import { useLayoutContext } from '@/renderer/hooks/context/LayoutContext';
 import AionModal from '@renderer/components/base/AionModal';
 import { WorkspaceFolderSelect } from '@renderer/components/workspace';
 import { getConversationCreateErrorMessage } from '@renderer/pages/conversation/utils/conversationCreateError';
+import { kaneoProjectApi, kaneoErrorMessage } from '@renderer/services/kaneoProject/api';
 import { useTeamAssistantOptions } from '../hooks/useTeamAssistantOptions';
 import type { TeamAssistantOption } from './assistantSelectUtils';
 import { resolveDefaultTeamAgentModel } from './teamCreateModelResolver';
@@ -30,9 +31,11 @@ type Props = {
   visible: boolean;
   onClose: () => void;
   onCreated: (team: TTeam) => void;
+  /** Materialize this existing Kaneo team instead of creating a new one. */
+  kaneoTeam?: { id: string; name: string };
 };
 
-const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated }) => {
+const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTeam }) => {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const layout = useLayoutContext();
@@ -46,6 +49,10 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated }) => {
   // 窄屏专用：助手选择器以下拉列表形式，锚在“添加成员”按钮上按需唤出。
   const [assistantDropdownOpen, setAssistantDropdownOpen] = useState(false);
   const nameInputRef = useRef<RefInputType | null>(null);
+
+  React.useEffect(() => {
+    if (visible && kaneoTeam) setName(kaneoTeam.name);
+  }, [visible, kaneoTeam]);
 
   const hasOneLeader = useMemo(
     () => Boolean(leaderSelectionId && selectedMembers.some((member) => member.selectionId === leaderSelectionId)),
@@ -118,12 +125,30 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated }) => {
         model: modelBySelectionId.get(member.selectionId),
       }));
 
+      // Kaneo is the authoritative team directory: create the team first and
+      // register every selected assistant on its roster, then materialize the
+      // local runtime under the same id.
+      const targetTeam = kaneoTeam ?? (await kaneoProjectApi.createTeam.invoke({ name: name.trim() }));
+      const existingAgents = kaneoTeam ? await kaneoProjectApi.teamAgents.invoke({ teamId: targetTeam.id }) : [];
+      const registered = new Set(
+        existingAgents.filter((agent) => agent.isMine && agent.localAssistantId).map((agent) => agent.localAssistantId!)
+      );
+      for (const member of selectedMembers) {
+        if (registered.has(member.assistant.id)) continue;
+        await kaneoProjectApi.addTeamAgent.invoke({
+          teamId: targetTeam.id,
+          assistantId: member.assistant.id,
+          assistantName: member.assistant.name,
+        });
+      }
+
       const team = await ipcBridge.team.create.invoke({
         user_id,
         name,
         workspace,
         workspace_mode: 'shared',
         agents,
+        kaneo_team_id: targetTeam.id,
       });
 
       // The platform bridge swallows provider errors and returns a sentinel object
@@ -136,7 +161,7 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated }) => {
       onCreated(team);
       handleClose();
     } catch (error) {
-      Message.error(getConversationCreateErrorMessage(error, t));
+      Message.error(kaneoErrorMessage(error) || getConversationCreateErrorMessage(error, t));
     } finally {
       setLoading(false);
     }

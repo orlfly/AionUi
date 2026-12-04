@@ -26,6 +26,9 @@ export async function verifyAgentToken(token: string) {
     return null;
   }
   const [headerPart, payloadPart, signaturePart] = parts;
+  if (!headerPart || !payloadPart || !signaturePart) {
+    return null;
+  }
   const expected = createHmac("sha256", secret)
     .update(`${headerPart}.${payloadPart}`)
     .digest();

@@ -1,0 +1,308 @@
+/**
+ * @license
+ * Copyright 2025 AionUi (aionui.com)
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { Button, Empty, Input, Message, Modal, Select, Spin, Tag } from '@arco-design/web-react';
+import { Delete, Peoples, Plus } from '@icon-park/react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate, useParams } from 'react-router-dom';
+import type { KaneoTeamAgent } from '@/common/types/kaneoProjects';
+import { useTeamList } from '@renderer/pages/team/hooks/useTeamList';
+import { useTeamAssistantOptions } from '@renderer/pages/team/hooks/useTeamAssistantOptions';
+import { kaneoProjectApi, kaneoErrorMessage } from '@renderer/services/kaneoProject/api';
+import { useKaneoTeamAgents, useKaneoTeamInvitations, useKaneoTeams } from './hooks/useKaneoTeams';
+
+/** Kaneo-authoritative team page. Remote (member) teams are read-only. */
+const KaneoTeamDetailPage: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  const { teams, mutate: mutateTeams } = useKaneoTeams();
+  const { agents, isLoading, mutate: mutateAgents } = useKaneoTeamAgents(id);
+  const { teams: localTeams, mutate: mutateLocalTeams } = useTeamList();
+  const { assistants } = useTeamAssistantOptions(i18n.language);
+  const [assistantId, setAssistantId] = useState<string | undefined>();
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [renameValue, setRenameValue] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const team = useMemo(() => teams.find((item) => item.id === id), [teams, id]);
+  const localTeam = useMemo(() => localTeams.find((item) => item.id === id), [localTeams, id]);
+  const isOwner = team?.role === 'owner';
+  const { invitations, mutate: mutateInvitations } = useKaneoTeamInvitations(isOwner ? id : undefined);
+  const availableAssistants = useMemo(
+    () =>
+      assistants.filter(
+        (assistant) => !agents.some((agent) => agent.isMine && agent.localAssistantId === assistant.id)
+      ),
+    [assistants, agents]
+  );
+
+  useEffect(() => {
+    if (team?.name) setRenameValue(team.name);
+  }, [team?.name]);
+
+  const refresh = async () => {
+    await Promise.all([mutateAgents(), mutateInvitations(), mutateTeams(), mutateLocalTeams()]);
+  };
+
+  const handleAdd = async () => {
+    const assistant = assistants.find((item) => item.id === assistantId);
+    if (!team || !assistant) return;
+    setBusy(true);
+    try {
+      await kaneoProjectApi.addTeamAgent.invoke({
+        teamId: team.id,
+        assistantId: assistant.id,
+        assistantName: assistant.name,
+      });
+      setAssistantId(undefined);
+      await refresh();
+      Message.success(t('team.directory.detail.agentAdded', { defaultValue: 'Assistant added to the team' }));
+    } catch (error) {
+      Message.error(kaneoErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRemove = async (agent: KaneoTeamAgent) => {
+    if (!team) return;
+    setBusy(true);
+    try {
+      await kaneoProjectApi.removeTeamAgent.invoke({ teamId: team.id, agentId: agent.id });
+      await refresh();
+      Message.success(t('team.directory.detail.agentRemoved', { defaultValue: 'Assistant removed from the team' }));
+    } catch (error) {
+      Message.error(kaneoErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleInvite = async () => {
+    if (!team || !inviteEmail.trim()) return;
+    setBusy(true);
+    try {
+      await kaneoProjectApi.inviteToTeam.invoke({ teamId: team.id, email: inviteEmail.trim() });
+      setInviteEmail('');
+      await refresh();
+      Message.success(t('team.directory.detail.invited', { defaultValue: 'Invitation sent' }));
+    } catch (error) {
+      Message.error(kaneoErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCancelInvitation = async (invitationId: string) => {
+    if (!team) return;
+    setBusy(true);
+    try {
+      await kaneoProjectApi.cancelTeamInvitation.invoke({ teamId: team.id, invitationId });
+      await refresh();
+    } catch (error) {
+      Message.error(kaneoErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRename = async () => {
+    if (!team || !renameValue.trim() || renameValue.trim() === team.name) return;
+    setBusy(true);
+    try {
+      await kaneoProjectApi.updateTeam.invoke({ teamId: team.id, name: renameValue.trim() });
+      await refresh();
+      Message.success(t('team.directory.detail.renamed', { defaultValue: 'Team renamed' }));
+    } catch (error) {
+      Message.error(kaneoErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDelete = () => {
+    if (!team) return;
+    Modal.confirm({
+      title: t('team.directory.detail.deleteTitle', { defaultValue: 'Delete this team?' }),
+      content: t('team.directory.detail.deleteHint', {
+        defaultValue: 'The team must have no active project. Team membership is removed from Kaneo.',
+      }),
+      okButtonProps: { status: 'danger' },
+      onOk: async () => {
+        setBusy(true);
+        try {
+          await kaneoProjectApi.deleteTeam.invoke({ teamId: team.id });
+          await refresh();
+          navigate('/team-directory');
+        } catch (error) {
+          Message.error(kaneoErrorMessage(error));
+        } finally {
+          setBusy(false);
+        }
+      },
+    });
+  };
+
+  if (isLoading && !team) return <Spin loading />;
+  if (!team) return <Empty description={t('team.directory.detail.notFound', { defaultValue: 'Team not found' })} />;
+
+  return (
+    <div className='flex h-full min-h-0 flex-col overflow-auto bg-1 px-24px py-20px'>
+      <div className='flex items-start justify-between gap-16px'>
+        <div className='flex items-center gap-10px'>
+          <Peoples theme='outline' size='22' fill='currentColor' />
+          <div>
+            <div className='text-20px font-600 text-t-primary'>{team.name}</div>
+            <div className='mt-2px flex items-center gap-8px text-12px text-t-tertiary'>
+              <span>{team.slug}</span>
+              <Tag color={isOwner ? 'arcoblue' : 'gray'}>
+                {isOwner
+                  ? t('team.directory.role.owner', { defaultValue: 'Owner' })
+                  : t('team.directory.role.member', { defaultValue: 'Member' })}
+              </Tag>
+              {localTeam ? (
+                <Button size='mini' onClick={() => navigate(`/team/${localTeam.id}`)}>
+                  {t('team.directory.detail.openRuntime', { defaultValue: 'Open team runtime' })}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+        {isOwner ? (
+          <Button status='danger' size='small' icon={<Delete theme='outline' size='12' />} onClick={handleDelete}>
+            {t('team.directory.detail.delete', { defaultValue: 'Delete team' })}
+          </Button>
+        ) : null}
+      </div>
+
+      <div className='mt-20px grid grid-cols-1 gap-16px xl:grid-cols-[minmax(0,1fr)_360px]'>
+        <section className='rounded-12px border border-solid border-3 bg-dialog-fill-0 p-16px'>
+          <div className='mb-12px flex items-center justify-between'>
+            <div className='text-15px font-600 text-t-primary'>
+              {t('team.directory.detail.members', { defaultValue: 'Assistant members' })}
+            </div>
+            <span className='text-12px text-t-tertiary'>{agents.length}</span>
+          </div>
+          <div className='flex flex-col gap-8px'>
+            {agents.map((agent) => (
+              <div
+                key={agent.id}
+                className='flex items-center justify-between gap-12px rounded-8px border border-solid border-3 bg-fill-1 px-12px py-10px'
+              >
+                <div className='min-w-0'>
+                  <div className='truncate text-13px font-500 text-t-primary'>{agent.name}</div>
+                  <div className='mt-2px text-12px text-t-tertiary'>{agent.ownerName}</div>
+                </div>
+                <div className='flex shrink-0 items-center gap-8px'>
+                  {agent.isMine ? (
+                    <Tag color='green'>{t('team.directory.detail.mine', { defaultValue: 'Mine' })}</Tag>
+                  ) : null}
+                  {isOwner ? (
+                    <Button size='mini' status='danger' loading={busy} onClick={() => void handleRemove(agent)}>
+                      {t('team.directory.detail.remove', { defaultValue: 'Remove' })}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+            {agents.length === 0 ? (
+              <Empty description={t('team.directory.detail.noMembers', { defaultValue: 'No assistant member yet' })} />
+            ) : null}
+          </div>
+
+          {isOwner ? (
+            <div className='mt-14px flex items-center gap-8px'>
+              <Select
+                className='min-w-0 flex-1'
+                placeholder={t('team.directory.detail.addAssistant', { defaultValue: 'Add one of my assistants' })}
+                value={assistantId}
+                onChange={setAssistantId}
+                options={availableAssistants.map((assistant) => ({ label: assistant.name, value: assistant.id }))}
+              />
+              <Button
+                type='primary'
+                icon={<Plus theme='outline' size='12' />}
+                loading={busy}
+                disabled={!assistantId}
+                onClick={() => void handleAdd()}
+              >
+                {t('team.directory.detail.add', { defaultValue: 'Add' })}
+              </Button>
+            </div>
+          ) : null}
+        </section>
+
+        <section className='flex flex-col gap-16px'>
+          {isOwner ? (
+            <div className='rounded-12px border border-solid border-3 bg-dialog-fill-0 p-16px'>
+              <div className='mb-10px text-15px font-600 text-t-primary'>
+                {t('team.directory.detail.settings', { defaultValue: 'Team settings' })}
+              </div>
+              <div className='flex items-center gap-8px'>
+                <Input value={renameValue} onChange={setRenameValue} />
+                <Button loading={busy} onClick={() => void handleRename()}>
+                  {t('team.directory.detail.rename', { defaultValue: 'Rename' })}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {isOwner ? (
+            <div className='rounded-12px border border-solid border-3 bg-dialog-fill-0 p-16px'>
+              <div className='mb-10px text-15px font-600 text-t-primary'>
+                {t('team.directory.detail.inviteTitle', { defaultValue: 'Invite a user' })}
+              </div>
+              <div className='text-12px text-t-tertiary'>
+                {t('team.directory.detail.inviteHint', {
+                  defaultValue: 'The invitee joins by choosing exactly one of their assistants.',
+                })}
+              </div>
+              <div className='mt-10px flex items-center gap-8px'>
+                <Input
+                  value={inviteEmail}
+                  onChange={setInviteEmail}
+                  placeholder={t('team.directory.detail.invitePlaceholder', { defaultValue: 'user@example.com' })}
+                />
+                <Button
+                  type='primary'
+                  loading={busy}
+                  disabled={!inviteEmail.trim()}
+                  onClick={() => void handleInvite()}
+                >
+                  {t('team.directory.detail.invite', { defaultValue: 'Invite' })}
+                </Button>
+              </div>
+              <div className='mt-14px flex flex-col gap-8px'>
+                {invitations.map((invitation) => (
+                  <div key={invitation.id} className='flex items-center justify-between gap-8px text-12px'>
+                    <span className='truncate text-t-secondary'>{invitation.inviteeEmail}</span>
+                    <div className='flex shrink-0 items-center gap-6px'>
+                      <Tag color='arcoblue'>{invitation.status}</Tag>
+                      {invitation.status === 'pending' ? (
+                        <Button
+                          size='mini'
+                          status='danger'
+                          loading={busy}
+                          onClick={() => void handleCancelInvitation(invitation.id)}
+                        >
+                          {t('team.directory.detail.cancel', { defaultValue: 'Cancel' })}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </section>
+      </div>
+    </div>
+  );
+};
+
+export default KaneoTeamDetailPage;

@@ -3,12 +3,12 @@ import { HTTPException } from "hono/http-exception";
 import db from "../database";
 import {
   projectTable,
-  teamMemberTable,
   userNotificationPreferenceTable,
   userNotificationTeamProjectTable,
   userNotificationTeamRuleTable,
 } from "../database/schema";
 import { assertPublicWebhookDestination } from "../plugins/generic-webhook/config";
+import { resolveTeamRole } from "../utils/team-role";
 import { decryptSecret, encryptSecret } from "./secrets";
 
 export type NotificationPreferenceProjectMode = "all" | "selected";
@@ -117,18 +117,9 @@ function normalizeSecretInput(
 }
 
 async function assertTeamMembership(userId: string, teamId: string) {
-  const [membership] = await db
-    .select({ teamId: teamMemberTable.teamId })
-    .from(teamMemberTable)
-    .where(
-      and(
-        eq(teamMemberTable.userId, userId),
-        eq(teamMemberTable.teamId, teamId),
-      ),
-    )
-    .limit(1);
+  const role = await resolveTeamRole(userId, teamId);
 
-  if (!membership) {
+  if (!role) {
     throw new HTTPException(403, {
       message: "You don't have access to this team",
     });
