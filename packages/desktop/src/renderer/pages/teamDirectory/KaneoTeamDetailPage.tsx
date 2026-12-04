@@ -12,6 +12,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import type { KaneoTeamAgent } from '@/common/types/kaneoProjects';
 import { useTeamList } from '@renderer/pages/team/hooks/useTeamList';
 import { useTeamAssistantOptions } from '@renderer/pages/team/hooks/useTeamAssistantOptions';
+import TeamCreateModal from '@renderer/pages/team/components/TeamCreateModal';
 import { kaneoProjectApi, kaneoErrorMessage } from '@renderer/services/kaneoProject/api';
 import { useKaneoTeamAgents, useKaneoTeamInvitations, useKaneoTeams } from './hooks/useKaneoTeams';
 
@@ -28,6 +29,7 @@ const KaneoTeamDetailPage: React.FC = () => {
   const [inviteEmail, setInviteEmail] = useState('');
   const [renameValue, setRenameValue] = useState('');
   const [busy, setBusy] = useState(false);
+  const [materializeVisible, setMaterializeVisible] = useState(false);
 
   const team = useMemo(() => teams.find((item) => item.id === id), [teams, id]);
   const localTeam = useMemo(() => localTeams.find((item) => item.id === id), [localTeams, id]);
@@ -173,6 +175,10 @@ const KaneoTeamDetailPage: React.FC = () => {
                 <Button size='mini' onClick={() => navigate(`/team/${localTeam.id}`)}>
                   {t('team.directory.detail.openRuntime', { defaultValue: 'Open team runtime' })}
                 </Button>
+              ) : isOwner ? (
+                <Button size='mini' type='primary' onClick={() => setMaterializeVisible(true)}>
+                  {t('team.directory.materialize', { defaultValue: 'Start team runtime' })}
+                </Button>
               ) : null}
             </div>
           </div>
@@ -305,6 +311,17 @@ const KaneoTeamDetailPage: React.FC = () => {
           ) : null}
         </section>
       </div>
+
+      <TeamCreateModal
+        visible={materializeVisible}
+        kaneoTeam={{ id: team.id, name: team.name }}
+        onClose={() => setMaterializeVisible(false)}
+        onCreated={async (created) => {
+          setMaterializeVisible(false);
+          await refresh();
+          navigate(`/team/${created.id}`);
+        }}
+      />
     </div>
   );
 };

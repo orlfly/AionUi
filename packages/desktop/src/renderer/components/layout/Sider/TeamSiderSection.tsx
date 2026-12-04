@@ -14,7 +14,7 @@ import { useSWRConfig } from 'swr';
 import { iconColors } from '@renderer/styles/colors';
 import { cleanupSiderTooltips } from '@renderer/utils/ui/siderTooltip';
 import { blurActiveElement } from '@renderer/utils/ui/focus';
-import { useTeamList } from '@renderer/pages/team/hooks/useTeamList';
+import { useTeamDirectory } from '@renderer/pages/team/hooks/useTeamDirectory';
 import { useSiderTeamBadges } from '@renderer/pages/team/hooks/useSiderTeamBadges';
 import TeamCreateModal from '@renderer/pages/team/components/TeamCreateModal';
 import { kaneoProjectApi, kaneoErrorMessage } from '@renderer/services/kaneoProject/api';
@@ -42,7 +42,7 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { teams, mutate: refreshTeams } = useTeamList();
+  const { entries: directoryEntries, localTeams: teams, refresh: refreshTeams } = useTeamDirectory();
   const teamBadgeCounts = useSiderTeamBadges(teams);
   const isTeamRunning = useSiderTeamRunning(teams);
   const { mutate: globalMutate } = useSWRConfig();
@@ -99,6 +99,11 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
     const unpinned = teams.filter((team) => !pinnedIds.includes(team.id));
     return [...pinned, ...unpinned];
   }, [teams, pinnedIds]);
+
+  const notStartedEntries = useMemo(
+    () => directoryEntries.filter((entry) => entry.role === 'owner' && entry.notStarted),
+    [directoryEntries]
+  );
 
   const handleTeamClick = useCallback(
     (team_id: string) => {
@@ -286,6 +291,21 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
                 </div>
               );
             })}
+          {expanded &&
+            notStartedEntries.map((entry) => (
+              <SiderItem
+                key={`not-started-${entry.id}`}
+                icon={<Peoples theme='outline' size='16' fill='currentColor' style={{ lineHeight: 0 }} />}
+                name={entry.name}
+                selected={pathname.startsWith(`/team-directory/${entry.id}`)}
+                onClick={() => {
+                  cleanupSiderTooltips();
+                  blurActiveElement();
+                  Promise.resolve(navigate(`/team-directory/${entry.id}`)).catch(console.error);
+                  if (onSessionClick) onSessionClick();
+                }}
+              />
+            ))}
           {expanded && (
             <SiderItem
               icon={<Peoples theme='outline' size='16' fill='currentColor' style={{ lineHeight: 0 }} />}

@@ -10,10 +10,10 @@ import type { KaneoTeam, KaneoTeamAgent, KaneoTeamInvitation } from '@/common/ty
 
 /** Kaneo teams the signed-in account can see. Kaneo is authoritative. */
 export function useKaneoTeams() {
-  const { data, isLoading, mutate } = useSWR<KaneoTeam[]>('kaneo/teams', () => kaneoProjectApi.teams.invoke(), {
+  const { data, error, isLoading, mutate } = useSWR<KaneoTeam[]>('kaneo/teams', () => kaneoProjectApi.teams.invoke(), {
     revalidateOnFocus: false,
   });
-  return { teams: data ?? [], isLoading, mutate };
+  return { teams: data ?? [], isLoading, error, mutate };
 }
 
 /** Pending invitations addressed to the signed-in account. */
