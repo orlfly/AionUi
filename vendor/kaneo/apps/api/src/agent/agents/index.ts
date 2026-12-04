@@ -4,7 +4,11 @@ import { describeRoute, resolver } from "hono-openapi";
 import * as v from "valibot";
 import { verifyAgentToken } from "../../utils/verify-agent-token";
 import { buildAgentConfigZip } from "./package";
-import { listRoleTemplates, listSkillTemplates } from "./templates";
+import {
+  listRoleDefinitions,
+  listRoleTemplates,
+  listSkillTemplates,
+} from "./templates";
 
 const app = new Hono();
 
@@ -87,6 +91,44 @@ app.get(
     const skills = await listSkillTemplates();
     const agentRole = await resolveCallerRole(c);
     return c.json({ roles, skills, ...(agentRole ? { agentRole } : {}) });
+  },
+);
+
+/**
+ * GET /api/agent/agents-config/roles
+ * Returns each bundled role with its full AGENTS.md content. AionUi proxies
+ * this to create assistants whose rules match the shipped persona exactly.
+ */
+app.get(
+  "/roles",
+  describeRoute({
+    operationId: "getAgentConfigRoles",
+    tags: ["Agent Config"],
+    description: "List bundled agent roles with their full AGENTS.md content",
+    responses: {
+      200: {
+        description: "Role definitions",
+        content: {
+          "application/json": {
+            schema: resolver(
+              v.object({
+                roles: v.array(
+                  v.object({
+                    name: v.string(),
+                    description: v.string(),
+                    content: v.string(),
+                  }),
+                ),
+              }),
+            ),
+          },
+        },
+      },
+    },
+  }),
+  async (c) => {
+    const roles = await listRoleDefinitions();
+    return c.json({ roles });
   },
 );
 

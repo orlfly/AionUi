@@ -22,9 +22,23 @@ function getTemplatesDir(): string {
 
 const FINAL_TEMPLATES_DIR = getTemplatesDir();
 
+const ROLE_ORDER = new Map(AGENT_ROLES.map((role, index) => [role, index]));
+
+function sortByRoleOrder<T extends { name: string }>(templates: T[]): T[] {
+  return templates.sort(
+    (a, b) =>
+      (ROLE_ORDER.get(a.name) ?? Number.MAX_SAFE_INTEGER) -
+      (ROLE_ORDER.get(b.name) ?? Number.MAX_SAFE_INTEGER),
+  );
+}
+
 export type RoleTemplate = {
   name: string;
   description: string;
+};
+
+export type RoleDefinition = RoleTemplate & {
+  content: string;
 };
 
 export type SkillTemplate = {
@@ -109,7 +123,36 @@ export async function listRoleTemplates(): Promise<RoleTemplate[]> {
     }
   }
 
-  return templates;
+  return sortByRoleOrder(templates);
+}
+
+/**
+ * Scan the templates/roles directory and return each role with its full
+ * AGENTS.md content. AionUi uses this to materialize assistants with the same
+ * persona definitions that ship with Kaneo.
+ */
+export async function listRoleDefinitions(): Promise<RoleDefinition[]> {
+  const rolesDir = path.join(FINAL_TEMPLATES_DIR, "roles");
+
+  const entries = await readdir(rolesDir, { withFileTypes: true });
+  const dirs = entries.filter((e) => e.isDirectory());
+
+  const templates: RoleDefinition[] = [];
+  for (const dir of dirs) {
+    const agentsPath = path.join(rolesDir, dir.name, "AGENTS.md");
+    try {
+      const content = await readFile(agentsPath, "utf8");
+      const firstLine = content.split("\n").find((l) => l.startsWith("# "));
+      const description = firstLine
+        ? firstLine.replace(/^#\s+/, "").trim()
+        : dir.name;
+      templates.push({ name: dir.name, description, content });
+    } catch {
+      // AGENTS.md missing for this role dir, skip
+    }
+  }
+
+  return sortByRoleOrder(templates);
 }
 
 /**

@@ -139,6 +139,12 @@ const main = async () => {
     'node_modules',
     'package.json',
   ]);
+  // Role personas are read at runtime by the agents-config routes. esbuild
+  // does not embed them, so ship the source templates next to the bundle.
+  copy(
+    path.join(vendor, 'apps', 'api', 'src', 'agent', 'agents', 'templates'),
+    path.join(outDir, 'api', 'dist', 'templates')
+  );
   stageDeploy('@kaneo/mcp', path.join(tempRoot, 'mcp'), path.join(outDir, 'mcp'), [
     'dist',
     'node_modules',
