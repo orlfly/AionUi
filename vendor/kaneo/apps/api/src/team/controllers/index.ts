@@ -81,11 +81,11 @@ async function uniqueSlug(baseName: string): Promise<string> {
 }
 
 const memberCountSql = sql<number>`(
-  SELECT count(*)::int FROM team_agent ta WHERE ta.team_id = ${teamTable.id}
+  SELECT count(*)::int FROM team_agent ta WHERE ta.team_id = "team"."id"
 )`;
 const projectCountSql = sql<number>`(
   SELECT count(*)::int FROM project p
-  WHERE p.team_id = ${teamTable.id} AND p.archived_at IS NULL
+  WHERE p.team_id = "team"."id" AND p.archived_at IS NULL
 )`;
 
 const teamSelection = {
@@ -123,7 +123,7 @@ export async function listTeamsForUser(
         sql`EXISTS (
           SELECT 1 FROM team_agent ta
           JOIN agent a ON a.id = ta.agent_id
-          WHERE ta.team_id = ${teamTable.id}
+          WHERE ta.team_id = "team"."id"
             AND a.owner_user_id = ${userId}
         )`,
       ),
