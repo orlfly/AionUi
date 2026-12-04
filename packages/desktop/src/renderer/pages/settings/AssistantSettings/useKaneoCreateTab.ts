@@ -205,21 +205,29 @@ export function useKaneoCreateTab(options: {
 
   const connected = phase === 'connected';
 
-  // Project list is resolved by AionCore from the login session.
+  // AionCore requires an explicit team, so aggregate projects per accessible
+  // team. Team membership is Kaneo-authoritative and covers owned plus
+  // assistant-member teams.
   const loadTeamsAndProjects = useCallback(async () => {
     setTeamsLoading(true);
     setProjectsError(null);
     try {
-      const result = await kaneoProjectApi.projects.invoke({});
-      const unique: KaneoProjectSummary[] = (result.projects ?? [])
-        .filter((project) => !project.archivedAt)
-        .map((project) => ({
-          id: project.id,
-          teamId: project.teamId,
-          name: project.name,
-          slug: project.slug,
-          description: project.description,
-        }));
+      const teams = await kaneoProjectApi.teams.invoke();
+      const results = await Promise.all(teams.map((team) => kaneoProjectApi.projects.invoke({ teamId: team.id })));
+      const byId = new Map<string, KaneoProjectSummary>();
+      for (const result of results) {
+        for (const project of result.projects ?? []) {
+          if (project.archivedAt || byId.has(project.id)) continue;
+          byId.set(project.id, {
+            id: project.id,
+            teamId: project.teamId,
+            name: project.name,
+            slug: project.slug,
+            description: project.description,
+          });
+        }
+      }
+      const unique = [...byId.values()];
       setProjects(unique);
       setSelectedProjectId((previous) => {
         if (previous && unique.some((p) => p.id === previous)) return previous;

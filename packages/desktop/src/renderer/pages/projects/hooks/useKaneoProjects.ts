@@ -25,9 +25,9 @@ export const useKaneoTeams = (enabled = true) => {
 };
 
 export const useKaneoProjects = (teamId?: string | null, includeArchived = false, enabled = true) => {
-  const key = enabled ? kaneoKeys.projects(teamId, includeArchived) : null;
+  const key = enabled && teamId ? kaneoKeys.projects(teamId, includeArchived) : null;
   const { data, error, isLoading, mutate } = useSWR(key, () =>
-    kaneoProjectApi.projects.invoke({ teamId: teamId ?? undefined, includeArchived })
+    kaneoProjectApi.projects.invoke({ teamId: teamId!, includeArchived })
   );
   return {
     projects: (data?.projects ?? []) as KaneoProject[],

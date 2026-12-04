@@ -84,6 +84,7 @@ vi.mock('@/common', () => ({
           skills: {},
         }),
       },
+      teams: { invoke: async () => [{ id: 'team-1', name: 'Team' }] },
       projects: { invoke: async () => projectsResponse },
     },
     acpConversation: {
