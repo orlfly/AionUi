@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { formatNameList } from '@/renderer/services/i18n/list';
 import useSWR from 'swr';
 
-const BOUND_ASSISTANTS_SWR_KEY = 'agents.boundAssistants.list';
+export const BOUND_ASSISTANTS_SWR_KEY = 'agents.boundAssistants.list';
 
 /**
  * Assistants bound to this managed agent. `agent_id` is the backend

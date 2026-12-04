@@ -153,6 +153,16 @@ const GuidPage: React.FC = () => {
     dir: guidInput.dir,
     setDir: guidInput.setDir,
   });
+  // Template-created assistants own a private workspace. Preselect it when the
+  // user switches assistants, but never override a directory they picked.
+  const assistantWorkspace = agentSelection.selectedAssistant?.workspace;
+  const previousAssistantWorkspaceRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!assistantWorkspace) return;
+    if (guidInput.dir && guidInput.dir !== previousAssistantWorkspaceRef.current) return;
+    previousAssistantWorkspaceRef.current = assistantWorkspace;
+    guidInput.setDir(assistantWorkspace);
+  }, [assistantWorkspace, guidInput.dir, guidInput.setDir]);
   // The `/open` builtin + attach picker browse the backend machine's filesystem
   // (native dialog / server-fs) → `local` refs, not uploads.
   const { onSlashBuiltinCommand } = useOpenFileSelector({

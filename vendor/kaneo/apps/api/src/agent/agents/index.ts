@@ -104,7 +104,8 @@ app.get(
   describeRoute({
     operationId: "getAgentConfigRoles",
     tags: ["Agent Config"],
-    description: "List bundled agent roles with their full AGENTS.md content",
+    description:
+      "List bundled agent roles with their full AGENTS.md content and template metadata",
     responses: {
       200: {
         description: "Role definitions",
@@ -117,6 +118,10 @@ app.get(
                     name: v.string(),
                     description: v.string(),
                     content: v.string(),
+                    avatar: v.string(),
+                    prompts: v.array(v.string()),
+                    skills: v.array(v.string()),
+                    sortOrder: v.number(),
                   }),
                 ),
               }),
@@ -129,6 +134,66 @@ app.get(
   async (c) => {
     const roles = await listRoleDefinitions();
     return c.json({ roles });
+  },
+);
+
+/**
+ * GET /api/agent/agents-config/assistant-templates
+ * Assistant-oriented view of the bundled roles. This is the endpoint AionUi
+ * uses to render its template gallery: each entry carries everything needed to
+ * create any number of local assistant instances without another round trip.
+ */
+app.get(
+  "/assistant-templates",
+  describeRoute({
+    operationId: "getAssistantTemplates",
+    tags: ["Agent Config"],
+    description:
+      "List bundled assistant templates (role metadata, skills, prompts, and rules)",
+    responses: {
+      200: {
+        description: "Assistant templates",
+        content: {
+          "application/json": {
+            schema: resolver(
+              v.object({
+                templates: v.array(
+                  v.object({
+                    id: v.string(),
+                    source: v.literal("kaneo"),
+                    role: v.string(),
+                    name: v.string(),
+                    description: v.string(),
+                    avatar: v.string(),
+                    prompts: v.array(v.string()),
+                    skills: v.array(v.string()),
+                    content: v.string(),
+                    sortOrder: v.number(),
+                  }),
+                ),
+              }),
+            ),
+          },
+        },
+      },
+    },
+  }),
+  async (c) => {
+    const roles = await listRoleDefinitions();
+    return c.json({
+      templates: roles.map((role) => ({
+        id: `kaneo:${role.name}`,
+        source: "kaneo" as const,
+        role: role.name,
+        name: role.description,
+        description: role.description,
+        avatar: role.avatar,
+        prompts: role.prompts,
+        skills: role.skills,
+        content: role.content,
+        sortOrder: role.sortOrder,
+      })),
+    });
   },
 );
 

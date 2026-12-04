@@ -1,0 +1,8 @@
+{
+  "avatar": "🔍",
+  "prompts": [
+    "Review the open pull request for correctness, tests, and scope.",
+    "Audit this change for security and data-loss risks.",
+    "Check whether the implementation matches the task acceptance criteria."
+  ]
+}

@@ -110,7 +110,7 @@ const MyAssistantsList: React.FC<MyAssistantsListProps> = ({
       </div>
       <p className='mb-16px max-w-360px text-12px leading-[1.6] text-t-secondary'>
         {t('settings.customEmptyBody', {
-          defaultValue: 'Create one by chatting with the butler, or duplicate an official assistant into your own.',
+          defaultValue: 'Create one from a template, or ask the butler to set it up with you.',
         })}
       </p>
       <div className='flex items-center gap-10px'>
@@ -124,7 +124,7 @@ const MyAssistantsList: React.FC<MyAssistantsListProps> = ({
           {t('settings.customEmptyCreate', { defaultValue: 'Create via chat' })}
         </Button>
         <Button size='small' className='!rounded-8px' onClick={onGoOfficial} data-testid='created-empty-official'>
-          {t('settings.customEmptyBrowseOfficial', { defaultValue: 'Browse official' })}
+          {t('settings.customEmptyBrowseTemplates', { defaultValue: 'Browse templates' })}
         </Button>
       </div>
     </div>

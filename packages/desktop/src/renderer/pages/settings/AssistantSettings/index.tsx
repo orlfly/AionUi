@@ -19,8 +19,7 @@
  */
 import { Message } from '@arco-design/web-react';
 import { useAssistantEditor, useAssistantList } from '@/renderer/hooks/assistant';
-import { useKaneoCreateTab } from './useKaneoCreateTab';
-import { getKaneoContexts, type KaneoContext } from '@/renderer/services/kaneo/kaneoContexts';
+import { useAssistantTemplates } from './useAssistantTemplates';
 import { useManagedAgentRuntimeCatalog } from '@/renderer/hooks/agent/useManagedAgents';
 import { buildAssistantEditorBackends, resolveAvatarImageSrc } from './assistantUtils';
 import AssistantEditorPage from './AssistantEditorPage';
@@ -47,7 +46,7 @@ const AssistantSettings: React.FC = () => {
 
   // Keep the current management surface when returning from the editor. The
   // unified Enabled tab is the default entry point for assistant ordering.
-  const [homeTab, setHomeTab] = React.useState<'enabled' | 'mine' | 'official' | 'kaneo'>('enabled');
+  const [homeTab, setHomeTab] = React.useState<'enabled' | 'mine' | 'templates'>('enabled');
   // "Chat" on an assistant → open a new conversation with it preselected.
   const handleStartChat = useCallback(
     (assistant: AssistantListItem) => {
@@ -99,15 +98,11 @@ const AssistantSettings: React.FC = () => {
     message,
   });
 
-  // Kaneo home tab controller: after a successful (role, project) binding
-  // the assistant list refreshes so the instance shows under its role card.
-  const kaneoCreateTab = useKaneoCreateTab({
+  // Unified template gallery: official + Kaneo templates, all instantiating
+  // into local assistants with private workspaces.
+  const assistantTemplates = useAssistantTemplates({
     existing: assistants,
-    onCreated: () => {
-      // The home page stays visible: refresh the list so the new instance
-      // shows up under its role card immediately.
-      void loadAssistants();
-    },
+    localeKey,
   });
   const availableBackends = useMemo(
     () => buildAssistantEditorBackends(managedAgentRuntimeCatalog, localeKey, editor.editAgent),
@@ -115,17 +110,6 @@ const AssistantSettings: React.FC = () => {
   );
 
   const editAvatarImage = editor.editAvatarPreview || resolveAvatarImageSrc(editor.editAvatar);
-  // Kaneo-backed assistant instances: the (role, project) contexts record
-  // assistant ids; the home page's Kaneo tab groups them under their roles.
-  const kaneoInstances = useMemo(() => {
-    const byAssistantId = new Map<string, KaneoContext>();
-    for (const context of getKaneoContexts()) {
-      if (context.assistantId) byAssistantId.set(context.assistantId, context);
-    }
-    return assistants
-      .filter((assistant) => byAssistantId.has(assistant.id))
-      .map((assistant) => ({ assistant, context: byAssistantId.get(assistant.id)! }));
-  }, [assistants]);
   const hasConsumedNavigationIntentRef = useRef(false);
   const showEditor = editor.editVisible && (editor.isCreating || activeAssistantId !== null);
   const editorViewModel: AssistantEditorViewModel = {
@@ -257,27 +241,13 @@ const AssistantSettings: React.FC = () => {
               localeKey={localeKey}
               initialTab={homeTab}
               onTabChange={setHomeTab}
-              kaneo={kaneoCreateTab}
-              kaneoInstances={kaneoInstances}
+              templates={assistantTemplates}
+              onAssistantCreated={() => void loadAssistants()}
               onOpenDetail={(assistant) => {
                 setActiveAssistantId(assistant.id);
                 void editor.handleEdit(assistant);
               }}
-              onOpenSettings={(assistant) => {
-                setActiveAssistantId(assistant.id);
-                void editor.handleEdit(assistant);
-              }}
-              onDuplicate={(assistant) => {
-                // A duplicate becomes a new user assistant, so return to My
-                // Assistants after saving — not the Official tab it came from.
-                setHomeTab('mine');
-                void editor.handleDuplicate(assistant);
-              }}
               onDelete={(assistant) => editor.handleDeleteRequest(assistant)}
-              onCreate={() => {
-                setHomeTab('mine');
-                void editor.handleCreate();
-              }}
               onToggleEnabled={(assistant, checked) => void editor.handleToggleEnabled(assistant, checked)}
               onReorderEnabled={async (activeId, overId) => {
                 try {

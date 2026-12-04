@@ -75,6 +75,7 @@ vi.mock('@/common', () => ({
     // Bound-assistant avatar stacks fetch the assistant list via SWR.
     assistants: {
       list: { invoke: vi.fn().mockResolvedValue([]) },
+      ensureDefaultRuntime: { invoke: vi.fn().mockResolvedValue({}) },
     },
   },
 }));

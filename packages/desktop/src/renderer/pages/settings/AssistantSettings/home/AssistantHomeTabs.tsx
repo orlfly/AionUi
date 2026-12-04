@@ -5,12 +5,10 @@
  */
 
 import type { AssistantListItem } from '../types';
-import type { KaneoCreateTabController } from '../useKaneoCreateTab';
+import type { AssistantTemplatesController } from '../useAssistantTemplates';
 import EnabledAssistantsList from './EnabledAssistantsList';
 import MyAssistantsList from './MyAssistantsList';
-import OfficialAssistantsGrid from './OfficialAssistantsGrid';
-import AssistantKaneoCreateTab from '../AssistantKaneoCreateTab';
-import type { KaneoInstanceEntry } from './KaneoInstanceCard';
+import TemplatesPane from '../templates';
 import { useLayoutContext } from '@/renderer/hooks/context/LayoutContext';
 import TalkToButlerButton from '@/renderer/components/base/TalkToButlerButton';
 import { AionSearchInput } from '@/renderer/components/base';
@@ -23,41 +21,35 @@ type AssistantHomeTabsProps = {
   assistantOrder: readonly string[];
   localeKey: string;
   onOpenDetail: (assistant: AssistantListItem) => void;
-  onOpenSettings: (assistant: AssistantListItem) => void;
-  onDuplicate: (assistant: AssistantListItem) => void;
   onDelete: (assistant: AssistantListItem) => void;
-  onCreate: () => void;
   onToggleEnabled: (assistant: AssistantListItem, checked: boolean) => void;
   onReorderEnabled: (activeId: string, overId: string) => void | Promise<void>;
   onStartChat: (assistant: AssistantListItem) => void;
-  /** Tab to show on mount (e.g. return to Official after editing a builtin). */
-  initialTab?: 'enabled' | 'mine' | 'official' | 'kaneo';
+  /** Tab to show on mount (e.g. return to Templates after editing). */
+  initialTab?: HomeTab;
   /** Notified whenever the active tab changes, so the parent can remember it. */
-  onTabChange?: (tab: 'enabled' | 'mine' | 'official' | 'kaneo') => void;
-  /** Kaneo home tab controller (connect + explicit role/project create). */
-  kaneo?: KaneoCreateTabController;
-  /** Existing (role, project) assistant instances listed under their roles. */
-  kaneoInstances?: KaneoInstanceEntry[];
+  onTabChange?: (tab: HomeTab) => void;
+  /** Unified template gallery controller. */
+  templates?: AssistantTemplatesController;
+  /** Called after a template creates a new assistant. */
+  onAssistantCreated?: () => void;
 };
 
-type HomeTab = 'enabled' | 'mine' | 'official' | 'kaneo';
+type HomeTab = 'enabled' | 'mine' | 'templates';
 
 const AssistantHomeTabs: React.FC<AssistantHomeTabsProps> = ({
   assistants,
   assistantOrder,
   localeKey,
   onOpenDetail,
-  onOpenSettings,
-  onDuplicate,
   onDelete,
-  onCreate,
   onToggleEnabled,
   onReorderEnabled,
   onStartChat,
   initialTab = 'enabled',
   onTabChange,
-  kaneo,
-  kaneoInstances = [],
+  templates,
+  onAssistantCreated,
 }) => {
   const { t, i18n } = useTranslation();
   const layout = useLayoutContext();
@@ -73,13 +65,11 @@ const AssistantHomeTabs: React.FC<AssistantHomeTabsProps> = ({
   const counts = useMemo(() => {
     let enabled = 0;
     let mine = 0;
-    let official = 0;
     for (const assistant of assistants) {
       if (assistant.enabled !== false) enabled += 1;
-      if (assistant.source === 'builtin') official += 1;
-      else mine += 1;
+      if (assistant.source === 'user') mine += 1;
     }
-    return { enabled, mine, official };
+    return { enabled, mine };
   }, [assistants]);
 
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
@@ -131,8 +121,8 @@ const AssistantHomeTabs: React.FC<AssistantHomeTabsProps> = ({
                   className='shrink-0'
                   label={t('settings.createAssistant', { defaultValue: 'Create Assistant' })}
                   chatLabel={t('settings.talkToButler.createViaChat', { defaultValue: 'Create via chat' })}
-                  onManual={onCreate}
-                  manualLabel={t('settings.talkToButler.createManually', { defaultValue: 'Create manually' })}
+                  onManual={() => selectTab('templates')}
+                  manualLabel={t('settings.assistantChooseTemplate', { defaultValue: 'Choose a template' })}
                   prompt={t('settings.talkToButler.prompt.createAssistant', {
                     defaultValue: 'Help me create a new assistant and walk me through setting it up.',
                   })}
@@ -152,14 +142,9 @@ const AssistantHomeTabs: React.FC<AssistantHomeTabsProps> = ({
                 count: counts.mine,
               },
               {
-                key: 'official',
-                label: t('settings.assistantTabOfficial', { defaultValue: 'Official' }),
-                count: counts.official,
-              },
-              {
-                key: 'kaneo',
-                label: t('settings.kaneoCreateTab.title', { defaultValue: 'Kaneo' }),
-                count: kaneoInstances.length,
+                key: 'templates',
+                label: t('settings.assistantTabTemplates', { defaultValue: 'Templates' }),
+                count: templates?.templates.length ?? 0,
               },
             ]}
             activeTab={tab}
@@ -192,40 +177,32 @@ const AssistantHomeTabs: React.FC<AssistantHomeTabsProps> = ({
               onDelete={onDelete}
               onToggleEnabled={onToggleEnabled}
               onStartChat={onStartChat}
-              onGoOfficial={() => selectTab('official')}
+              onGoOfficial={() => selectTab('templates')}
               searchActive={Boolean(normalizedSearchQuery)}
             />
-          ) : tab === 'official' ? (
-            <OfficialAssistantsGrid
+          ) : templates ? (
+            <TemplatesPane
+              controller={templates}
               assistants={filteredAssistants}
               localeKey={localeKey}
-              onOpenSettings={onOpenSettings}
-              onDuplicate={onDuplicate}
-              onToggleEnabled={onToggleEnabled}
-              onStartChat={onStartChat}
-              searchActive={Boolean(normalizedSearchQuery)}
+              onOpenInstance={(assistantId) => {
+                const target = assistants.find((assistant) => assistant.id === assistantId);
+                if (target) onOpenDetail(target);
+              }}
+              onStartInstanceChat={(assistantId) => {
+                const target = assistants.find((assistant) => assistant.id === assistantId);
+                if (target) onStartChat(target);
+              }}
+              onToggleInstance={(assistantId, checked) => {
+                const target = assistants.find((assistant) => assistant.id === assistantId);
+                if (target) onToggleEnabled(target, checked);
+              }}
+              onCreated={() => {
+                void templates.refresh();
+                onAssistantCreated?.();
+              }}
             />
-          ) : (
-            kaneo && (
-              <AssistantKaneoCreateTab
-                kaneo={kaneo}
-                instances={kaneoInstances}
-                localeKey={localeKey}
-                onOpenInstance={(assistantId) => {
-                  const target = assistants.find((assistant) => assistant.id === assistantId);
-                  if (target) onOpenDetail(target);
-                }}
-                onToggleInstance={(assistantId, checked) => {
-                  const target = assistants.find((assistant) => assistant.id === assistantId);
-                  if (target) onToggleEnabled(target, checked);
-                }}
-                onStartInstanceChat={(assistantId) => {
-                  const target = assistants.find((assistant) => assistant.id === assistantId);
-                  if (target) onStartChat(target);
-                }}
-              />
-            )
-          )}
+          ) : null}
         </div>
       </div>
     </div>

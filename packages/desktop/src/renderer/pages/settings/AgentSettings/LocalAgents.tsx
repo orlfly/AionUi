@@ -5,7 +5,7 @@
  */
 
 import { ipcBridge } from '@/common';
-import { parseError } from '@/common/utils';
+import { parseError, resolveLocaleKey } from '@/common/utils';
 import {
   formatManagedAgentDiagnosticMessage,
   managedAgentSearchText,
@@ -23,9 +23,10 @@ import { useTranslation } from 'react-i18next';
 import AgentCard from './AgentCard';
 import { isDeprecatedRuntimeAgentType } from '@/renderer/utils/model/agentTypeSupportPolicy';
 import InlineAgentEditor, { type CustomAgentDraft } from './InlineAgentEditor';
-import { getBoundAssistants, useAssistantsForAgents } from './BoundAssistants';
+import { BOUND_ASSISTANTS_SWR_KEY, getBoundAssistants, useAssistantsForAgents } from './BoundAssistants';
 import SettingsPageHeader from '../components/SettingsPageHeader';
 import { useNavigate } from 'react-router-dom';
+import { useSWRConfig } from 'swr';
 import {
   filterAgentsByAvailability,
   getAgentAvailabilityFilterStats,
@@ -49,6 +50,24 @@ const LocalAgents: React.FC = () => {
   // also refreshes assistant list caches because generated-assistant availability
   // can change after health checks or custom-agent mutations.
   const { agents: allAgents, isRefreshing, refreshCatalog } = useManagedAgents();
+  const { mutate: mutateSWR } = useSWRConfig();
+
+  // Configuring a runtime creates its default assistant instance once. The
+  // backend keys this by `runtime:<agent_id>`, so repeated saves stay idempotent.
+  const ensureDefaultAssistant = useCallback(
+    async (agentId: string) => {
+      try {
+        await ipcBridge.assistants.ensureDefaultRuntime.invoke({
+          agent_id: agentId,
+          locale: resolveLocaleKey(i18n.language),
+        });
+        await mutateSWR(BOUND_ASSISTANTS_SWR_KEY);
+      } catch (error) {
+        console.error('Failed to create default assistant for runtime:', error);
+      }
+    },
+    [i18n.language, mutateSWR]
+  );
 
   // Hide deprecated runtime backends (nanobot / openclaw-gateway / remote / gemini)
   // — they are no longer offered as agents and shouldn't appear on the detection page.
@@ -72,12 +91,11 @@ const LocalAgents: React.FC = () => {
         advanced: draft.advanced,
       };
       try {
-        if (editingAgent) {
-          await ipcBridge.acpConversation.updateCustomAgent.invoke({ id: editingAgent.id, ...body });
-        } else {
-          await ipcBridge.acpConversation.createCustomAgent.invoke(body);
-        }
+        const saved = editingAgent
+          ? await ipcBridge.acpConversation.updateCustomAgent.invoke({ id: editingAgent.id, ...body })
+          : await ipcBridge.acpConversation.createCustomAgent.invoke(body);
         await refreshCatalog();
+        await ensureDefaultAssistant(saved.id);
         setEditorVisible(false);
         setEditingAgent(null);
       } catch (err) {
@@ -85,7 +103,7 @@ const LocalAgents: React.FC = () => {
         Message.error(parseError(err));
       }
     },
-    [editingAgent, refreshCatalog]
+    [editingAgent, ensureDefaultAssistant, refreshCatalog]
   );
 
   const handleDeleteCustomAgent = useCallback(
@@ -106,6 +124,7 @@ const LocalAgents: React.FC = () => {
       try {
         await ipcBridge.acpConversation.setAgentEnabled.invoke({ id: agentId, enabled });
         await refreshCatalog();
+        if (enabled) await ensureDefaultAssistant(agentId);
       } catch (err) {
         console.error('toggle custom agent failed:', err);
         Message.error(parseError(err));
@@ -173,6 +192,7 @@ const LocalAgents: React.FC = () => {
         switch (result.status) {
           case 'online':
             Message.success(t('settings.agentManagement.testConnectionOnline', { name: result.name }));
+            await ensureDefaultAssistant(agentId);
             break;
           case 'missing':
             Message.warning(t('settings.agentManagement.testConnectionMissing', { name: result.name }));
@@ -197,7 +217,7 @@ const LocalAgents: React.FC = () => {
         setTestingAgentId(null);
       }
     },
-    [refreshCatalog, t]
+    [ensureDefaultAssistant, refreshCatalog, t]
   );
 
   return (

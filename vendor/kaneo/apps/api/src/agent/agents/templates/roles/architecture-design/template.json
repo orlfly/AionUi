@@ -1,0 +1,8 @@
+{
+  "avatar": "🏛️",
+  "prompts": [
+    "Write an ADR for the architecture decision described in this task.",
+    "Map the affected services and interfaces, then propose the smallest safe change.",
+    "Review this design for coupling, failure modes, and migration risk."
+  ]
+}

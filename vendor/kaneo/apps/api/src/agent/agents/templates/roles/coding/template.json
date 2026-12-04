@@ -1,0 +1,8 @@
+{
+  "avatar": "🛠️",
+  "prompts": [
+    "Implement the next Kaneo task and open a pull request with tests.",
+    "Fix the reported bug, add a regression test, and link the task in the commit.",
+    "Refactor the selected module without changing behavior, then run the affected test suite."
+  ]
+}

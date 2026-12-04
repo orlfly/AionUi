@@ -1,0 +1,8 @@
+{
+  "avatar": "⚙️",
+  "prompts": [
+    "Add a CI pipeline for this service with tests and a reproducible build.",
+    "Review this deployment for rollback safety and missing health checks.",
+    "Automate the manual release step described in the task."
+  ]
+}

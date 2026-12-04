@@ -29,6 +29,7 @@ import type {
 import type {
   Assistant,
   AssistantDetail,
+  AssistantTemplate,
   CreateAssistantRequest,
   ImportAssistantsRequest,
   ImportAssistantsResult,
@@ -201,6 +202,10 @@ export const shell = {
 
 export const assistants = {
   list: httpGet<Assistant[], void>('/api/assistants'),
+  templates: httpGet<AssistantTemplate[], { locale?: string }>(
+    ({ locale }) => `/api/assistants/templates${locale ? `?locale=${encodeURIComponent(locale)}` : ''}`
+  ),
+  ensureDefaultRuntime: httpPost<Assistant, { agent_id: string; locale?: string }>('/api/assistants/default-runtime'),
   get: httpGet<AssistantDetail, { id: string; locale?: string }>(
     ({ id, locale }) =>
       `/api/assistants/${encodeURIComponent(id)}${locale ? `?locale=${encodeURIComponent(locale)}` : ''}`

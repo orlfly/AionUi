@@ -347,10 +347,25 @@ export type KaneoAgentSkillTemplate = {
   forRoles: string[] | null;
 };
 
+/** Rich template shape returned by Kaneo's assistant-templates endpoint. */
+export type KaneoAssistantTemplate = {
+  id: string;
+  source: 'kaneo';
+  role: string;
+  name: string;
+  description: string;
+  avatar: string;
+  prompts: string[];
+  skills: string[];
+  content: string;
+  sortOrder: number;
+};
+
 export type KaneoAgentTemplates = {
   roles: KaneoAgentRoleTemplate[];
   skills: KaneoAgentSkillTemplate[];
   agentRole?: string | null;
+  templates?: KaneoAssistantTemplate[];
 };
 
 export type KaneoAgentConfigPackage = {

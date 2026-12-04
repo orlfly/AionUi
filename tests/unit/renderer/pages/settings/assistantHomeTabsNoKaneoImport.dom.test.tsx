@@ -4,17 +4,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Regression tests for the Kaneo import-button retirement and the Kaneo home
-// tab hosting: the assistant home renders no "Import from Kaneo" entry point,
-// adds a Kaneo tab next to enabled/mine/official, and shows the tab content
-// only when the Kaneo controller is mounted. i18n texts come from the real
-// locale bundles.
+// Regression tests for the unified assistant template gallery: the home surface
+// exposes enabled/mine/templates tabs, the legacy Official and Kaneo tabs are
+// gone, and the template pane renders only after its tab is selected.
 
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import AssistantHomeTabs from '@/renderer/pages/settings/AssistantSettings/home/AssistantHomeTabs';
-import type { KaneoCreateTabController } from '@/renderer/pages/settings/AssistantSettings/useKaneoCreateTab';
+import type { AssistantTemplatesController } from '@/renderer/pages/settings/AssistantSettings/useAssistantTemplates';
 
 vi.mock('@/renderer/hooks/context/LayoutContext', () => ({
   useLayoutContext: () => ({ isMobile: false }),
@@ -33,8 +31,8 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/renderer/pages/settings/AssistantSettings/home/EnabledAssistantsList', () => ({
   default: () => <div data-testid='enabled-list' />,
 }));
-vi.mock('@/renderer/pages/settings/AssistantSettings/AssistantKaneoCreateTab', () => ({
-  default: () => <div data-testid='kaneo-tab-content' />,
+vi.mock('@/renderer/pages/settings/AssistantSettings/templates', () => ({
+  default: () => <div data-testid='templates-pane' />,
 }));
 vi.mock('@/renderer/pages/settings/components/SettingsPageHeader', () => ({
   default: (props: { tabs?: Array<{ key: string; label: string }>; onTabChange?: (key: string) => void }) => (
@@ -58,69 +56,56 @@ vi.mock('@/renderer/components/base', () => ({
 vi.mock('@/renderer/components/base/TalkToButlerButton', () => ({ default: () => <div /> }));
 
 const fakeController = {
-  phase: 'connecting',
-  connectError: null,
-  roles: [],
-  projects: [],
-  teamsLoading: false,
-  projectsError: null,
-  selectedRole: null,
-  selectedProjectId: null,
-  selectRole: () => undefined,
-  selectProject: () => undefined,
-  connect: () => undefined,
-  disconnect: () => undefined,
-  canCreate: false,
-  creating: false,
-  lastResult: null,
-  create: () => undefined,
-} as unknown as KaneoCreateTabController;
+  templates: [],
+  instancesByTemplate: new Map(),
+  loading: false,
+  error: null,
+  kaneoError: null,
+  refresh: async () => undefined,
+  createFromTemplate: async () => ({}) as never,
+} as unknown as AssistantTemplatesController;
 
-const renderHome = (overrides?: { kaneo?: KaneoCreateTabController }) =>
+const renderHome = (overrides?: { templates?: AssistantTemplatesController }) =>
   render(
     <AssistantHomeTabs
       assistants={[]}
       assistantOrder={[]}
       localeKey='en'
       onOpenDetail={() => undefined}
-      onOpenSettings={() => undefined}
-      onDuplicate={() => undefined}
       onDelete={() => undefined}
-      onCreate={() => undefined}
       onToggleEnabled={() => undefined}
       onReorderEnabled={() => undefined}
       onStartChat={() => undefined}
-      kaneo={overrides?.kaneo}
+      templates={overrides?.templates}
     />
   );
 
-describe('AssistantHomeTabs (Kaneo home tab)', () => {
-  it('renders the four tabs without a standalone Kaneo import entry', () => {
-    renderHome({ kaneo: fakeController });
+describe('AssistantHomeTabs (template gallery)', () => {
+  it('renders enabled, mine, and templates tabs without legacy tabs', () => {
+    renderHome({ templates: fakeController });
 
     expect(screen.getByTestId('assistant-home-shell')).toBeDefined();
-    expect(screen.queryByText(/import/i)).toBeNull();
     expect(screen.getByTestId('settings-tab-enabled')).toBeDefined();
     expect(screen.getByTestId('settings-tab-mine')).toBeDefined();
-    expect(screen.getByTestId('settings-tab-official')).toBeDefined();
-    expect(screen.getByTestId('settings-tab-kaneo')).toBeDefined();
-    // The tab content only renders after the tab is selected.
-    expect(screen.queryByTestId('kaneo-tab-content')).toBeNull();
+    expect(screen.getByTestId('settings-tab-templates')).toBeDefined();
+    expect(screen.queryByTestId('settings-tab-official')).toBeNull();
+    expect(screen.queryByTestId('settings-tab-kaneo')).toBeNull();
+    expect(screen.queryByTestId('templates-pane')).toBeNull();
   });
 
-  it('shows the Kaneo tab content when the tab is selected', () => {
-    renderHome({ kaneo: fakeController });
+  it('shows the template pane when the templates tab is selected', () => {
+    renderHome({ templates: fakeController });
 
-    fireEvent.click(screen.getByTestId('settings-tab-kaneo'));
+    fireEvent.click(screen.getByTestId('settings-tab-templates'));
 
-    expect(screen.getByTestId('kaneo-tab-content')).toBeDefined();
+    expect(screen.getByTestId('templates-pane')).toBeDefined();
   });
 
-  it('renders an empty tab body when no Kaneo controller is provided', () => {
+  it('renders an empty tab body when no template controller is provided', () => {
     renderHome();
 
-    fireEvent.click(screen.getByTestId('settings-tab-kaneo'));
+    fireEvent.click(screen.getByTestId('settings-tab-templates'));
 
-    expect(screen.queryByTestId('kaneo-tab-content')).toBeNull();
+    expect(screen.queryByTestId('templates-pane')).toBeNull();
   });
 });

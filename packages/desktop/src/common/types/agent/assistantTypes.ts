@@ -8,6 +8,26 @@
 // Any shape change on either side requires a same-PR update on the other.
 
 export type AssistantSource = 'builtin' | 'generated' | 'user';
+export type AssistantTemplateSource = 'official' | 'kaneo';
+
+/** One entry in the unified assistant template gallery. */
+export interface AssistantTemplate {
+  id: string;
+  source: AssistantTemplateSource;
+  /** Kaneo role identifier, when `source === 'kaneo'`. */
+  role?: string;
+  name: string;
+  name_i18n: Record<string, string>;
+  description?: string;
+  description_i18n: Record<string, string>;
+  avatar?: string;
+  agent_id?: string;
+  skills: string[];
+  prompts: string[];
+  prompts_i18n: Record<string, string[]>;
+  content: string;
+  sort_order: number;
+}
 export type AssistantAgentStatus = 'missing' | 'online' | 'offline' | 'unchecked';
 export type AssistantAgentSource = 'internal' | 'builtin' | 'extension' | 'custom';
 
@@ -28,6 +48,10 @@ export function isAionrsAssistant(assistant?: Pick<Assistant, 'agent'> | null): 
 export interface Assistant {
   id: string;
   source: AssistantSource;
+  /** Gallery template this assistant was created from. */
+  template_id?: string;
+  /** Private working directory owned by this assistant instance. */
+  workspace?: string;
   name: string;
   name_i18n: Record<string, string>;
   description?: string;
@@ -126,6 +150,8 @@ export interface AssistantPreferences {
 export interface AssistantDetail {
   id: string;
   source: AssistantSource;
+  template_id?: string;
+  workspace?: string;
   agent_status: AssistantAgentStatus;
   agent_status_message?: string;
   team_selectable: boolean;
@@ -143,6 +169,7 @@ export interface AssistantDetail {
 
 export interface CreateAssistantRequest {
   id?: string;
+  template_id?: string;
   name: string;
   description?: string;
   avatar?: string;

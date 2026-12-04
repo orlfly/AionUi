@@ -1,0 +1,8 @@
+{
+  "avatar": "🧪",
+  "prompts": [
+    "Write end-to-end tests for the acceptance criteria in this task.",
+    "Find the untested error paths in this module and cover them.",
+    "Reproduce the reported failure with a failing test before fixing it."
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "avatar": "🎨",
+  "prompts": [
+    "Design the missing states for this screen and implement the UI.",
+    "Audit this interface for accessibility and keyboard navigation.",
+    "Improve the visual hierarchy of this page without changing its behavior."
+  ]
+}

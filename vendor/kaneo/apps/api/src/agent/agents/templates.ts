@@ -39,12 +39,25 @@ export type RoleTemplate = {
 
 export type RoleDefinition = RoleTemplate & {
   content: string;
+  /** Emoji or image reference used by clients as the assistant avatar. */
+  avatar: string;
+  /** Starter prompts shown when the template is instantiated. */
+  prompts: string[];
+  /** Skills whose `for_roles` frontmatter includes this role. */
+  skills: string[];
+  /** Canonical position in the template gallery. */
+  sortOrder: number;
 };
 
 export type SkillTemplate = {
   name: string;
   description: string;
   forRoles: string[] | null;
+};
+
+type RoleTemplateManifest = {
+  avatar?: string;
+  prompts?: string[];
 };
 
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
@@ -136,6 +149,7 @@ export async function listRoleDefinitions(): Promise<RoleDefinition[]> {
 
   const entries = await readdir(rolesDir, { withFileTypes: true });
   const dirs = entries.filter((e) => e.isDirectory());
+  const skillTemplates = await listSkillTemplates();
 
   const templates: RoleDefinition[] = [];
   for (const dir of dirs) {
@@ -146,13 +160,48 @@ export async function listRoleDefinitions(): Promise<RoleDefinition[]> {
       const description = firstLine
         ? firstLine.replace(/^#\s+/, "").trim()
         : dir.name;
-      templates.push({ name: dir.name, description, content });
+      const manifest = await readRoleManifest(rolesDir, dir.name);
+      const skills = skillTemplates
+        .filter((skill) => skillAppliesToRole(skill.forRoles, dir.name))
+        .map((skill) => skill.name);
+      templates.push({
+        name: dir.name,
+        description,
+        content,
+        avatar: manifest.avatar ?? "🧩",
+        prompts: manifest.prompts ?? [],
+        skills,
+        sortOrder: ROLE_ORDER.get(dir.name) ?? Number.MAX_SAFE_INTEGER,
+      });
     } catch {
       // AGENTS.md missing for this role dir, skip
     }
   }
 
   return sortByRoleOrder(templates);
+}
+
+/**
+ * Read the optional `template.json` next to a role's AGENTS.md. Missing or
+ * malformed metadata falls back to an empty manifest so a role still renders.
+ */
+async function readRoleManifest(
+  rolesDir: string,
+  role: string,
+): Promise<RoleTemplateManifest> {
+  const manifestPath = path.join(rolesDir, role, "template.json");
+  try {
+    const raw = await readFile(manifestPath, "utf8");
+    const parsed = JSON.parse(raw) as Partial<RoleTemplateManifest>;
+    return {
+      avatar: typeof parsed.avatar === "string" ? parsed.avatar : undefined,
+      prompts: Array.isArray(parsed.prompts)
+        ? parsed.prompts.filter((p): p is string => typeof p === "string")
+        : undefined,
+    };
+  } catch {
+    return {};
+  }
 }
 
 /**
