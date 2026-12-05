@@ -324,7 +324,7 @@ const AssistantEditorSections: React.FC<AssistantEditorSectionsProps> = ({ edito
   const renderAvatarPreview = () => {
     if (editAvatarImage) {
       return (
-        <img
+        <ThemedLogo
           src={editAvatarImage}
           alt=''
           className='h-full w-full rounded-inherit object-cover'

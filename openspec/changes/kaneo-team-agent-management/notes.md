@@ -38,20 +38,20 @@ Kaneo and reassign tasks to agents on the new roster.
 
 ## Verification
 
-| Check | Command | Result |
-| --- | --- | --- |
-| Rust formatting | `rustfmt --edition 2024` on changed files | clean |
-| Rust type check | `cargo check --offline -p aionui-team -p aionui-db -p aionui-api-types -p aionui-kaneo -p aionui-app` | pass |
-| Team service tests | `cargo test --offline -p aionui-team --test session_service_integration` | pass (see task 14.3) |
-| DB reset migration | `cargo test --offline -p aionui-db --test team_reset_migration` | pass |
-| Kaneo crate | `cargo test --offline -p aionui-kaneo` | 4 session tests + 22 unit tests pass |
-| Auth crate | `cargo test --offline -p aionui-auth` | pass |
-| Renderer types | `bunx tsc --noEmit` | pass |
-| Full Vitest | `bunx vitest run` | 554 files / 5235 tests pass, 3 files / 10 tests skipped |
-| Team renderer tests | `useTeamDirectory`, `TeamSiderSection`, `TeamPageWarmup`, `useTeamSessionCronCleanup` | pass |
-| i18n | `node scripts/generate-i18n-types.js`, `node scripts/check-i18n.js` | pass with pre-existing `assistantTemplate*` warnings |
-| Kaneo API unit tests | `pnpm --filter @kaneo/api test -- --run` | 7 pass |
-| Kaneo integration suite | `KANEO_BASE_URL=… KANEO_ADMIN_USERNAME=admin KANEO_ADMIN_PASSWORD=… npx vitest run --config vitest.config.ts ../../tests/api/team-lifecycle.integration.test.ts` against a disposable bundled runtime | 3 tests pass |
+| Check                   | Command                                                                                                                                                                                               | Result                                                  |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Rust formatting         | `rustfmt --edition 2024` on changed files                                                                                                                                                             | clean                                                   |
+| Rust type check         | `cargo check --offline -p aionui-team -p aionui-db -p aionui-api-types -p aionui-kaneo -p aionui-app`                                                                                                 | pass                                                    |
+| Team service tests      | `cargo test --offline -p aionui-team --test session_service_integration`                                                                                                                              | pass (see task 14.3)                                    |
+| DB reset migration      | `cargo test --offline -p aionui-db --test team_reset_migration`                                                                                                                                       | pass                                                    |
+| Kaneo crate             | `cargo test --offline -p aionui-kaneo`                                                                                                                                                                | 4 session tests + 22 unit tests pass                    |
+| Auth crate              | `cargo test --offline -p aionui-auth`                                                                                                                                                                 | pass                                                    |
+| Renderer types          | `bunx tsc --noEmit`                                                                                                                                                                                   | pass                                                    |
+| Full Vitest             | `bunx vitest run`                                                                                                                                                                                     | 554 files / 5235 tests pass, 3 files / 10 tests skipped |
+| Team renderer tests     | `useTeamDirectory`, `TeamSiderSection`, `TeamPageWarmup`, `useTeamSessionCronCleanup`                                                                                                                 | pass                                                    |
+| i18n                    | `node scripts/generate-i18n-types.js`, `node scripts/check-i18n.js`                                                                                                                                   | pass with pre-existing `assistantTemplate*` warnings    |
+| Kaneo API unit tests    | `pnpm --filter @kaneo/api test -- --run`                                                                                                                                                              | 7 pass                                                  |
+| Kaneo integration suite | `KANEO_BASE_URL=… KANEO_ADMIN_USERNAME=admin KANEO_ADMIN_PASSWORD=… npx vitest run --config vitest.config.ts ../../tests/api/team-lifecycle.integration.test.ts` against a disposable bundled runtime | 3 tests pass                                            |
 
 ## Known limitations
 
@@ -78,10 +78,27 @@ Run with fresh `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_CACHE_HOME`/`HOME` and a d
 
 Artifacts:
 
-- `out/AionUi-2.2.2-linux-amd64.deb` — 343,888,584 bytes,
-  SHA256 `27615629e29af5defefb8f181d06c6b9f4686b10a1f1f7928e400b292682da9f`.
+- `out/AionUi-2.2.2-linux-amd64.deb` — 343,891,288 bytes,
+  SHA256 `9d47aa4d7c2519f16c7c864bebeff1537534e8bc44559a7453e580dcddf733bb`.
 - Bundled AionCore — SHA256 `6704b6d749fa274cba02efa345dda6139d80c5528fdfadf2eb5fd1680cef93d7`.
 - Bundled Kaneo API — SHA256 `0cf231e9bcad6f1256efa151979b7a3482e11d251bc6525395d959b97f220484`.
+
+## Assistant avatar fix
+
+AionCore serves assistant avatars from the session-authenticated route
+`/api/assistants/{id}/avatar`. The desktop renderer runs from `file://`, so a
+plain `<img src>` request carried neither the bearer token nor a cookie and the
+route answered 401. Every official template avatar (and every builtin assistant
+avatar) rendered as a broken image.
+
+- `useProtectedAssetUrl` detects avatar routes, fetches them with the session
+  `Authorization` header, and returns a blob URL for rendering.
+- `ThemedLogo` uses it for all image logos; the remaining avatar `<img>` sites
+  (builtin picker, assistant editor preview, inline agent editor) now render
+  through `ThemedLogo` as well.
+- Verified in the rebuilt Linux unpacked app: all official template images
+  report `naturalWidth: 1024`, builtin assistant avatars load, and no template
+  image is broken.
 
 ## Role skill migration fix
 

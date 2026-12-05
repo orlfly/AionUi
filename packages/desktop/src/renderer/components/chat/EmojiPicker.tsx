@@ -5,6 +5,7 @@
  */
 
 import { Button, Empty, Popover, Tabs } from '@arco-design/web-react';
+import ThemedLogo from '@/renderer/components/agent/ThemedLogo';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -582,7 +583,11 @@ const EmojiPicker: React.FC<EmojiPickerProps> = ({
               >
                 <div className='flex w-full items-center justify-center'>
                   <div className='h-48px w-48px overflow-hidden rounded-10px bg-fill-1'>
-                    <img src={avatarOption.src} alt={avatarOption.label} className='h-full w-full object-cover' />
+                    <ThemedLogo
+                      src={avatarOption.src}
+                      alt={avatarOption.label}
+                      className='h-full w-full object-cover'
+                    />
                   </div>
                 </div>
               </Button>

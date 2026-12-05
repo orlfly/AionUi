@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ThemedLogo, {
@@ -42,6 +42,8 @@ const flushDetection = async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(URL, 'createObjectURL');
+  Reflect.deleteProperty(URL, 'revokeObjectURL');
 });
 
 describe('isTintableLogoCandidate', () => {
@@ -116,6 +118,30 @@ describe('ThemedLogo', () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(container.querySelector('img')).not.toBeNull();
+  });
+
+  it('fetches session-authenticated avatar routes and renders the downloaded blob', async () => {
+    localStorage.setItem('aionui-kaneo-token', 'session-token');
+    const fetchMock = stubFetch(
+      () =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          blob: () => Promise.resolve(new Blob(['avatar'], { type: 'image/jpeg' })),
+        }) as unknown as Response
+    );
+    Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => 'blob:avatar'), configurable: true });
+
+    const { container } = render(
+      <ThemedLogo src='http://127.0.0.1:1/api/assistants/demo/avatar' alt='Demo assistant' />
+    );
+
+    await waitFor(() => expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:avatar'));
+    expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:1/api/assistants/demo/avatar', {
+      headers: { Authorization: 'Bearer session-token' },
+      credentials: 'include',
+    });
+    localStorage.clear();
   });
 
   it('falls back to plain img rendering when detection fails', async () => {

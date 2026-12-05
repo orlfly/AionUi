@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ConfigProvider } from '@arco-design/web-react';
 import EmojiPicker from '@/renderer/components/chat/EmojiPicker';
@@ -11,8 +11,27 @@ vi.mock('react-i18next', () => ({
 }));
 
 describe('EmojiPicker', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(URL, 'createObjectURL');
+  });
+
   it('renders the builtin avatar tab first with iconized labels and returns the selected builtin avatar route', async () => {
     const onChange = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          blob: () => Promise.resolve(new Blob(['avatar'], { type: 'image/jpeg' })),
+        } as unknown as Response)
+      )
+    );
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: vi.fn(() => 'blob:dashboard-creator'),
+      configurable: true,
+    });
 
     render(
       <ConfigProvider>
@@ -37,7 +56,7 @@ describe('EmojiPicker', () => {
     expect(tabTitles).toEqual(['👤 Built-in', '🙂 Emoji']);
 
     fireEvent.click(tabs[0]!);
-    fireEvent.click(screen.getByAltText('Dashboard Creator'));
+    fireEvent.click(await screen.findByAltText('Dashboard Creator'));
 
     await waitFor(() => {
       expect(onChange).toHaveBeenCalledWith('/api/assistants/dashboard-creator/avatar');

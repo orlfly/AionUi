@@ -21,6 +21,7 @@
 
 import { LinkCloud } from '@icon-park/react';
 import React, { useEffect, useState } from 'react';
+import { useProtectedAssetUrl } from '@/renderer/hooks/ui/useProtectedAssetUrl';
 
 /**
  * Per-URL detection cache. A boolean is a settled result; a promise is an
@@ -105,13 +106,18 @@ export type ThemedLogoProps = {
 };
 
 const ThemedLogo: React.FC<ThemedLogoProps> = ({ src, alt, className, style, title, fallback = null }) => {
-  const tintable = useTintableLogo(src);
+  const displaySrc = useProtectedAssetUrl(src);
+  const tintable = useTintableLogo(displaySrc);
 
   if (!src) return <>{fallback}</>;
+  // The asset is authenticated and either still downloading or unavailable.
+  // Rendering the original URL here would produce a broken-image icon.
+  if (displaySrc === null) return <>{fallback}</>;
 
-  // Detection still in flight — render nothing visible (avoids the black
-  // flash of a tintable SVG rendered through <img> before detection settles).
-  if (tintable === undefined) {
+  // Asset download or tint detection still in flight — render nothing visible
+  // (avoids the black flash of a tintable SVG rendered through <img> before
+  // detection settles).
+  if (displaySrc === undefined || tintable === undefined) {
     return (
       <span
         aria-hidden='true'
@@ -122,7 +128,7 @@ const ThemedLogo: React.FC<ThemedLogoProps> = ({ src, alt, className, style, tit
   }
 
   if (tintable) {
-    const maskImage = `url("${encodeURI(src)}")`;
+    const maskImage = `url("${encodeURI(displaySrc)}")`;
     return (
       <span
         role={alt ? 'img' : undefined}
@@ -148,7 +154,7 @@ const ThemedLogo: React.FC<ThemedLogoProps> = ({ src, alt, className, style, tit
     );
   }
 
-  return <img src={src} alt={alt} title={title} className={className} style={style} />;
+  return <img src={displaySrc} alt={alt} title={title} className={className} style={style} />;
 };
 
 /**

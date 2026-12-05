@@ -13,6 +13,7 @@ import { resolveAssistantAvatar } from '@/renderer/utils/model/assistantAvatar';
 import { Alert, Avatar, Button, Collapse, Input, Message, Typography } from '@arco-design/web-react';
 import { CheckOne, CloseOne } from '@icon-park/react';
 import EmojiPicker from '@/renderer/components/chat/EmojiPicker';
+import ThemedLogo from '@/renderer/components/agent/ThemedLogo';
 import CodeMirror from '@uiw/react-codemirror';
 import { json } from '@codemirror/lang-json';
 import { useThemeContext } from '@/renderer/hooks/context/ThemeContext';
@@ -436,7 +437,7 @@ const InlineAgentEditor: React.FC<InlineAgentEditorProps> = ({ agent, onSave, on
                 }}
               >
                 {avatarPreview.kind === 'image' ? (
-                  <img src={avatarPreview.value} alt='' className='h-full w-full object-cover' />
+                  <ThemedLogo src={avatarPreview.value} alt='' className='h-full w-full object-cover' />
                 ) : avatarPreview.kind === 'emoji' ? (
                   avatarPreview.value
                 ) : (
