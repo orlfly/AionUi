@@ -135,6 +135,20 @@ import type {
   KaneoServiceDiagnostics,
   KaneoServiceStatus,
 } from '@/common/types/kaneoService';
+import type {
+  KaneoGithubAppInfo,
+  KaneoGithubLinkResult,
+  KaneoIntegrationImportInput,
+  KaneoIntegrationImportResult,
+  KaneoIntegrationProvider,
+  KaneoIntegrationRepositoryInput,
+  KaneoIntegrationUpdateInput,
+  KaneoIntegrationUpsertInput,
+  KaneoIntegrationVerification,
+  KaneoIntegrationVerifyInput,
+  KaneoProjectIntegration,
+  KaneoRepositoryList,
+} from '@/common/types/kaneoIntegrations';
 import type { ChatFileRef, ContentEncoding } from '@/common/types/chatFile';
 import type { ProtocolDetectionRequest, ProtocolDetectionResponse } from '../utils/protocolDetector';
 import {
@@ -2353,9 +2367,12 @@ export const team = {
     (p) => ({ name: p.name })
   ),
   setLeader: withResponseMap(
-    httpPut<TTeam, { team_id: string; slot_id: string }>((p) => `/api/teams/${p.team_id}/leader`, (p) => ({
-      slot_id: p.slot_id,
-    })),
+    httpPut<TTeam, { team_id: string; slot_id: string }>(
+      (p) => `/api/teams/${p.team_id}/leader`,
+      (p) => ({
+        slot_id: p.slot_id,
+      })
+    ),
     fromBackendTeam
   ),
   setSessionMode: httpPost<void, { team_id: string; session_mode: string }>(
@@ -2656,6 +2673,7 @@ export const kaneoProjects = {
     const suffix = query.toString();
     return suffix ? `/api/kaneo/projects?${suffix}` : '/api/kaneo/projects';
   }),
+  project: httpGet<KaneoProject, { projectId: string }>((p) => `/api/kaneo/projects/${kaneoId(p.projectId)}`),
   createProject: httpPost<KaneoProject, KaneoCreateProjectInput>('/api/kaneo/projects', (p) => p),
   updateProject: httpPatch<KaneoProject, { projectId: string } & KaneoUpdateProjectInput>(
     (p) => `/api/kaneo/projects/${kaneoId(p.projectId)}`,
@@ -2676,6 +2694,68 @@ export const kaneoProjects = {
     const suffix = p?.query ? `?${p.query}` : '';
     return `/api/kaneo/projects/${kaneoId(p.projectId)}/board${suffix}`;
   }),
+
+  integration: httpGet<KaneoProjectIntegration | null, { projectId: string; provider: KaneoIntegrationProvider }>(
+    (p) => `/api/kaneo/projects/${kaneoId(p.projectId)}/integrations/${p.provider}`
+  ),
+  connectIntegration: httpPost<
+    KaneoProjectIntegration,
+    { projectId: string; provider: KaneoIntegrationProvider } & KaneoIntegrationUpsertInput
+  >(
+    (p) => `/api/kaneo/projects/${kaneoId(p.projectId)}/integrations/${p.provider}`,
+    (p) => ({
+      baseUrl: p.baseUrl,
+      accessToken: p.accessToken,
+      repositoryOwner: p.repositoryOwner,
+      repositoryName: p.repositoryName,
+    })
+  ),
+  updateIntegration: httpPatch<
+    KaneoProjectIntegration,
+    { projectId: string; provider: KaneoIntegrationProvider } & KaneoIntegrationUpdateInput
+  >(
+    (p) => `/api/kaneo/projects/${kaneoId(p.projectId)}/integrations/${p.provider}`,
+    (p) => ({
+      isActive: p.isActive,
+      commentTaskLink: p.commentTaskLink,
+    })
+  ),
+  disconnectIntegration: httpDelete<unknown, { projectId: string; provider: KaneoIntegrationProvider }>(
+    (p) => `/api/kaneo/projects/${kaneoId(p.projectId)}/integrations/${p.provider}`
+  ),
+  verifyIntegration: httpPost<
+    KaneoIntegrationVerification,
+    { projectId: string; provider: KaneoIntegrationProvider } & KaneoIntegrationVerifyInput
+  >(
+    (p) => `/api/kaneo/projects/${kaneoId(p.projectId)}/integrations/${p.provider}/verify`,
+    (p) => ({
+      baseUrl: p.baseUrl,
+      accessToken: p.accessToken,
+      repositoryOwner: p.repositoryOwner,
+      repositoryName: p.repositoryName,
+    })
+  ),
+  integrationRepositories: httpPost<
+    KaneoRepositoryList,
+    { projectId: string; provider: KaneoIntegrationProvider } & KaneoIntegrationRepositoryInput
+  >(
+    (p) => `/api/kaneo/projects/${kaneoId(p.projectId)}/integrations/${p.provider}/repositories`,
+    (p) => ({
+      baseUrl: p.baseUrl,
+      accessToken: p.accessToken,
+      installationPage: p.installationPage,
+      repositoryPage: p.repositoryPage,
+    })
+  ),
+  importIntegrationIssues: httpPost<
+    KaneoIntegrationImportResult,
+    { projectId: string; provider: KaneoIntegrationProvider } & KaneoIntegrationImportInput
+  >(
+    (p) => `/api/kaneo/projects/${kaneoId(p.projectId)}/integrations/${p.provider}/import-issues`,
+    (p) => (p.runId ? { runId: p.runId } : {})
+  ),
+  githubAppInfo: httpGet<KaneoGithubAppInfo>('/api/kaneo/integrations/github/app-info'),
+  githubLink: httpPost<KaneoGithubLinkResult>('/api/kaneo/integrations/github/link', () => ({})),
 
   createTask: httpPost<KaneoTaskDetail, { projectId: string } & KaneoCreateTaskInput>(
     (p) => `/api/kaneo/projects/${kaneoId(p.projectId)}/tasks`,

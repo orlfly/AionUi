@@ -269,8 +269,8 @@ const ProjectWorkspacePage: React.FC = () => {
         <Button
           type='text'
           icon={<SettingTwo size={15} />}
-          onClick={() => navigate('/projects')}
-          aria-label={t('projects.workspace.connection')}
+          onClick={() => navigate(`/projects/${projectId}/settings`)}
+          aria-label={t('projects.settings.open')}
         />
       </div>
 

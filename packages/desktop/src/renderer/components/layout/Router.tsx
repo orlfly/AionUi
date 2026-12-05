@@ -31,6 +31,7 @@ const TeamDirectoryPage = React.lazy(() => import('@renderer/pages/teamDirectory
 const KaneoTeamDetailPage = React.lazy(() => import('@renderer/pages/teamDirectory/KaneoTeamDetailPage'));
 const ProjectsPage = React.lazy(() => import('@renderer/pages/projects/ProjectsPage'));
 const ProjectWorkspacePage = React.lazy(() => import('@renderer/pages/projects/ProjectWorkspacePage'));
+const ProjectSettingsPage = React.lazy(() => import('@renderer/pages/projects/ProjectSettingsPage'));
 
 const withRouteFallback = (Component: React.LazyExoticComponent<React.ComponentType>) => (
   <Suspense fallback={<AppLoader />}>
@@ -110,6 +111,12 @@ const PanelRoute: React.FC<{ layout: React.ReactElement }> = ({ layout }) => {
               path='/projects/:projectId'
               element={
                 KANEO_PROJECTS_ENABLED ? withRouteFallback(ProjectWorkspacePage) : <Navigate to='/guid' replace />
+              }
+            />
+            <Route
+              path='/projects/:projectId/settings'
+              element={
+                KANEO_PROJECTS_ENABLED ? withRouteFallback(ProjectSettingsPage) : <Navigate to='/guid' replace />
               }
             />
             <Route

@@ -1,4 +1,115 @@
 {
+  "settings": {
+    "title": "项目设置",
+    "open": "项目设置",
+    "backToWorkspace": "返回项目",
+    "integrationsTab": "集成"
+  },
+  "integrations": {
+    "title": "集成",
+    "description": "将本项目连接到 GitHub、GitLab 或 Gitea 仓库。",
+    "ownerOnly": "只有团队所有者可以管理项目集成。你可以查看当前状态。",
+    "refresh": "刷新",
+    "retry": "重试",
+    "verify": "验证",
+    "connect": "连接",
+    "update": "保存更改",
+    "disconnect": "断开连接",
+    "disconnectTitle": "断开集成",
+    "disconnectConfirm": "断开 {{repository}}？项目中已有的任务关联会保留，但新的 Issue 和 Pull Request 事件将不再同步。",
+    "disconnected": "集成已断开",
+    "connected": "集成已连接",
+    "updated": "集成已更新",
+    "copy": "复制",
+    "copied": "已复制到剪贴板",
+    "copyFailed": "复制失败",
+    "verifyFirst": "连接前请先验证仓库。",
+    "verifySuccess": "仓库验证成功",
+    "commentTaskLink": "在 Issue 中评论任务链接",
+    "status": {
+      "connected": "已连接",
+      "notConnected": "未连接",
+      "needsVerification": "需要验证",
+      "inactive": "未启用"
+    },
+    "errors": {
+      "forbidden": "你没有管理此集成的权限。",
+      "conflict": "集成已发生变化，请刷新后重试。",
+      "rate_limited": "服务商正在限制请求频率，请稍后重试。",
+      "unavailable": "服务商当前不可用，请稍后重试。",
+      "link_required": "请重新登录 Kaneo 后继续。",
+      "not_found": "找不到项目或集成。",
+      "invalid": "集成设置无效。",
+      "unknown": "集成请求失败。"
+    },
+    "credentials": {
+      "baseUrl": "服务器地址",
+      "accessToken": "访问令牌",
+      "invalidUrl": "请输入完整的 http 或 https 地址",
+      "required": "此字段为必填项",
+      "tokenRequired": "请输入访问令牌",
+      "tokenKeepHint": "留空则保留已保存的令牌。",
+      "tokenPlaceholder": "输入个人访问令牌",
+      "tokenPlaceholderExisting": "输入新令牌以替换已保存的令牌"
+    },
+    "repository": {
+      "search": "搜索仓库",
+      "empty": "未找到仓库",
+      "private": "私有",
+      "organization": "组织",
+      "loadMore": "加载更多",
+      "browse": "浏览仓库",
+      "owner": "所有者 / 命名空间",
+      "name": "仓库名称"
+    },
+    "webhook": {
+      "url": "Webhook 地址",
+      "secret": "Webhook 密钥",
+      "revealSecret": "显示",
+      "hideSecret": "隐藏"
+    },
+    "import": {
+      "start": "导入 Issue",
+      "resume": "继续导入",
+      "done": "Issue 导入完成",
+      "summary": "已导入 {{imported}}，已更新 {{updated}}，已跳过 {{skipped}}。"
+    },
+    "github": {
+      "readingAppInfo": "正在读取 GitHub App 状态",
+      "appNotConfigured": "此 Kaneo 服务器尚未配置 GitHub 集成。",
+      "appEnvHint": "配置以下服务器变量后即可启用：",
+      "accountNotLinked": "请先连接 GitHub 账户，再关联仓库。",
+      "accountLinkUnavailable": "此服务器未配置 GitHub 账户绑定。",
+      "linkAccount": "连接 GitHub 账户",
+      "waitingForLink": "请在浏览器中完成绑定，然后返回此处。",
+      "installApp": "安装 {{app}} GitHub App",
+      "chooseRepository": "选择 GitHub 仓库",
+      "connected": "GitHub 仓库已连接",
+      "installation": "安装 ID {{id}}",
+      "needsVerification": "此集成需要重新验证后才能同步。",
+      "verifyFirst": "连接前请先验证安装和仓库。",
+      "linkUnavailable": "服务器未返回 GitHub 授权地址。",
+      "linkPending": "请在浏览器中完成绑定，然后返回 AionUi。",
+      "noOauthHint": "请联系服务器管理员配置 GitHub OAuth 凭据。"
+    },
+    "gitlab": {
+      "chooseRepository": "选择 GitLab 仓库",
+      "authenticatedAs": "当前身份：{{username}}",
+      "failure": {
+        "not_a_gitlab_instance": "服务器地址不是 GitLab 实例。",
+        "redirected": "服务器重定向了请求，请检查地址和代理设置。",
+        "repository_not_found": "找不到仓库，或令牌无权访问该仓库。"
+      }
+    },
+    "gitea": {
+      "chooseRepository": "选择 Gitea 仓库",
+      "failure": {
+        "not_a_gitea_instance": "服务器地址不是 Gitea 实例。",
+        "redirected": "服务器重定向了请求，请检查地址和代理设置。",
+        "repository_not_found": "找不到仓库，或令牌无权访问该仓库。"
+      }
+    }
+  },
   "nav": "项目",
   "title": "项目",
   "description": "在 {{baseUrl}} 上规划与跟踪工作。",

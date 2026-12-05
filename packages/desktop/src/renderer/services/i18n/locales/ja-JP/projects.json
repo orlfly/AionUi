@@ -1,4 +1,115 @@
 {
+  "settings": {
+    "title": "プロジェクト設定",
+    "open": "プロジェクト設定",
+    "backToWorkspace": "プロジェクトに戻る",
+    "integrationsTab": "連携"
+  },
+  "integrations": {
+    "title": "連携",
+    "description": "このプロジェクトを GitHub、GitLab、または Gitea リポジトリに接続します。",
+    "ownerOnly": "プロジェクト連携を管理できるのはチーム所有者のみです。現在の状態は閲覧できます。",
+    "refresh": "更新",
+    "retry": "再試行",
+    "verify": "検証",
+    "connect": "接続",
+    "update": "変更を保存",
+    "disconnect": "切断",
+    "disconnectTitle": "連携を切断",
+    "disconnectConfirm": "{{repository}} を切断しますか？既存のタスクリンクはプロジェクトに残りますが、新しい Issue と Pull Request のイベントは同期されなくなります。",
+    "disconnected": "連携を切断しました",
+    "connected": "連携しました",
+    "updated": "連携を更新しました",
+    "copy": "コピー",
+    "copied": "クリップボードにコピーしました",
+    "copyFailed": "コピーできませんでした",
+    "verifyFirst": "接続する前にリポジトリを検証してください。",
+    "verifySuccess": "リポジトリを検証しました",
+    "commentTaskLink": "Issue にタスクリンクをコメント",
+    "status": {
+      "connected": "接続済み",
+      "notConnected": "未接続",
+      "needsVerification": "検証が必要",
+      "inactive": "無効"
+    },
+    "errors": {
+      "forbidden": "この連携を管理する権限がありません。",
+      "conflict": "連携が変更されました。更新してから再試行してください。",
+      "rate_limited": "プロバイダーがリクエストを制限しています。しばらくしてから再試行してください。",
+      "unavailable": "プロバイダーを利用できません。後でもう一度お試しください。",
+      "link_required": "続行するには Kaneo に再度サインインしてください。",
+      "not_found": "プロジェクトまたは連携が見つかりません。",
+      "invalid": "連携設定が無効です。",
+      "unknown": "連携リクエストに失敗しました。"
+    },
+    "credentials": {
+      "baseUrl": "サーバー URL",
+      "accessToken": "アクセストークン",
+      "invalidUrl": "完全な http または https URL を入力してください",
+      "required": "この項目は必須です",
+      "tokenRequired": "アクセストークンを入力してください",
+      "tokenKeepHint": "空欄のままにすると保存済みトークンを保持します。",
+      "tokenPlaceholder": "パーソナルアクセストークンを入力",
+      "tokenPlaceholderExisting": "保存済みトークンを置き換える新しいトークンを入力"
+    },
+    "repository": {
+      "search": "リポジトリを検索",
+      "empty": "リポジトリが見つかりません",
+      "private": "プライベート",
+      "organization": "組織",
+      "loadMore": "さらに読み込む",
+      "browse": "リポジトリを参照",
+      "owner": "所有者 / 名前空間",
+      "name": "リポジトリ名"
+    },
+    "webhook": {
+      "url": "Webhook URL",
+      "secret": "Webhook シークレット",
+      "revealSecret": "表示",
+      "hideSecret": "隠す"
+    },
+    "import": {
+      "start": "Issue をインポート",
+      "resume": "インポートを再開",
+      "done": "Issue のインポートが完了しました",
+      "summary": "インポート {{imported}} 件、更新 {{updated}} 件、スキップ {{skipped}} 件。"
+    },
+    "github": {
+      "readingAppInfo": "GitHub App の状態を読み込み中",
+      "appNotConfigured": "この Kaneo サーバーでは GitHub 連携が設定されていません。",
+      "appEnvHint": "有効にするには次のサーバー変数を設定してください：",
+      "accountNotLinked": "リポジトリを関連付ける前に GitHub アカウントを接続してください。",
+      "accountLinkUnavailable": "このサーバーでは GitHub アカウントのリンクが設定されていません。",
+      "linkAccount": "GitHub アカウントを接続",
+      "waitingForLink": "ブラウザーでリンクを完了してから、ここに戻ってください。",
+      "installApp": "{{app}} GitHub App をインストール",
+      "chooseRepository": "GitHub リポジトリを選択",
+      "connected": "GitHub リポジトリを接続しました",
+      "installation": "インストール {{id}}",
+      "needsVerification": "同期する前にこの連携を再検証する必要があります。",
+      "verifyFirst": "接続する前にインストールとリポジトリを検証してください。",
+      "linkUnavailable": "サーバーが GitHub 認証 URL を返しませんでした。",
+      "linkPending": "ブラウザーでリンクを完了してから AionUi に戻ってください。",
+      "noOauthHint": "サーバー管理者に GitHub OAuth 認証情報の設定を依頼してください。"
+    },
+    "gitlab": {
+      "chooseRepository": "GitLab リポジトリを選択",
+      "authenticatedAs": "{{username}} として認証済み",
+      "failure": {
+        "not_a_gitlab_instance": "サーバー URL は GitLab インスタンスではありません。",
+        "redirected": "サーバーがリクエストをリダイレクトしました。URL とプロキシ設定を確認してください。",
+        "repository_not_found": "リポジトリが見つからないか、トークンにアクセス権がありません。"
+      }
+    },
+    "gitea": {
+      "chooseRepository": "Gitea リポジトリを選択",
+      "failure": {
+        "not_a_gitea_instance": "サーバー URL は Gitea インスタンスではありません。",
+        "redirected": "サーバーがリクエストをリダイレクトしました。URL とプロキシ設定を確認してください。",
+        "repository_not_found": "リポジトリが見つからないか、トークンにアクセス権がありません。"
+      }
+    }
+  },
   "nav": "プロジェクト",
   "title": "プロジェクト",
   "description": "{{baseUrl}} で作業を計画・追跡します。",

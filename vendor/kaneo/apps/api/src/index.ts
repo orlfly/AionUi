@@ -36,6 +36,7 @@ import giteaIntegration, { handleGiteaWebhookRoute } from "./gitea-integration";
 import githubIntegration, {
   handleGithubWebhookRoute,
 } from "./github-integration";
+import { githubLinkCallback } from "./github-integration/link-callback";
 import gitlabIntegration, {
   handleGitLabWebhookRoute,
 } from "./gitlab-integration";
@@ -691,6 +692,10 @@ export function createApp() {
   );
 
   api.route("/", mcpRoutes);
+
+  // Public landing page for the desktop GitHub account-linking flow. It must
+  // be registered before the authenticated wildcard middleware below.
+  api.get("/github-integration/link-callback", githubLinkCallback);
 
   // Better Auth serves its own routes (`/api/auth/sign-in`, `/sign-up`,
   // `/get-session`, ...). Register the handler before the authenticated

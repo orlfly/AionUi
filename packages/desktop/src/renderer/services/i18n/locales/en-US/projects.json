@@ -1,4 +1,115 @@
 {
+  "settings": {
+    "title": "Project settings",
+    "open": "Project settings",
+    "backToWorkspace": "Back to project",
+    "integrationsTab": "Integrations"
+  },
+  "integrations": {
+    "title": "Integrations",
+    "description": "Connect this project to a GitHub, GitLab, or Gitea repository.",
+    "ownerOnly": "Only the team owner can manage project integrations. You can view the current status.",
+    "refresh": "Refresh",
+    "retry": "Retry",
+    "verify": "Verify",
+    "connect": "Connect",
+    "update": "Save changes",
+    "disconnect": "Disconnect",
+    "disconnectTitle": "Disconnect integration",
+    "disconnectConfirm": "Disconnect {{repository}}? Existing task links remain in the project, but new issue and pull request events will stop syncing.",
+    "disconnected": "Integration disconnected",
+    "connected": "Integration connected",
+    "updated": "Integration updated",
+    "copy": "Copy",
+    "copied": "Copied to clipboard",
+    "copyFailed": "Could not copy",
+    "verifyFirst": "Verify the repository before connecting.",
+    "verifySuccess": "Repository verified",
+    "commentTaskLink": "Comment task links on issues",
+    "status": {
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "needsVerification": "Needs verification",
+      "inactive": "Inactive"
+    },
+    "errors": {
+      "forbidden": "You do not have permission to manage this integration.",
+      "conflict": "The integration changed. Refresh before trying again.",
+      "rate_limited": "The provider is rate limiting requests. Try again shortly.",
+      "unavailable": "The provider is unavailable. Try again later.",
+      "link_required": "Sign in to Kaneo again to continue.",
+      "not_found": "The project or integration could not be found.",
+      "invalid": "The integration settings are invalid.",
+      "unknown": "The integration request failed."
+    },
+    "credentials": {
+      "baseUrl": "Server URL",
+      "accessToken": "Access token",
+      "invalidUrl": "Enter an absolute http or https URL",
+      "required": "This field is required",
+      "tokenRequired": "Enter an access token",
+      "tokenKeepHint": "Leave blank to keep the stored token.",
+      "tokenPlaceholder": "Enter a personal access token",
+      "tokenPlaceholderExisting": "Enter a new token to replace the stored one"
+    },
+    "repository": {
+      "search": "Search repositories",
+      "empty": "No repositories found",
+      "private": "Private",
+      "organization": "Organization",
+      "loadMore": "Load more",
+      "browse": "Browse repositories",
+      "owner": "Owner / namespace",
+      "name": "Repository name"
+    },
+    "webhook": {
+      "url": "Webhook URL",
+      "secret": "Webhook secret",
+      "revealSecret": "Reveal",
+      "hideSecret": "Hide"
+    },
+    "import": {
+      "start": "Import issues",
+      "resume": "Resume import",
+      "done": "Issue import completed",
+      "summary": "Imported {{imported}}, updated {{updated}}, skipped {{skipped}}."
+    },
+    "github": {
+      "readingAppInfo": "Reading GitHub App status",
+      "appNotConfigured": "GitHub integration is not configured on this Kaneo server.",
+      "appEnvHint": "Configure these server variables to enable it:",
+      "accountNotLinked": "Connect your GitHub account before linking a repository.",
+      "accountLinkUnavailable": "GitHub account linking is not configured on this server.",
+      "linkAccount": "Connect GitHub account",
+      "waitingForLink": "Complete the link in your browser, then return here.",
+      "installApp": "Install the {{app}} GitHub App",
+      "chooseRepository": "Choose a GitHub repository",
+      "connected": "GitHub repository connected",
+      "installation": "Installation {{id}}",
+      "needsVerification": "This integration needs to be verified again before syncing.",
+      "verifyFirst": "Verify the installation and repository before connecting.",
+      "linkUnavailable": "The server did not return a GitHub authorization URL.",
+      "linkPending": "Finish linking in the browser, then return to AionUi.",
+      "noOauthHint": "Ask the server administrator to configure GitHub OAuth credentials."
+    },
+    "gitlab": {
+      "chooseRepository": "Choose a GitLab repository",
+      "authenticatedAs": "Authenticated as {{username}}",
+      "failure": {
+        "not_a_gitlab_instance": "The server URL is not a GitLab instance.",
+        "redirected": "The server redirected the request. Check the URL and proxy settings.",
+        "repository_not_found": "The repository was not found or the token cannot access it."
+      }
+    },
+    "gitea": {
+      "chooseRepository": "Choose a Gitea repository",
+      "failure": {
+        "not_a_gitea_instance": "The server URL is not a Gitea instance.",
+        "redirected": "The server redirected the request. Check the URL and proxy settings.",
+        "repository_not_found": "The repository was not found or the token cannot access it."
+      }
+    }
+  },
   "nav": "Projects",
   "title": "Projects",
   "description": "Plan and track work against {{baseUrl}}.",

@@ -11,6 +11,9 @@ export const kaneoKeys = {
   teamLabels: (teamId: string) => ['kaneo', 'labels', teamId] as const,
   projects: (teamId?: string | null, includeArchived?: boolean) =>
     ['kaneo', 'projects', teamId ?? 'default', includeArchived ? 'archived' : 'active'] as const,
+  projectDetail: (projectId: string) => ['kaneo', 'project', projectId] as const,
+  integration: (projectId: string, provider: string) => ['kaneo', 'integration', projectId, provider] as const,
+  githubAppInfo: (projectId: string) => ['kaneo', 'github-app-info', projectId] as const,
   board: (projectId: string, query?: string) => ['kaneo', 'board', projectId, query ?? ''] as const,
   task: (taskId: string) => ['kaneo', 'task', taskId] as const,
   comments: (taskId: string) => ['kaneo', 'comments', taskId] as const,

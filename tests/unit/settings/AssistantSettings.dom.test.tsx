@@ -144,8 +144,6 @@ describe('AssistantSettings', () => {
       setDeleteConfirmVisible: vi.fn(),
       deletePendingSkillName: null,
       deleteCustomSkillName: null,
-      customSkills: [],
-      setCustomSkills: vi.fn(),
       setPendingSkills: vi.fn(),
       handleDeleteConfirm: vi.fn(),
       setEditVisible: vi.fn(),

@@ -1,4 +1,115 @@
 {
+  "settings": {
+    "title": "Proje ayarları",
+    "open": "Proje ayarları",
+    "backToWorkspace": "Projeye dön",
+    "integrationsTab": "Entegrasyonlar"
+  },
+  "integrations": {
+    "title": "Entegrasyonlar",
+    "description": "Bu projeyi bir GitHub, GitLab veya Gitea deposuna bağlayın.",
+    "ownerOnly": "Proje entegrasyonlarını yalnızca ekip sahibi yönetebilir. Mevcut durumu görüntüleyebilirsiniz.",
+    "refresh": "Yenile",
+    "retry": "Yeniden dene",
+    "verify": "Doğrula",
+    "connect": "Bağlan",
+    "update": "Değişiklikleri kaydet",
+    "disconnect": "Bağlantıyı kes",
+    "disconnectTitle": "Entegrasyon bağlantısını kes",
+    "disconnectConfirm": "{{repository}} bağlantısı kesilsin mi? Mevcut görev bağlantıları projede kalır, ancak yeni Issue ve Pull Request olayları eşitlenmez.",
+    "disconnected": "Entegrasyon bağlantısı kesildi",
+    "connected": "Entegrasyon bağlandı",
+    "updated": "Entegrasyon güncellendi",
+    "copy": "Kopyala",
+    "copied": "Panoya kopyalandı",
+    "copyFailed": "Kopyalanamadı",
+    "verifyFirst": "Bağlamadan önce depoyu doğrulayın.",
+    "verifySuccess": "Depo doğrulandı",
+    "commentTaskLink": "Issue'lara görev bağlantıları yorumla",
+    "status": {
+      "connected": "Bağlı",
+      "notConnected": "Bağlı değil",
+      "needsVerification": "Doğrulama gerekli",
+      "inactive": "Etkin değil"
+    },
+    "errors": {
+      "forbidden": "Bu entegrasyonu yönetme izniniz yok.",
+      "conflict": "Entegrasyon değişti. Tekrar denemeden önce yenileyin.",
+      "rate_limited": "Sağlayıcı istekleri sınırlıyor. Kısa süre sonra tekrar deneyin.",
+      "unavailable": "Sağlayıcı kullanılamıyor. Daha sonra tekrar deneyin.",
+      "link_required": "Devam etmek için Kaneo'ya yeniden giriş yapın.",
+      "not_found": "Proje veya entegrasyon bulunamadı.",
+      "invalid": "Entegrasyon ayarları geçersiz.",
+      "unknown": "Entegrasyon isteği başarısız oldu."
+    },
+    "credentials": {
+      "baseUrl": "Sunucu URL'si",
+      "accessToken": "Erişim belirteci",
+      "invalidUrl": "Tam bir http veya https URL'si girin",
+      "required": "Bu alan zorunludur",
+      "tokenRequired": "Bir erişim belirteci girin",
+      "tokenKeepHint": "Kayıtlı belirteci korumak için boş bırakın.",
+      "tokenPlaceholder": "Kişisel erişim belirteci girin",
+      "tokenPlaceholderExisting": "Kayıtlı belirteci değiştirmek için yeni bir belirteç girin"
+    },
+    "repository": {
+      "search": "Depolarda ara",
+      "empty": "Depo bulunamadı",
+      "private": "Özel",
+      "organization": "Kuruluş",
+      "loadMore": "Daha fazla yükle",
+      "browse": "Depolara göz at",
+      "owner": "Sahip / ad alanı",
+      "name": "Depo adı"
+    },
+    "webhook": {
+      "url": "Webhook URL'si",
+      "secret": "Webhook gizli anahtarı",
+      "revealSecret": "Göster",
+      "hideSecret": "Gizle"
+    },
+    "import": {
+      "start": "Issue'ları içe aktar",
+      "resume": "İçe aktarmayı sürdür",
+      "done": "Issue içe aktarma tamamlandı",
+      "summary": "{{imported}} içe aktarıldı, {{updated}} güncellendi, {{skipped}} atlandı."
+    },
+    "github": {
+      "readingAppInfo": "GitHub App durumu okunuyor",
+      "appNotConfigured": "Bu Kaneo sunucusunda GitHub entegrasyonu yapılandırılmamış.",
+      "appEnvHint": "Etkinleştirmek için şu sunucu değişkenlerini yapılandırın:",
+      "accountNotLinked": "Bir depo bağlamadan önce GitHub hesabınızı bağlayın.",
+      "accountLinkUnavailable": "Bu sunucuda GitHub hesap bağlama yapılandırılmamış.",
+      "linkAccount": "GitHub hesabını bağla",
+      "waitingForLink": "Bağlantıyı tarayıcıda tamamlayıp buraya dönün.",
+      "installApp": "{{app}} GitHub App'i kur",
+      "chooseRepository": "GitHub deposu seç",
+      "connected": "GitHub deposu bağlandı",
+      "installation": "Kurulum {{id}}",
+      "needsVerification": "Eşitlemeden önce bu entegrasyonun yeniden doğrulanması gerekiyor.",
+      "verifyFirst": "Bağlamadan önce kurulumu ve depoyu doğrulayın.",
+      "linkUnavailable": "Sunucu bir GitHub yetkilendirme URL'si döndürmedi.",
+      "linkPending": "Bağlantıyı tarayıcıda tamamlayıp AionUi'ye dönün.",
+      "noOauthHint": "Sunucu yöneticisinden GitHub OAuth kimlik bilgilerini yapılandırmasını isteyin."
+    },
+    "gitlab": {
+      "chooseRepository": "GitLab deposu seç",
+      "authenticatedAs": "{{username}} olarak kimlik doğrulandı",
+      "failure": {
+        "not_a_gitlab_instance": "Sunucu URL'si bir GitLab örneği değil.",
+        "redirected": "Sunucu isteği yönlendirdi. URL'yi ve proxy ayarlarını kontrol edin.",
+        "repository_not_found": "Depo bulunamadı veya belirtecin erişimi yok."
+      }
+    },
+    "gitea": {
+      "chooseRepository": "Gitea deposu seç",
+      "failure": {
+        "not_a_gitea_instance": "Sunucu URL'si bir Gitea örneği değil.",
+        "redirected": "Sunucu isteği yönlendirdi. URL'yi ve proxy ayarlarını kontrol edin.",
+        "repository_not_found": "Depo bulunamadı veya belirtecin erişimi yok."
+      }
+    }
+  },
   "nav": "Projeler",
   "title": "Projeler",
   "description": "{{baseUrl}} üzerinde çalışmayı planlayın ve izleyin.",

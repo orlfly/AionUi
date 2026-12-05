@@ -1,4 +1,115 @@
 {
+  "settings": {
+    "title": "프로젝트 설정",
+    "open": "프로젝트 설정",
+    "backToWorkspace": "프로젝트로 돌아가기",
+    "integrationsTab": "연동"
+  },
+  "integrations": {
+    "title": "연동",
+    "description": "이 프로젝트를 GitHub, GitLab 또는 Gitea 저장소에 연결합니다.",
+    "ownerOnly": "팀 소유자만 프로젝트 연동을 관리할 수 있습니다. 현재 상태는 볼 수 있습니다.",
+    "refresh": "새로 고침",
+    "retry": "다시 시도",
+    "verify": "확인",
+    "connect": "연결",
+    "update": "변경 사항 저장",
+    "disconnect": "연결 해제",
+    "disconnectTitle": "연동 연결 해제",
+    "disconnectConfirm": "{{repository}} 연결을 해제하시겠습니까? 기존 작업 링크는 프로젝트에 남지만 새 Issue 및 Pull Request 이벤트는 동기화되지 않습니다.",
+    "disconnected": "연동 연결이 해제되었습니다",
+    "connected": "연동이 연결되었습니다",
+    "updated": "연동이 업데이트되었습니다",
+    "copy": "복사",
+    "copied": "클립보드에 복사했습니다",
+    "copyFailed": "복사하지 못했습니다",
+    "verifyFirst": "연결하기 전에 저장소를 확인하세요.",
+    "verifySuccess": "저장소를 확인했습니다",
+    "commentTaskLink": "Issue에 작업 링크 댓글 남기기",
+    "status": {
+      "connected": "연결됨",
+      "notConnected": "연결 안 됨",
+      "needsVerification": "확인 필요",
+      "inactive": "비활성"
+    },
+    "errors": {
+      "forbidden": "이 연동을 관리할 권한이 없습니다.",
+      "conflict": "연동이 변경되었습니다. 새로 고친 후 다시 시도하세요.",
+      "rate_limited": "공급자가 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.",
+      "unavailable": "공급자를 사용할 수 없습니다. 나중에 다시 시도하세요.",
+      "link_required": "계속하려면 Kaneo에 다시 로그인하세요.",
+      "not_found": "프로젝트 또는 연동을 찾을 수 없습니다.",
+      "invalid": "연동 설정이 올바르지 않습니다.",
+      "unknown": "연동 요청에 실패했습니다."
+    },
+    "credentials": {
+      "baseUrl": "서버 URL",
+      "accessToken": "액세스 토큰",
+      "invalidUrl": "전체 http 또는 https URL을 입력하세요",
+      "required": "필수 항목입니다",
+      "tokenRequired": "액세스 토큰을 입력하세요",
+      "tokenKeepHint": "비워 두면 저장된 토큰을 유지합니다.",
+      "tokenPlaceholder": "개인 액세스 토큰 입력",
+      "tokenPlaceholderExisting": "저장된 토큰을 교체할 새 토큰 입력"
+    },
+    "repository": {
+      "search": "저장소 검색",
+      "empty": "저장소를 찾을 수 없습니다",
+      "private": "비공개",
+      "organization": "조직",
+      "loadMore": "더 보기",
+      "browse": "저장소 찾아보기",
+      "owner": "소유자 / 네임스페이스",
+      "name": "저장소 이름"
+    },
+    "webhook": {
+      "url": "Webhook URL",
+      "secret": "Webhook 보안 비밀",
+      "revealSecret": "표시",
+      "hideSecret": "숨기기"
+    },
+    "import": {
+      "start": "Issue 가져오기",
+      "resume": "가져오기 계속",
+      "done": "Issue 가져오기 완료",
+      "summary": "가져옴 {{imported}}, 업데이트 {{updated}}, 건너뜀 {{skipped}}."
+    },
+    "github": {
+      "readingAppInfo": "GitHub App 상태 읽는 중",
+      "appNotConfigured": "이 Kaneo 서버에는 GitHub 연동이 구성되지 않았습니다.",
+      "appEnvHint": "활성화하려면 다음 서버 변수를 구성하세요:",
+      "accountNotLinked": "저장소를 연결하기 전에 GitHub 계정을 연결하세요.",
+      "accountLinkUnavailable": "이 서버에는 GitHub 계정 연결이 구성되지 않았습니다.",
+      "linkAccount": "GitHub 계정 연결",
+      "waitingForLink": "브라우저에서 연결을 완료한 후 여기로 돌아오세요.",
+      "installApp": "{{app}} GitHub App 설치",
+      "chooseRepository": "GitHub 저장소 선택",
+      "connected": "GitHub 저장소가 연결되었습니다",
+      "installation": "설치 {{id}}",
+      "needsVerification": "동기화하려면 이 연동을 다시 확인해야 합니다.",
+      "verifyFirst": "연결하기 전에 설치 및 저장소를 확인하세요.",
+      "linkUnavailable": "서버가 GitHub 인증 URL을 반환하지 않았습니다.",
+      "linkPending": "브라우저에서 연결을 완료한 후 AionUi로 돌아오세요.",
+      "noOauthHint": "서버 관리자에게 GitHub OAuth 자격 증명 구성을 요청하세요."
+    },
+    "gitlab": {
+      "chooseRepository": "GitLab 저장소 선택",
+      "authenticatedAs": "{{username}}(으)로 인증됨",
+      "failure": {
+        "not_a_gitlab_instance": "서버 URL이 GitLab 인스턴스가 아닙니다.",
+        "redirected": "서버가 요청을 리디렉션했습니다. URL과 프록시 설정을 확인하세요.",
+        "repository_not_found": "저장소를 찾을 수 없거나 토큰에 접근 권한이 없습니다."
+      }
+    },
+    "gitea": {
+      "chooseRepository": "Gitea 저장소 선택",
+      "failure": {
+        "not_a_gitea_instance": "서버 URL이 Gitea 인스턴스가 아닙니다.",
+        "redirected": "서버가 요청을 리디렉션했습니다. URL과 프록시 설정을 확인하세요.",
+        "repository_not_found": "저장소를 찾을 수 없거나 토큰에 접근 권한이 없습니다."
+      }
+    }
+  },
   "nav": "프로젝트",
   "title": "프로젝트",
   "description": "{{baseUrl}}에서 작업을 계획하고 추적합니다.",

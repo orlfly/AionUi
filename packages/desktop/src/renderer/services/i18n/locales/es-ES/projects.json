@@ -1,4 +1,115 @@
 {
+  "settings": {
+    "title": "Ajustes del proyecto",
+    "open": "Ajustes del proyecto",
+    "backToWorkspace": "Volver al proyecto",
+    "integrationsTab": "Integraciones"
+  },
+  "integrations": {
+    "title": "Integraciones",
+    "description": "Conecta este proyecto a un repositorio de GitHub, GitLab o Gitea.",
+    "ownerOnly": "Solo el propietario del equipo puede gestionar las integraciones del proyecto. Puedes ver el estado actual.",
+    "refresh": "Actualizar",
+    "retry": "Reintentar",
+    "verify": "Verificar",
+    "connect": "Conectar",
+    "update": "Guardar cambios",
+    "disconnect": "Desconectar",
+    "disconnectTitle": "Desconectar integración",
+    "disconnectConfirm": "¿Desconectar {{repository}}? Los vínculos de tareas existentes permanecen en el proyecto, pero los nuevos eventos de Issue y Pull Request dejarán de sincronizarse.",
+    "disconnected": "Integración desconectada",
+    "connected": "Integración conectada",
+    "updated": "Integración actualizada",
+    "copy": "Copiar",
+    "copied": "Copiado al portapapeles",
+    "copyFailed": "No se pudo copiar",
+    "verifyFirst": "Verifica el repositorio antes de conectarlo.",
+    "verifySuccess": "Repositorio verificado",
+    "commentTaskLink": "Comentar enlaces de tareas en los Issues",
+    "status": {
+      "connected": "Conectado",
+      "notConnected": "Sin conectar",
+      "needsVerification": "Requiere verificación",
+      "inactive": "Inactivo"
+    },
+    "errors": {
+      "forbidden": "No tienes permiso para gestionar esta integración.",
+      "conflict": "La integración ha cambiado. Actualiza antes de volver a intentarlo.",
+      "rate_limited": "El proveedor está limitando las solicitudes. Inténtalo de nuevo en breve.",
+      "unavailable": "El proveedor no está disponible. Inténtalo más tarde.",
+      "link_required": "Inicia sesión de nuevo en Kaneo para continuar.",
+      "not_found": "No se encontró el proyecto o la integración.",
+      "invalid": "Los ajustes de la integración no son válidos.",
+      "unknown": "La solicitud de integración falló."
+    },
+    "credentials": {
+      "baseUrl": "URL del servidor",
+      "accessToken": "Token de acceso",
+      "invalidUrl": "Introduce una URL http o https completa",
+      "required": "Este campo es obligatorio",
+      "tokenRequired": "Introduce un token de acceso",
+      "tokenKeepHint": "Déjalo en blanco para conservar el token guardado.",
+      "tokenPlaceholder": "Introduce un token de acceso personal",
+      "tokenPlaceholderExisting": "Introduce un token nuevo para reemplazar el guardado"
+    },
+    "repository": {
+      "search": "Buscar repositorios",
+      "empty": "No se encontraron repositorios",
+      "private": "Privado",
+      "organization": "Organización",
+      "loadMore": "Cargar más",
+      "browse": "Explorar repositorios",
+      "owner": "Propietario / espacio de nombres",
+      "name": "Nombre del repositorio"
+    },
+    "webhook": {
+      "url": "URL del webhook",
+      "secret": "Secreto del webhook",
+      "revealSecret": "Mostrar",
+      "hideSecret": "Ocultar"
+    },
+    "import": {
+      "start": "Importar Issues",
+      "resume": "Reanudar importación",
+      "done": "Importación de Issues completada",
+      "summary": "Importados {{imported}}, actualizados {{updated}}, omitidos {{skipped}}."
+    },
+    "github": {
+      "readingAppInfo": "Leyendo el estado de GitHub App",
+      "appNotConfigured": "La integración con GitHub no está configurada en este servidor Kaneo.",
+      "appEnvHint": "Configura estas variables del servidor para activarla:",
+      "accountNotLinked": "Conecta tu cuenta de GitHub antes de vincular un repositorio.",
+      "accountLinkUnavailable": "La vinculación de cuentas de GitHub no está configurada en este servidor.",
+      "linkAccount": "Conectar cuenta de GitHub",
+      "waitingForLink": "Completa la vinculación en el navegador y vuelve aquí.",
+      "installApp": "Instalar la GitHub App {{app}}",
+      "chooseRepository": "Elegir un repositorio de GitHub",
+      "connected": "Repositorio de GitHub conectado",
+      "installation": "Instalación {{id}}",
+      "needsVerification": "Esta integración debe verificarse de nuevo antes de sincronizar.",
+      "verifyFirst": "Verifica la instalación y el repositorio antes de conectar.",
+      "linkUnavailable": "El servidor no devolvió una URL de autorización de GitHub.",
+      "linkPending": "Termina la vinculación en el navegador y vuelve a AionUi.",
+      "noOauthHint": "Pide al administrador del servidor que configure las credenciales OAuth de GitHub."
+    },
+    "gitlab": {
+      "chooseRepository": "Elegir un repositorio de GitLab",
+      "authenticatedAs": "Autenticado como {{username}}",
+      "failure": {
+        "not_a_gitlab_instance": "La URL del servidor no es una instancia de GitLab.",
+        "redirected": "El servidor redirigió la solicitud. Revisa la URL y la configuración del proxy.",
+        "repository_not_found": "No se encontró el repositorio o el token no puede acceder a él."
+      }
+    },
+    "gitea": {
+      "chooseRepository": "Elegir un repositorio de Gitea",
+      "failure": {
+        "not_a_gitea_instance": "La URL del servidor no es una instancia de Gitea.",
+        "redirected": "El servidor redirigió la solicitud. Revisa la URL y la configuración del proxy.",
+        "repository_not_found": "No se encontró el repositorio o el token no puede acceder a él."
+      }
+    }
+  },
   "nav": "Proyectos",
   "title": "Proyectos",
   "description": "Planifica y sigue el trabajo en {{baseUrl}}.",

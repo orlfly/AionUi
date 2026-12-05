@@ -1,4 +1,115 @@
 {
+  "settings": {
+    "title": "تنظیمات پروژه",
+    "open": "تنظیمات پروژه",
+    "backToWorkspace": "بازگشت به پروژه",
+    "integrationsTab": "یکپارچه‌سازی‌ها"
+  },
+  "integrations": {
+    "title": "یکپارچه‌سازی‌ها",
+    "description": "این پروژه را به یک مخزن GitHub، GitLab یا Gitea متصل کنید.",
+    "ownerOnly": "فقط مالک تیم می‌تواند یکپارچه‌سازی‌های پروژه را مدیریت کند. وضعیت فعلی را می‌توانید ببینید.",
+    "refresh": "بازخوانی",
+    "retry": "تلاش دوباره",
+    "verify": "بررسی",
+    "connect": "اتصال",
+    "update": "ذخیره تغییرات",
+    "disconnect": "قطع اتصال",
+    "disconnectTitle": "قطع اتصال یکپارچه‌سازی",
+    "disconnectConfirm": "اتصال {{repository}} قطع شود؟ پیوندهای وظیفه موجود در پروژه می‌مانند، اما رویدادهای جدید Issue و Pull Request دیگر همگام‌سازی نمی‌شوند.",
+    "disconnected": "اتصال یکپارچه‌سازی قطع شد",
+    "connected": "یکپارچه‌سازی متصل شد",
+    "updated": "یکپارچه‌سازی به‌روزرسانی شد",
+    "copy": "کپی",
+    "copied": "در کلیپ‌بورد کپی شد",
+    "copyFailed": "کپی انجام نشد",
+    "verifyFirst": "پیش از اتصال، مخزن را بررسی کنید.",
+    "verifySuccess": "مخزن بررسی شد",
+    "commentTaskLink": "پیوندهای وظیفه در Issue نظر داده شوند",
+    "status": {
+      "connected": "متصل",
+      "notConnected": "متصل نیست",
+      "needsVerification": "نیازمند بررسی",
+      "inactive": "غیرفعال"
+    },
+    "errors": {
+      "forbidden": "شما اجازه مدیریت این یکپارچه‌سازی را ندارید.",
+      "conflict": "یکپارچه‌سازی تغییر کرده است. پیش از تلاش دوباره بازخوانی کنید.",
+      "rate_limited": "ارائه‌دهنده درخواست‌ها را محدود کرده است. کمی بعد دوباره تلاش کنید.",
+      "unavailable": "ارائه‌دهنده در دسترس نیست. بعداً دوباره تلاش کنید.",
+      "link_required": "برای ادامه دوباره به Kaneo وارد شوید.",
+      "not_found": "پروژه یا یکپارچه‌سازی پیدا نشد.",
+      "invalid": "تنظیمات یکپارچه‌سازی نامعتبر است.",
+      "unknown": "درخواست یکپارچه‌سازی ناموفق بود."
+    },
+    "credentials": {
+      "baseUrl": "نشانی سرور",
+      "accessToken": "توکن دسترسی",
+      "invalidUrl": "یک نشانی کامل http یا https وارد کنید",
+      "required": "این فیلد الزامی است",
+      "tokenRequired": "یک توکن دسترسی وارد کنید",
+      "tokenKeepHint": "برای نگه‌داشتن توکن ذخیره‌شده خالی بگذارید.",
+      "tokenPlaceholder": "توکن دسترسی شخصی وارد کنید",
+      "tokenPlaceholderExisting": "برای جایگزینی توکن ذخیره‌شده، توکن جدید وارد کنید"
+    },
+    "repository": {
+      "search": "جستجوی مخزن‌ها",
+      "empty": "مخزنی پیدا نشد",
+      "private": "خصوصی",
+      "organization": "سازمان",
+      "loadMore": "بیشتر بارگذاری کنید",
+      "browse": "مرور مخزن‌ها",
+      "owner": "مالک / فضای نام",
+      "name": "نام مخزن"
+    },
+    "webhook": {
+      "url": "نشانی Webhook",
+      "secret": "رمز Webhook",
+      "revealSecret": "نمایش",
+      "hideSecret": "پنهان کردن"
+    },
+    "import": {
+      "start": "درون‌ریزی Issueها",
+      "resume": "ادامه درون‌ریزی",
+      "done": "درون‌ریزی Issueها کامل شد",
+      "summary": "{{imported}} درون‌ریزی شد، {{updated}} به‌روزرسانی شد، {{skipped}} رد شد."
+    },
+    "github": {
+      "readingAppInfo": "در حال خواندن وضعیت GitHub App",
+      "appNotConfigured": "یکپارچه‌سازی GitHub روی این سرور Kaneo پیکربندی نشده است.",
+      "appEnvHint": "برای فعال‌سازی این متغیرهای سرور را پیکربندی کنید:",
+      "accountNotLinked": "پیش از پیوند مخزن، حساب GitHub خود را متصل کنید.",
+      "accountLinkUnavailable": "پیوند حساب GitHub روی این سرور پیکربندی نشده است.",
+      "linkAccount": "اتصال حساب GitHub",
+      "waitingForLink": "پیوند را در مرورگر کامل کنید و به اینجا بازگردید.",
+      "installApp": "نصب GitHub App {{app}}",
+      "chooseRepository": "انتخاب مخزن GitHub",
+      "connected": "مخزن GitHub متصل شد",
+      "installation": "نصب {{id}}",
+      "needsVerification": "این یکپارچه‌سازی پیش از همگام‌سازی باید دوباره بررسی شود.",
+      "verifyFirst": "پیش از اتصال، نصب و مخزن را بررسی کنید.",
+      "linkUnavailable": "سرور نشانی مجوز GitHub را برنگرداند.",
+      "linkPending": "پیوند را در مرورگر کامل کنید و به AionUi بازگردید.",
+      "noOauthHint": "از مدیر سرور بخواهید اعتبارنامه‌های GitHub OAuth را پیکربندی کند."
+    },
+    "gitlab": {
+      "chooseRepository": "انتخاب مخزن GitLab",
+      "authenticatedAs": "احراز هویت به‌عنوان {{username}}",
+      "failure": {
+        "not_a_gitlab_instance": "نشانی سرور یک نمونه GitLab نیست.",
+        "redirected": "سرور درخواست را هدایت کرد. نشانی و تنظیمات پروکسی را بررسی کنید.",
+        "repository_not_found": "مخزن پیدا نشد یا توکن به آن دسترسی ندارد."
+      }
+    },
+    "gitea": {
+      "chooseRepository": "انتخاب مخزن Gitea",
+      "failure": {
+        "not_a_gitea_instance": "نشانی سرور یک نمونه Gitea نیست.",
+        "redirected": "سرور درخواست را هدایت کرد. نشانی و تنظیمات پروکسی را بررسی کنید.",
+        "repository_not_found": "مخزن پیدا نشد یا توکن به آن دسترسی ندارد."
+      }
+    }
+  },
   "nav": "پروژه‌ها",
   "title": "پروژه‌ها",
   "description": "کارها را در {{baseUrl}} برنامه‌ریزی و پیگیری کنید.",
