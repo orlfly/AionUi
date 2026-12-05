@@ -1,6 +1,6 @@
 ## 1. AionCore session role
 
-- [x] 1.1 Add migration `048_kaneo_session_system_role.sql` with `ALTER TABLE kaneo_sessions ADD COLUMN system_role TEXT NOT NULL DEFAULT 'user'`
+- [x] 1.1 Add migration `049_kaneo_session_system_role.sql` with `ALTER TABLE kaneo_sessions ADD COLUMN system_role TEXT NOT NULL DEFAULT 'user'`
 - [x] 1.2 Extend `KaneoSessionRecord` and `KaneoSessionStore` save/load with `system_role`
 - [x] 1.3 Parse `role` from the Kaneo `get-session` profile during login, defaulting to `user` when absent or unknown
 - [x] 1.4 Add `system_role` to `KaneoIdentity` and return it from login and `GET /api/auth/kaneo/session`
@@ -20,8 +20,8 @@
 - [x] 3.1 Test that login and session probe return `system_role` for admin and ordinary users
 - [x] 3.2 Test that a non-admin stored role receives 403 without an upstream request
 - [x] 3.3 Test list, create, update, reset-password, and delete proxy success paths
-- [ ] 3.4 Test upstream 403 and 409 mapping, including built-in-admin and team-owner rejection messages
-- [ ] 3.5 Test that an unlinked or expired Kaneo session returns the existing link-required error
+- [x] 3.4 Test upstream 403 and 409 mapping, including built-in-admin and team-owner rejection messages
+- [x] 3.5 Test that an unlinked or expired Kaneo session returns the existing link-required error
 
 ## 4. Shared client contract
 
@@ -67,8 +67,8 @@
 - [x] 9.1 Test that the Settings tab is rendered for admins and omitted for ordinary users
 - [x] 9.2 Test the direct-route guard for ordinary users
 - [x] 9.3 Test list rendering, search filtering, and load-error retry
-- [ ] 9.4 Test create, edit, reset-password, delete, and conflict handling with mocked IPC responses
-- [ ] 9.5 Test that password fields are cleared after success and cancel
+- [x] 9.4 Test create, edit, reset-password, delete, and conflict handling with mocked IPC responses
+- [x] 9.5 Test that password fields are cleared after success and cancel
 
 ## 10. Verification and release
 
@@ -78,4 +78,4 @@
 - [x] 10.4 Run the Kaneo HTTP integration test for admin create and ordinary-user login
 - [x] 10.5 Rebuild the bundled AionCore binary and the Kaneo runtime, then rebuild the Linux deb
 - [x] 10.6 Verify in the packaged app that an admin sees the page, creates a user, and that user signs in without seeing it
-- [ ] 10.7 Add release notes covering the additive session column and the one-time re-login for administrators
+- [x] 10.7 Add release notes covering the additive session column and the one-time re-login for administrators

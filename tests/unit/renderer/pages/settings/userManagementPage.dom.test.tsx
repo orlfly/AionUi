@@ -6,9 +6,10 @@
 
 import type { KaneoAdminUser } from '@/common/types/kaneoProjects';
 import UserManagementPage from '@/renderer/pages/settings/UserManagement';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { Message, Modal } from '@arco-design/web-react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const auth = vi.hoisted(() => ({
   user: { id: 'u1', username: 'admin', systemRole: 'admin' as const, isAdmin: true },
@@ -19,6 +20,7 @@ const adminUsers = vi.hoisted(() => ({
   isLoading: false,
   refresh: async () => undefined,
 }));
+const deleteInvoke = vi.hoisted(() => vi.fn(async () => true));
 
 vi.mock('@/renderer/hooks/context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('@/renderer/pages/settings/UserManagement/useKaneoAdminUsers', () => ({
@@ -38,6 +40,10 @@ vi.mock('@/renderer/pages/settings/components/SettingsPageHeader', () => ({
 vi.mock('@/renderer/pages/settings/UserManagement/CreateUserModal', () => ({ default: () => null }));
 vi.mock('@/renderer/pages/settings/UserManagement/EditUserModal', () => ({ default: () => null }));
 vi.mock('@/renderer/pages/settings/UserManagement/ResetPasswordModal', () => ({ default: () => null }));
+vi.mock('@/renderer/services/kaneoProject', () => ({
+  kaneoErrorMessage: (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  kaneoProjectApi: { deleteAdminUser: { invoke: deleteInvoke } },
+}));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (_key: string, options?: { defaultValue?: string } & Record<string, unknown>) => {
@@ -69,6 +75,12 @@ describe('UserManagementPage', () => {
     adminUsers.error = null;
     adminUsers.isLoading = false;
     adminUsers.refresh = vi.fn(async () => undefined);
+    deleteInvoke.mockClear();
+    vi.spyOn(Message, 'success').mockImplementation(() => undefined as never);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('lists accounts with role and status', () => {
@@ -100,5 +112,37 @@ describe('UserManagementPage', () => {
     const refreshButtons = screen.getAllByRole('button', { name: /Refresh/ });
     fireEvent.click(refreshButtons[refreshButtons.length - 1]!);
     expect(adminUsers.refresh).toHaveBeenCalled();
+  });
+
+  it('deletes a user after confirmation and refreshes the list', async () => {
+    const confirmSpy = vi.spyOn(Modal, 'confirm').mockImplementation((options) => {
+      void Promise.resolve((options as { onOk?: () => Promise<void> }).onOk?.()).catch(() => undefined);
+      return {} as never;
+    });
+    render(<UserManagementPage />);
+
+    const row = screen.getByText('alice').closest('tr')!;
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => expect(deleteInvoke).toHaveBeenCalledWith({ userId: 'u2' }));
+    expect(adminUsers.refresh).toHaveBeenCalled();
+    confirmSpy.mockRestore();
+  });
+
+  it('keeps the row and shows the backend conflict when deletion is rejected', async () => {
+    const message = 'This user owns a team. Transfer team ownership before deleting the user.';
+    deleteInvoke.mockRejectedValueOnce(new Error(message));
+    vi.spyOn(Message, 'error').mockImplementation(() => undefined as never);
+    vi.spyOn(Modal, 'confirm').mockImplementation((options) => {
+      void Promise.resolve((options as { onOk?: () => Promise<void> }).onOk?.()).catch(() => undefined);
+      return {} as never;
+    });
+    render(<UserManagementPage />);
+
+    const row = screen.getByText('alice').closest('tr')!;
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => expect(Message.error).toHaveBeenCalledWith(message));
+    expect(screen.getByText('alice')).toBeDefined();
   });
 });
