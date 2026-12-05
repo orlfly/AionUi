@@ -34,6 +34,10 @@
     "stop": "Durdur",
     "refresh": "Durumu yenile",
     "packagedHint": "Paketlenmiş sürüm, yerel çalışma varlıkları mevcutsa gömülü hizmeti başlatabilir.",
-    "unavailable": "Yerel hizmet denetimi bu modda kullanılamaz."
+    "unavailable": "Yerel hizmet denetimi bu modda kullanılamaz.",
+    "reset": "Yerel verileri sıfırla",
+    "resetTitle": "Yerel Kaneo verileri sıfırlansın mı?",
+    "resetContent": "Bu işlem yerel Kaneo veritabanını (hesaplar, ekipler, projeler ve görevler dahil) siler. Geri alınamaz.",
+    "resetDone": "Yerel Kaneo verileri sıfırlandı"
   }
 }

@@ -34,6 +34,10 @@
     "stop": "Stop",
     "refresh": "Refresh status",
     "packagedHint": "A packaged build can start a bundled local runtime when its assets are present.",
-    "unavailable": "Local service control is unavailable in this mode."
+    "unavailable": "Local service control is unavailable in this mode.",
+    "reset": "Reset local data",
+    "resetTitle": "Reset local Kaneo data?",
+    "resetContent": "This deletes the local Kaneo database, including accounts, teams, projects, and tasks. This cannot be undone.",
+    "resetDone": "Local Kaneo data was reset"
   }
 }

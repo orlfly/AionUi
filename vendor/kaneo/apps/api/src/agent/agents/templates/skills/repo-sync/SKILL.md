@@ -15,7 +15,7 @@ description: 同步仓库与项目上下文到最新状态，确保干净的工�
 
 ## 前置条件
 
-- 已配置 Kaneo API key（`KANEO_API_KEY` / `KANEO_API_TOKEN`）
+- 已配置主机注入的短时 Kaneo token（`KANEO_AGENT_TOKEN`）
 
 ## 首选方式：`agent_sync_project` 工具
 

@@ -43,7 +43,7 @@ metadata:
 
 ```bash
 curl -X POST "${KANEO_API_URL}/api/task/claim-next" \
-  -H "Authorization: Bearer ${KANEO_API_KEY}" \
+  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}" \
   -H "Content-Type: application/json"
 ```
 
@@ -100,13 +100,13 @@ skill 分两层，agent 必须明确自己处在哪一层：
 ```bash
 # 完成（首选 done 状态）
 curl -X PUT "${KANEO_API_URL}/api/task/status/${taskId}" \
-  -H "Authorization: Bearer ${KANEO_API_KEY}" \
+  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"status": "done"}'
 
 # 或在 work 中遇到不可恢复错误时暂停
 curl -X POST "${KANEO_API_URL}/api/task/pause/${taskId}" \
-  -H "Authorization: Bearer ${KANEO_API_KEY}" \
+  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"reason": "<具体原因，便于项目经理巡检>"}'
 ```

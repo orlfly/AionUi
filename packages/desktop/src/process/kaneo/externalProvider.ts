@@ -56,6 +56,12 @@ export class ExternalKaneoProvider implements KaneoServiceProvider {
     return this.start();
   }
 
+  async resetLocalData(): Promise<KaneoServiceStatus> {
+    this.state = 'failed';
+    this.lastError = 'reset_unsupported: external Kaneo data cannot be reset from AionUi';
+    return this.getStatus();
+  }
+
   async diagnostics(): Promise<KaneoServiceDiagnostics> {
     const baseUrl = this.baseUrl();
     const checks: KaneoDiagnosticCheck[] = [];

@@ -19,9 +19,9 @@ description: 通过 Kaneo API 认领任务、管理任务状态和创建后续�
 
 ## 前置条件
 
-- 已配置 Kaneo API key（通过环境变量 `KANEO_API_KEY` 或 `KANEO_API_TOKEN`）
-- API key 的 `metadata.agentRole` 已设置（默认 `coding`）
-- API key 可在开发者设置中绑定单个项目（`metadata.projectId`）；绑定后 `claim_next_task` 只会在该项目内找任务，且所有任务操作限制在该项目内。多项目并行时为每个项目各建一个 key，避免同一 agent 会话跨项目串上下文
+- 已配置主机注入的短时 Kaneo token（环境变量 `KANEO_AGENT_TOKEN`）
+- token 的 `agentRole` 已由主机注入（默认 `coding`）
+- token 绑定单个项目（`projectId`）；`claim_next_task` 只会在该项目内找任务，且所有任务操作限制在该项目内
 - 已知 Kaneo API base URL（通过环境变量 `KANEO_API_URL` 或默认 `http://localhost:1337`）
 
 ## 工作流程
@@ -31,7 +31,7 @@ description: 通过 Kaneo API 认领任务、管理任务状态和创建后续�
 ```bash
 # 认领匹配当前角色的最佳任务
 curl -X POST "${KANEO_API_URL}/api/task/claim-next" \
-  -H "Authorization: Bearer ${KANEO_API_KEY}" \
+  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}" \
   -H "Content-Type: application/json"
 
 # 响应 200: { id, title, description, status, priority, number, projectId, requiredRole, ... }
@@ -42,7 +42,7 @@ curl -X POST "${KANEO_API_URL}/api/task/claim-next" \
 
 ```bash
 curl -X GET "${KANEO_API_URL}/api/task/${taskId}" \
-  -H "Authorization: Bearer ${KANEO_API_KEY}"
+  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}"
 ```
 
 > **认领后必做：先同步项目与仓库，再开始处理（见 `repo-sync` skill）**。首选调用 `agent_sync_project` 工具，一次调用完成项目上下文与仓库同步：工作目录没有项目信息时会克隆仓库并生成 `kaneo-context.json` / `KANEO_CONTEXT.md`（项目基础信息、列状态、任务摘要）；已有项目信息时仅在远端有新提交时增量 fast-forward。旧实例无此工具时退回手动 git 流程：
@@ -60,7 +60,7 @@ curl -X GET "${KANEO_API_URL}/api/task/${taskId}" \
 ```bash
 # 更新状态（如提交 PR 后设为 in-review）。使用专用的状态端点，只传 status
 curl -X PUT "${KANEO_API_URL}/api/task/status/${taskId}" \
-  -H "Authorization: Bearer ${KANEO_API_KEY}" \
+  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{
     "status": "in-review"
@@ -94,7 +94,7 @@ curl -X PUT "${KANEO_API_URL}/api/task/status/${taskId}" \
 ```bash
 # 注意：pause 在路径中，不是 /api/task/{taskId}/pause
 curl -X POST "${KANEO_API_URL}/api/task/pause/${taskId}" \
-  -H "Authorization: Bearer ${KANEO_API_KEY}" \
+  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"reason": "等待 auth-center API 设计完成后才能继续"}'
 ```
@@ -104,7 +104,7 @@ curl -X POST "${KANEO_API_URL}/api/task/pause/${taskId}" \
 ```bash
 # 注意：release 在路径中，不是 /api/task/{taskId}/release
 curl -X POST "${KANEO_API_URL}/api/task/release/${taskId}" \
-  -H "Authorization: Bearer ${KANEO_API_KEY}"
+  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}"
 ```
 
 ### 5. 创建后续任务
@@ -115,7 +115,7 @@ curl -X POST "${KANEO_API_URL}/api/task/release/${taskId}" \
 # startDate/dueDate 必填排期（ISO 8601）：没有排期的任务不会出现在甘特图上
 # relations 必填：凡是从某个任务派生出来的任务，必须在这次请求里声明关系
 curl -X POST "${KANEO_API_URL}/api/task/${projectId}" \
-  -H "Authorization: Bearer ${KANEO_API_KEY}" \
+  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{
     "title": "实现 auth-center SSO 登录接口",
@@ -156,7 +156,7 @@ curl -X POST "${KANEO_API_URL}/api/task/${projectId}" \
 ```bash
 # 1) 一次请求创建前置任务的同时声明关系：前置任务阻塞当前任务
 curl -X POST "${KANEO_API_URL}/api/task/${projectId}" \
-  -H "Authorization: Bearer ${KANEO_API_KEY}" \
+  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{
     "title": "补齐 auth-center 仓库与部署配置",
@@ -171,7 +171,7 @@ curl -X POST "${KANEO_API_URL}/api/task/${projectId}" \
 
 # 2) 挂起当前任务，写明等哪个前置任务
 curl -X POST "${KANEO_API_URL}/api/task/pause/${taskId}" \
-  -H "Authorization: Bearer ${KANEO_API_KEY}" \
+  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"reason": "等待前置任务 KIA-42 完成后才能继续"}'
 ```
@@ -187,7 +187,7 @@ curl -X POST "${KANEO_API_URL}/api/task/pause/${taskId}" \
 **认领后先看自己的依赖**：`agent_sync_project` 返回的项目上下文里带 `dependencies`，或直接查：
 
 ```bash
-curl "${KANEO_API_URL}/api/task-relation/${taskId}"   -H "Authorization: Bearer ${KANEO_API_KEY}"
+curl "${KANEO_API_URL}/api/task-relation/${taskId}"   -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}"
 # 或 MCP 工具 get_task_relations
 ```
 
@@ -202,7 +202,7 @@ curl "${KANEO_API_URL}/api/task-relation/${taskId}"   -H "Authorization: Bearer 
 # 1) 若前置任务还不存在，按第 6 节用一次请求建它并声明 blocks
 # 2) 挂起自己，写明等哪个前置任务
 curl -X POST "${KANEO_API_URL}/api/task/pause/${taskId}" \
-  -H "Authorization: Bearer ${KANEO_API_KEY}" \
+  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"reason": "等待前置任务 KIA-42 完成后才能继续"}'
 ```
@@ -215,12 +215,12 @@ curl -X POST "${KANEO_API_URL}/api/task/pause/${taskId}" \
 # 新任务：和创建请求一起提交，见第 5 节的 relations
 # 已有任务：单独建关系
 curl -X POST "${KANEO_API_URL}/api/task-relation" \
-  -H "Authorization: Bearer ${KANEO_API_KEY}" \
+  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"sourceTaskId":"<阻塞方>","targetTaskId":"<被阻塞方>","relationType":"blocks"}'
 # 解除依赖（关系 id 来自 get_task_relations）
 curl -X DELETE "${KANEO_API_URL}/api/task-relation/<relationId>" \
-  -H "Authorization: Bearer ${KANEO_API_KEY}"
+  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}"
 ```
 
 关系类型的方向：`blocks` = source 挡住 target；`subtask` = source 是父、target 是子；`related` = 双向。**只有 `blocks` 会阻止开工**，`subtask` 和 `related` 不影响派单。

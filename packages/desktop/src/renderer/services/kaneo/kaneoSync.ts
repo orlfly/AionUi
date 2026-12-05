@@ -105,15 +105,14 @@ export async function buildKaneoMcpServer(context: KaneoContext): Promise<IMcpSe
     agentRole: context.agentRole,
   });
   const refreshUrl = `${getBaseUrl()}/api/kaneo/agent/refresh`;
-  // `KANEO_API_URL`/`KANEO_API_KEY` remain for the `kaneo-*` skills (curl);
+  // `KANEO_API_URL` remains for the `kaneo-*` skills (curl);
   // `KANEO_BASE_URL`/`KANEO_TOKEN` are what the upstream `kaneo-mcp` reads.
   // The refresh pair is AionCore-only and lets the MCP rotate on 401.
   const env: Record<string, string> = {
     KANEO_API_URL: context.baseUrl,
-    KANEO_API_KEY: agent.token,
+    KANEO_AGENT_TOKEN: agent.token,
     KANEO_BASE_URL: context.baseUrl,
     KANEO_TOKEN: agent.token,
-    KANEO_AGENT_TOKEN: agent.token,
     KANEO_AGENT_REFRESH_URL: refreshUrl,
     KANEO_AGENT_REFRESH_TOKEN: agent.refreshToken,
   };

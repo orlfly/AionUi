@@ -34,6 +34,10 @@
     "stop": "Detener",
     "refresh": "Actualizar estado",
     "packagedHint": "La versión empaquetada puede iniciar un entorno local incluido si sus recursos están presentes.",
-    "unavailable": "El control del servicio local no está disponible en este modo."
+    "unavailable": "El control del servicio local no está disponible en este modo.",
+    "reset": "Restablecer datos locales",
+    "resetTitle": "¿Restablecer los datos locales de Kaneo?",
+    "resetContent": "Esto elimina la base de datos local de Kaneo, incluidas cuentas, equipos, proyectos y tareas. No se puede deshacer.",
+    "resetDone": "Los datos locales de Kaneo se restablecieron"
   }
 }

@@ -139,7 +139,7 @@
 - [x] 14.1 Add renderer unit tests for the team list merge, owner/member gating, invitation dialog, project empty state, and assignee picker
 - [x] 14.2 Run `bun run lint:fix`, `bun run format`, and `bunx tsc --noEmit`
 - [x] 14.3 Run the Kaneo API test suite and the AionCore tests for the affected crates
-- [ ] 14.4 Run the full Vitest suite
+- [x] 14.4 Run the full Vitest suite
 - [ ] 14.5 Run a packaged smoke test: fresh install has no team, create a team, add two assistants, invite a second user, accept with one assistant, create a project with the owned team, assign a task to a remote assistant, and delete an assistant
 - [ ] 14.6 Verify the delete smoke test fails closed when Kaneo is stopped and succeeds after restart
-- [ ] 14.7 Document the breaking changes, snapshot location, and member/assignee reset in the release notes
+- [x] 14.7 Document the breaking changes, snapshot location, and member/assignee reset in the release notes

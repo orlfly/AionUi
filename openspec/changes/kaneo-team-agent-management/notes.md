@@ -1,0 +1,64 @@
+# Kaneo Team and Agent Management — Release Notes
+
+## Breaking changes
+
+- **Kaneo is the only team directory.** Local team runtime rows are projections keyed by the
+  Kaneo team id. A local row without a matching Kaneo team is deleted, never shown as a
+  local-only team.
+- **Team ownership and membership follow Kaneo.** Owners come from `team.owner_user_id`.
+  A user is a member only while they own at least one agent on the roster. Members get a
+  read-only team page; owners manage roster, projects, and team metadata.
+- **Removing the leader no longer fails.** The team becomes leaderless: `lead_agent_id` is
+  cleared, the team runtime stops, and chat is blocked until an owner selects a replacement
+  with `PUT /api/teams/{id}/leader` (`team.setLeader` in the renderer).
+- **Task assignees are agent ids from the project team roster.** Plain user ids and agents
+  from another team are rejected with `400`. Assignees must belong to the project's team.
+- **Assistant deletion fails closed.** Deleting an assistant first removes it from every
+  Kaneo team roster (`POST /team/{id}/leave`). If Kaneo is unavailable the delete fails and
+  the assistant and memberships stay intact; retry after Kaneo recovers.
+- **Assistant rename** is best-effort against Kaneo. The local rename is kept and a
+  non-blocking `team.renameSyncFailed` warning is shown when the remote sync fails.
+
+## Local data reset
+
+Upgrading across the team-mode cut-over runs `047_reset_team_runtime.sql`. Before the
+migration the database is snapshotted with `VACUUM INTO` to:
+
+```
+<database>.pre-kaneo-team.<milliseconds>.bak
+```
+
+The migration clears `teams`, `mailbox`, `team_tasks`, and `user_order`, and seeds no
+replacement team. Assistants, assistant rules/skills/avatars, conversations, messages,
+cron jobs, and provider configuration are preserved. The snapshot is never deleted by the
+migration; keep it until you have confirmed the upgrade.
+
+Member and assignee state that referenced removed local teams is reset. Recreate teams from
+Kaneo and reassign tasks to agents on the new roster.
+
+## Verification
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Rust formatting | `rustfmt --edition 2024` on changed files | clean |
+| Rust type check | `cargo check --offline -p aionui-team -p aionui-db -p aionui-api-types -p aionui-kaneo -p aionui-app` | pass |
+| Team service tests | `cargo test --offline -p aionui-team --test session_service_integration` | pass (see task 14.3) |
+| DB reset migration | `cargo test --offline -p aionui-db --test team_reset_migration` | pass |
+| Kaneo crate | `cargo test --offline -p aionui-kaneo` | 4 session tests + 22 unit tests pass |
+| Auth crate | `cargo test --offline -p aionui-auth` | pass |
+| Renderer types | `bunx tsc --noEmit` | pass |
+| Full Vitest | `bunx vitest run` | 553 files / 5232 tests pass, 3 files / 10 tests skipped, one Vitest worker teardown error (`EnvironmentTeardownError`, not a test failure) |
+| Team renderer tests | `useTeamDirectory`, `TeamSiderSection`, `TeamPageWarmup`, `useTeamSessionCronCleanup` | pass |
+| i18n | `node scripts/generate-i18n-types.js`, `node scripts/check-i18n.js` | pass with pre-existing `assistantTemplate*` warnings |
+| Kaneo API unit tests | `pnpm --filter @kaneo/api test -- --run` | 7 pass |
+| Kaneo integration suite | `KANEO_BASE_URL=… KANEO_ADMIN_USERNAME=admin KANEO_ADMIN_PASSWORD=… npx vitest run --config vitest.config.ts ../../tests/api/team-lifecycle.integration.test.ts` against a disposable bundled runtime | 3 tests pass |
+
+## Known limitations
+
+- The Kaneo integration suite in `vendor/kaneo/tests/api/team-lifecycle.integration.test.ts`
+  was run against a disposable bundled PostgreSQL + API instance on loopback. It still needs
+  `KANEO_BASE_URL`, `KANEO_ADMIN_USERNAME`, and `KANEO_ADMIN_PASSWORD` when run manually.
+- Packaged smoke tests were run against the Linux unpacked build. Windows and macOS
+  installers were not built in this environment.
+- `check-i18n` still reports the pre-existing missing `assistantTemplate*` keys in some
+  locales; the new team keys are present in all 13 locales.

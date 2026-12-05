@@ -207,6 +207,9 @@ export function resolveCoreCsrfToken(): string {
 
 const AUTH_TOKEN_KEY = 'aionui-kaneo-token';
 
+/** Renderer event dispatched when the backend rejects the session. */
+export const AUTH_NEEDS_LOGIN_EVENT = 'aionui:needs-login';
+
 /** Read the AionCore session token issued by the Kaneo login screen. */
 export function getAuthToken(): string | null {
   if (typeof localStorage === 'undefined') return null;
@@ -287,6 +290,16 @@ export async function httpRequest<T>(
       errorBody = JSON.parse(rawText);
     } catch {
       errorBody = rawText;
+    }
+    const errorCode =
+      errorBody && typeof errorBody === 'object' && 'code' in errorBody
+        ? String((errorBody as { code?: unknown }).code ?? '')
+        : '';
+    if (
+      typeof window !== 'undefined' &&
+      (response.status === 401 || errorCode === 'KANEO_SESSION_REQUIRED' || errorCode === 'KANEO_NEEDS_LOGIN')
+    ) {
+      window.dispatchEvent(new CustomEvent(AUTH_NEEDS_LOGIN_EVENT));
     }
     if (options?.silentStatuses?.includes(response.status)) {
       console.debug(`[httpBridge] ${method} ${path} → ${response.status} (silenced)`, errorBody);

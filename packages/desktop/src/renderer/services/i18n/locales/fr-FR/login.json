@@ -34,6 +34,10 @@
     "stop": "Arrêter",
     "refresh": "Actualiser l'état",
     "packagedHint": "La version empaquetée peut démarrer un environnement local intégré si ses ressources sont présentes.",
-    "unavailable": "Le contrôle du service local n'est pas disponible dans ce mode."
+    "unavailable": "Le contrôle du service local n'est pas disponible dans ce mode.",
+    "reset": "Réinitialiser les données locales",
+    "resetTitle": "Réinitialiser les données Kaneo locales ?",
+    "resetContent": "Cela supprime la base de données Kaneo locale, y compris les comptes, équipes, projets et tâches. Cette action est irréversible.",
+    "resetDone": "Les données Kaneo locales ont été réinitialisées"
   }
 }

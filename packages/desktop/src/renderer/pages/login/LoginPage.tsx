@@ -1,8 +1,8 @@
 import loginLogo from '@renderer/assets/logos/brand/app.png';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
-import { Alert, Button, Checkbox, Input, Select } from '@arco-design/web-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Alert, Button, Checkbox, Input, Modal, Select } from '@arco-design/web-react';
 import { changeLanguage } from '@/renderer/services/i18n';
 import { ipcBridge } from '@/common';
 import type { KaneoServiceStatus } from '@/common/types/kaneoService';
@@ -45,6 +45,11 @@ const serviceStateColor: Record<KaneoServiceStatus['state'], string> = {
   failed: '#dc2626',
 };
 
+const resolvePostLoginPath = (state: unknown): string => {
+  const from = (state as { from?: { pathname?: string; search?: string } } | null)?.from;
+  return from?.pathname && from.pathname !== '/login' ? `${from.pathname}${from.search ?? ''}` : '/guid';
+};
+
 const UserIcon = () => (
   <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' aria-hidden='true'>
     <path d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2' />
@@ -67,6 +72,7 @@ const LinkIcon = () => (
 const LoginPage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const { status, refresh } = useAuth();
 
   const [baseUrl, setBaseUrl] = useState(() => {
@@ -111,8 +117,9 @@ const LoginPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (status === 'authenticated') void navigate('/guid', { replace: true });
-  }, [navigate, status]);
+    if (status !== 'authenticated') return;
+    void navigate(resolvePostLoginPath(location.state), { replace: true });
+  }, [location.state, navigate, status]);
 
   const probeInstance = useCallback(
     async (candidate = baseUrl) => {
@@ -200,6 +207,32 @@ const LoginPage: React.FC = () => {
     }
   }, [baseUrl, probeInstance, serviceAvailable, showMessage]);
 
+  const resetService = useCallback(() => {
+    if (!serviceAvailable || !service?.packaged) return;
+    Modal.confirm({
+      title: t('login.localService.resetTitle'),
+      content: t('login.localService.resetContent'),
+      okButtonProps: { status: 'danger' },
+      okText: t('login.localService.reset'),
+      cancelText: t('common.cancel'),
+      onOk: async () => {
+        setServiceBusy(true);
+        setMessage(null);
+        try {
+          const next = await ipcBridge.kaneoService.reset.invoke();
+          setService(next);
+          if (next.baseUrl) setBaseUrl(next.baseUrl);
+          await probeInstance(next.baseUrl || baseUrl);
+          showMessage({ type: 'success', text: t('login.localService.resetDone') });
+        } catch (cause) {
+          showMessage({ type: 'error', text: cause instanceof Error ? cause.message : String(cause) });
+        } finally {
+          setServiceBusy(false);
+        }
+      },
+    });
+  }, [baseUrl, probeInstance, service?.packaged, serviceAvailable, showMessage, t]);
+
   const submit = useCallback(async () => {
     setMessage(null);
     if (!baseUrl.trim()) {
@@ -241,9 +274,6 @@ const LoginPage: React.FC = () => {
       }
       showMessage({ type: 'success', text: t('login.success') });
       await refresh();
-      window.setTimeout(() => {
-        void navigate('/guid', { replace: true });
-      }, 500);
     } catch (cause) {
       showMessage({ type: 'error', text: cause instanceof Error ? cause.message : t('login.errors.unknown') });
     } finally {
@@ -254,6 +284,7 @@ const LoginPage: React.FC = () => {
     confirmPassword,
     email,
     identifier,
+    location.state,
     mode,
     navigate,
     password,
@@ -353,6 +384,11 @@ const LoginPage: React.FC = () => {
                     {t('login.localService.start')}
                   </Button>
                 ) : null}
+                {serviceAvailable && service?.packaged && (
+                  <Button size='mini' status='danger' loading={serviceBusy} onClick={resetService}>
+                    {t('login.localService.reset')}
+                  </Button>
+                )}
                 {service?.lastError && <div className='login-page__service-error'>{service.lastError}</div>}
               </div>
 

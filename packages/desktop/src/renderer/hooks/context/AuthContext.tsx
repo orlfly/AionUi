@@ -1,4 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { mutate } from 'swr';
+import { AUTH_NEEDS_LOGIN_EVENT, setAuthToken } from '@/common/adapter/httpBridge';
 import { fetchKaneoSession } from '@/renderer/services/kaneo/kaneoAuth';
 
 type AuthStatus = 'checking' | 'authenticated' | 'unauthenticated';
@@ -69,6 +71,19 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
       abortRef.current?.abort();
     };
   }, [refresh]);
+
+  useEffect(() => {
+    const onNeedsLogin = () => {
+      abortRef.current?.abort();
+      setAuthToken(null);
+      setUser(null);
+      setStatus('unauthenticated');
+      setReady(true);
+      void mutate(() => true, undefined, { revalidate: false });
+    };
+    window.addEventListener(AUTH_NEEDS_LOGIN_EVENT, onNeedsLogin);
+    return () => window.removeEventListener(AUTH_NEEDS_LOGIN_EVENT, onNeedsLogin);
+  }, []);
 
   const value = useMemo<AuthContextValue>(
     () => ({

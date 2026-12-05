@@ -92,7 +92,7 @@ Closes #{task-number}
 ```bash
 # 更新任务状态为 in-review（使用专用的状态更新端点，只传 status）
 curl -X PUT "${KANEO_API_URL}/api/task/status/${taskId}" \
-  -H "Authorization: Bearer ${KANEO_API_KEY}" \
+  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{
     "status": "in-review"

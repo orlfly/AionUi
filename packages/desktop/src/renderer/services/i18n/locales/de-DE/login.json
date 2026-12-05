@@ -34,6 +34,10 @@
     "stop": "Stoppen",
     "refresh": "Status aktualisieren",
     "packagedHint": "Ein Paket-Build kann eine gebündelte lokale Laufzeit starten, wenn die Assets vorhanden sind.",
-    "unavailable": "Die lokale Dienststeuerung ist in diesem Modus nicht verfügbar."
+    "unavailable": "Die lokale Dienststeuerung ist in diesem Modus nicht verfügbar.",
+    "reset": "Lokale Daten zurücksetzen",
+    "resetTitle": "Lokale Kaneo-Daten zurücksetzen?",
+    "resetContent": "Dies löscht die lokale Kaneo-Datenbank mit Konten, Teams, Projekten und Aufgaben. Dies kann nicht rückgängig gemacht werden.",
+    "resetDone": "Lokale Kaneo-Daten wurden zurückgesetzt"
   }
 }

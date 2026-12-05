@@ -79,6 +79,7 @@ export type KaneoRuntimeManifest = {
   api: { dir: string; entry: string };
   postgres: { binDir: string; libDir: string };
   mcp?: { dir: string; entry: string };
+  hashes?: { node?: string; api?: string; mcp?: string };
 };
 
 /** Resolve the staged runtime directory, or null when it was not packaged. */
@@ -222,6 +223,26 @@ export class KaneoServiceManager implements KaneoServiceProvider {
 
   async restart(): Promise<KaneoServiceStatus> {
     await this.stop();
+    return this.start();
+  }
+
+  /**
+   * Delete the managed local Kaneo database and start a fresh instance.
+   *
+   * Refuses to touch an adopted external server: only data created by this
+   * installation is removed. The caller must confirm with the user first.
+   */
+  async resetLocalData(): Promise<KaneoServiceStatus> {
+    if (!this.runtimeDir()) {
+      throw new Error('A bundled local Kaneo runtime is required to reset local data');
+    }
+    if (this.adopted) {
+      throw new Error('Refusing to reset an external Kaneo instance');
+    }
+    await this.stop();
+    rmSync(join(getSystemDir().workDir, 'kaneo-runtime'), { recursive: true, force: true });
+    this.lastError = null;
+    this.crashRestarts = 0;
     return this.start();
   }
 

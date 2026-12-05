@@ -34,6 +34,10 @@
     "stop": "Parar",
     "refresh": "Atualizar status",
     "packagedHint": "A versão empacotada pode iniciar um ambiente local incluído quando os recursos estão presentes.",
-    "unavailable": "O controle do serviço local não está disponível neste modo."
+    "unavailable": "O controle do serviço local não está disponível neste modo.",
+    "reset": "Redefinir dados locais",
+    "resetTitle": "Redefinir os dados locais do Kaneo?",
+    "resetContent": "Isso exclui o banco de dados local do Kaneo, incluindo contas, equipes, projetos e tarefas. Não pode ser desfeito.",
+    "resetDone": "Os dados locais do Kaneo foram redefinidos"
   }
 }

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { AGENT_ROLES } from "@kaneo/permissions";
+import { AGENT_ROLES, isAgentRole } from "@kaneo/permissions";
 
 // Handle both development (import.meta.url) and production (esbuild bundling) environments
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -24,11 +24,14 @@ const FINAL_TEMPLATES_DIR = getTemplatesDir();
 
 const ROLE_ORDER = new Map(AGENT_ROLES.map((role, index) => [role, index]));
 
+function roleOrder(name: string): number {
+  return (isAgentRole(name) ? ROLE_ORDER.get(name) : undefined) ?? Number.MAX_SAFE_INTEGER;
+}
+
 function sortByRoleOrder<T extends { name: string }>(templates: T[]): T[] {
   return templates.sort(
     (a, b) =>
-      (ROLE_ORDER.get(a.name) ?? Number.MAX_SAFE_INTEGER) -
-      (ROLE_ORDER.get(b.name) ?? Number.MAX_SAFE_INTEGER),
+      roleOrder(a.name) - roleOrder(b.name),
   );
 }
 
@@ -171,7 +174,7 @@ export async function listRoleDefinitions(): Promise<RoleDefinition[]> {
         avatar: manifest.avatar ?? "🧩",
         prompts: manifest.prompts ?? [],
         skills,
-        sortOrder: ROLE_ORDER.get(dir.name) ?? Number.MAX_SAFE_INTEGER,
+        sortOrder: roleOrder(dir.name),
       });
     } catch {
       // AGENTS.md missing for this role dir, skip

@@ -2757,6 +2757,7 @@ export const kaneoService = {
   start: bridge.buildProvider<KaneoServiceStatus, void>('kaneo-service.start'),
   stop: bridge.buildProvider<KaneoServiceStatus, void>('kaneo-service.stop'),
   restart: bridge.buildProvider<KaneoServiceStatus, void>('kaneo-service.restart'),
+  reset: bridge.buildProvider<KaneoServiceStatus, void>('kaneo-service.reset'),
   diagnostics: bridge.buildProvider<KaneoServiceDiagnostics, void>('kaneo-service.diagnostics'),
   runtime: bridge.buildProvider<KaneoRuntimeInfo, void>('kaneo-service.runtime'),
   config: bridge.buildProvider<KaneoServiceConfig, void>('kaneo-service.config'),

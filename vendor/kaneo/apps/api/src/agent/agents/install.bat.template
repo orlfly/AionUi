@@ -104,7 +104,7 @@ echo Installation complete!
 echo.
 echo Next steps:
 echo   1. Run %AGENT% in the project repo root to work as the "%ROLE%" persona
-echo   2. Configure a Kaneo API key (environment variable KANEO_API_KEY) so the agent can claim tasks
+echo   2. AionUi injects a short-lived Kaneo token (KANEO_AGENT_TOKEN) automatically; no API key is needed
 echo   3. See skills/claim-task/SKILL.md for the claim-task workflow
 exit /b 0
 

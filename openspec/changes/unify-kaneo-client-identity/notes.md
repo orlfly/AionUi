@@ -53,3 +53,18 @@ Recorded 2026-12-03.
 The installer bundles AionCore
 `fe4b4c685214ee5eecd2abb9069a1e4679d0d9d158ded62ff26bbb3a7a5cdf0b`, which
 serves the current agent templates and config-package shapes.
+
+## Verification update (2026-12-05)
+
+- `cargo test --offline -p aionui-kaneo --test login_flow` covers valid login, invalid
+  credentials, unreachable service, first-run registration, repeated login mapping, two
+  users, logout, and base-URL-scoped identities. All 4 tests pass.
+- `cargo test --offline -p aionui-kaneo` covers session storage, session expiry, refresh
+  rotation/replay, logout revocation, and expiry revocation. All tests pass.
+- Login throttling is keyed by client address in middleware and by the supplied
+  username/email in the handler; rate-limited responses include `Retry-After: 900`.
+- Fixed a real cross-server login bug found by the new tests: email uniqueness is now
+  scoped to local accounts (`050_scope_email_uniqueness.sql`) instead of globally, so the
+  same email on two Kaneo servers maps to two distinct AionUi users.
+- The bundled runtime smoke test starts PostgreSQL and the rebuilt API, verifies
+  `/api/health`, then stops both cleanly.

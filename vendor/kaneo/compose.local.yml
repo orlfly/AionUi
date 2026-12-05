@@ -19,7 +19,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: apps/api/Dockerfile
+      dockerfile: deploy/Dockerfile.api
     ports:
       - "1337:1337"
     environment:
@@ -39,26 +39,6 @@ services:
 #    image: valkey/valkey
 #    ports:
 #      - "6379:6379"
-
-  web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-    ports:
-      - "5173:5173"
-    # KANEO_API_URL and KANEO_CLIENT_URL are baked into the browser bundle when
-    # this container starts (apps/web/env.sh rewrites the built assets), so they
-    # must be the addresses the user's browser uses, not this host's own.
-    # They come from .env only, never through `environment:` interpolation:
-    # docker compose prefers an exported shell variable over .env, and dev
-    # shells export KANEO_API_URL=http://localhost:1337 for agent tooling.
-    env_file:
-      - .env
-    depends_on:
-      - api
-    restart: unless-stopped
-    networks:
-      - kaneo-net
 
 networks:
   kaneo-net:

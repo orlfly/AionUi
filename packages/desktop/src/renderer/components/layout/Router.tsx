@@ -129,8 +129,9 @@ const PanelRoute: React.FC<{ layout: React.ReactElement }> = ({ layout }) => {
 /** Redirect unauthenticated sessions to the Kaneo login screen. */
 const AuthGate: React.FC = () => {
   const { status } = useAuth();
+  const location = useLocation();
   if (status === 'checking') return <AppLoader />;
-  if (status === 'unauthenticated') return <Navigate to='/login' replace />;
+  if (status === 'unauthenticated') return <Navigate to='/login' state={{ from: location }} replace />;
   return <Outlet />;
 };
 

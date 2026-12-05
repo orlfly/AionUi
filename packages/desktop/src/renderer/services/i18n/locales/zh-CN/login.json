@@ -34,6 +34,10 @@
     "stop": "停止",
     "refresh": "刷新状态",
     "packagedHint": "安装版在本地运行时资源存在时可直接启动内置服务。",
-    "unavailable": "当前模式不支持本地服务控制。"
+    "unavailable": "当前模式不支持本地服务控制。",
+    "reset": "重置本地数据",
+    "resetTitle": "重置本地 Kaneo 数据？",
+    "resetContent": "这会删除本地 Kaneo 数据库，包括账号、团队、项目和任务。此操作无法撤销。",
+    "resetDone": "本地 Kaneo 数据已重置"
   }
 }

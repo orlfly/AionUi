@@ -19,6 +19,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
 
 const root = path.resolve(__dirname, '..');
 const vendor = path.join(root, 'vendor', 'kaneo');
@@ -39,6 +40,8 @@ const copy = (from, to, options = {}) => {
   ensureDir(path.dirname(to));
   fs.cpSync(from, to, { recursive: true, dereference: true, ...options });
 };
+
+const sha256 = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 const findNodeBinary = () => {
   const explicit = process.env.KANEO_RUNTIME_NODE_BIN;
@@ -176,6 +179,11 @@ const main = async () => {
     api: { dir: 'api', entry: 'api/dist/index.js' },
     mcp: { dir: 'mcp', entry: 'mcp/dist/index.js' },
     postgres: { binDir: 'postgres/bin', libDir: 'postgres/lib' },
+    hashes: {
+      node: sha256(path.join(outDir, 'node', 'bin', platform === 'win32' ? 'node.exe' : 'node')),
+      api: sha256(path.join(outDir, 'api', 'dist', 'index.js')),
+      mcp: sha256(path.join(outDir, 'mcp', 'dist', 'index.js')),
+    },
   };
   fs.writeFileSync(path.join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 

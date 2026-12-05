@@ -18,6 +18,8 @@ export type KaneoServiceProvider = {
   start(): Promise<KaneoServiceStatus>;
   stop(): Promise<KaneoServiceStatus>;
   restart(): Promise<KaneoServiceStatus>;
+  /** Managed provider only: delete local data and start a fresh instance. */
+  resetLocalData?(): Promise<KaneoServiceStatus>;
   diagnostics(): Promise<KaneoServiceDiagnostics>;
   dispose(): Promise<void>;
   /** Managed provider only: share one HS256 secret with AionCore. */

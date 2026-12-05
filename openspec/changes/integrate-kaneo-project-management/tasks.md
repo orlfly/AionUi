@@ -37,7 +37,7 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - [x] 3.7 Add task field updates using dedicated endpoints where available and current-task merge plus full update otherwise.
 - [x] 3.8 Add comment, label, assignee, member, activity, notification, and time-entry routes.
 - [x] 3.9 Add the `/api/kaneo/events` SSE contract and a `degraded` status when the upstream event channel is unavailable.
-- [ ] 3.10 Enforce the operation allowlist, reject client-supplied API keys or alternate base URLs, and apply the existing rate limiter.
+- [x] 3.10 Enforce the operation allowlist, reject client-supplied API keys or alternate base URLs, and apply the existing rate limiter.
 - [x] 3.11 Add route authorization tests proving one AionUi user cannot read or mutate another user's link.
 - [x] 3.12 Add integration tests against a mocked Kaneo server and fixtures derived from `apps/docs/openapi.json`.
 - [ ] 3.13 Release AionCore, bump `aioncoreVersion` in AionUi `package.json`, and verify the existing backend startup and assistant flows still work.
@@ -87,7 +87,7 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 - [x] 7.2 Build the calendar view with month and week modes, date-only placement, and task creation on a selected date.
 - [x] 7.3 Build the timeline view with bars for tasks that have start and due dates and clear markers for missing dates.
 - [x] 7.4 Build the time-entries view and add/edit/delete time entries from task detail. (The task detail Time tab lists entries and supports add, edit, stop, and delete.)
-- [ ] 7.5 Build server-side search and filters for status, priority, assignee, label, and date range.
+- [x] 7.5 Build server-side search and filters for status, priority, assignee, label, and date range.
 - [x] 7.6 Add CSV export of the current filtered task set with stable column headers and localized dates.
 - [x] 7.7 Persist active view, filters, and scroll position per project and restore them on return.
 - [x] 7.8 Add notifications with unread counts, mark-read actions, and deep links to project/task routes.
@@ -103,7 +103,7 @@ AionCore tasks (groups 2 and 3) are implemented in the separate AionCore reposit
 ## 9. Quality and Rollout
 
 - [ ] 9.1 Add end-to-end coverage for link, project creation, board move, task edit, comment, and unlink against a disposable local Kaneo database.
-- [ ] 9.2 Add performance coverage for a 1,000-task project and verify board/list responsiveness and drag latency.
+- [x] 9.2 Add performance coverage for a 1,000-task project and verify board/list responsiveness and drag latency.
 - [x] 9.3 Run `bunx tsc --noEmit`, `bun run lint`, `bun run test`, and `node scripts/check-i18n.js`; fix all new failures.
 - [x] 9.4 Update the development documentation with setup, environment variables, troubleshooting, and known limitations.
 - [ ] 9.5 Verify rollback by disabling the feature flag and confirming assistants, navigation, and existing Kaneo credentials are unaffected.

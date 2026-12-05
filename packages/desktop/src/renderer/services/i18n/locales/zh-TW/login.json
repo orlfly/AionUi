@@ -34,6 +34,10 @@
     "stop": "停止",
     "refresh": "重新整理狀態",
     "packagedHint": "安裝版在本機執行資源存在時可直接啟動內建服務。",
-    "unavailable": "目前模式不支援本機服務控制。"
+    "unavailable": "目前模式不支援本機服務控制。",
+    "reset": "重設本機資料",
+    "resetTitle": "重設本機 Kaneo 資料？",
+    "resetContent": "這會刪除本機 Kaneo 資料庫，包括帳號、團隊、專案和任務。此操作無法復原。",
+    "resetDone": "本機 Kaneo 資料已重設"
   }
 }

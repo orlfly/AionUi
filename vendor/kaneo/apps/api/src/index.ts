@@ -969,6 +969,14 @@ export async function startServer(
   injectWebSocket: ReturnType<typeof createNodeWebSocket>["injectWebSocket"],
   port = 1337,
 ) {
+  const agentTokenSecret = process.env.KANEO_AGENT_TOKEN_SECRET?.trim();
+  if (!agentTokenSecret || agentTokenSecret.length < 32) {
+    console.error(
+      "❌ KANEO_AGENT_TOKEN_SECRET must be set to at least 32 characters; refusing to start.",
+    );
+    process.exit(1);
+  }
+
   try {
     await runStartupTasks();
   } catch (error) {

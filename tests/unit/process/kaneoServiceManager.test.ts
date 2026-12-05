@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@process/utils/initStorage', () => ({
-  getSystemDir: () => ({ logDir: '/tmp/aionui-kaneo-test-logs' }),
+  getSystemDir: () => ({ logDir: '/tmp/aionui-kaneo-test-logs', workDir: '/tmp/aionui-kaneo-test-work' }),
 }));
 
 import {
@@ -145,6 +145,61 @@ describe('Kaneo service manager', () => {
         arch: 'x64',
       })
     ).toBeNull();
+  });
+
+  it('deletes only the bundled runtime data directory before restarting', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'kaneo-reset-runtime-'));
+    const runtime = join(root, 'linux-x64');
+    mkdirSync(runtime, { recursive: true });
+    writeFileSync(
+      join(runtime, 'manifest.json'),
+      JSON.stringify({
+        version: '2.27.0',
+        platform: 'linux',
+        arch: 'x64',
+        node: { executable: 'node/bin/node' },
+        api: { dir: 'api', entry: 'api/dist/index.js' },
+        postgres: { binDir: 'postgres/bin', libDir: 'postgres/lib' },
+      })
+    );
+    process.env.AIONUI_KANEO_RUNTIME_DIR = root;
+    const dataRoot = join('/tmp/aionui-kaneo-test-work', 'kaneo-runtime');
+    mkdirSync(dataRoot, { recursive: true });
+    writeFileSync(join(dataRoot, 'postgres.port'), '55432\n');
+
+    const status = kaneoServiceManager.getStatus();
+    const stop = vi.spyOn(kaneoServiceManager, 'stop').mockResolvedValue({ ...status, state: 'stopped' });
+    const start = vi.spyOn(kaneoServiceManager, 'start').mockResolvedValue({ ...status, state: 'running' });
+
+    try {
+      await expect(kaneoServiceManager.resetLocalData()).resolves.toMatchObject({ state: 'running' });
+      expect(stop).toHaveBeenCalled();
+      expect(start).toHaveBeenCalled();
+      expect(existsSync(dataRoot)).toBe(false);
+    } finally {
+      delete process.env.AIONUI_KANEO_RUNTIME_DIR;
+      stop.mockRestore();
+      start.mockRestore();
+    }
+  });
+
+  it('refuses to reset an external instance or when no runtime is bundled', async () => {
+    const empty = mkdtempSync(join(tmpdir(), 'kaneo-no-runtime-'));
+    process.env.AIONUI_KANEO_RUNTIME_DIR = empty;
+    try {
+      await expect(kaneoServiceManager.resetLocalData()).rejects.toThrow(/bundled local Kaneo runtime/);
+      delete process.env.AIONUI_KANEO_RUNTIME_DIR;
+
+      const manager = kaneoServiceManager as unknown as { adopted: boolean };
+      manager.adopted = true;
+      try {
+        await expect(kaneoServiceManager.resetLocalData()).rejects.toThrow(/external Kaneo instance/);
+      } finally {
+        manager.adopted = false;
+      }
+    } finally {
+      delete process.env.AIONUI_KANEO_RUNTIME_DIR;
+    }
   });
 
   it('probes resourcesPath even when the packaged flag is stale', () => {
