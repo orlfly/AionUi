@@ -499,7 +499,7 @@ describe('kaneo session MCP server (token broker)', () => {
     expect(server.transport).toMatchObject({ type: 'stdio', command: 'npx' });
     const env = server.transport.type === 'stdio' ? server.transport.env : {};
     expect(env.KANEO_API_URL).toBe('http://localhost:1337');
-    expect(env.KANEO_API_KEY).toBe('agent-token');
+    expect(env.KANEO_API_KEY).toBeUndefined();
     // kaneo-mcp's own key names (the server reads KANEO_BASE_URL/KANEO_TOKEN).
     expect(env.KANEO_BASE_URL).toBe('http://localhost:1337');
     expect(env.KANEO_TOKEN).toBe('agent-token');

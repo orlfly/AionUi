@@ -62,3 +62,23 @@ Kaneo and reassign tasks to agents on the new roster.
   installers were not built in this environment.
 - `check-i18n` still reports the pre-existing missing `assistantTemplate*` keys in some
   locales; the new team keys are present in all 13 locales.
+
+## Packaged smoke (Linux unpacked build)
+
+Run with fresh `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_CACHE_HOME`/`HOME` and a disposable profile:
+
+- App started at `#/login`; the configured local runtime (bundled PostgreSQL + rebuilt API) reached `running`.
+- Logged in as the seeded local administrator; the app navigated to `#/guid`.
+- Teams directory showed no teams, with a working **New Team** action.
+- Created an empty team from the dialog; the team detail page showed the owner badge, zero
+  assistant members, team settings, and invite controls.
+- Deleted the team from the owner action; the directory returned to the empty state.
+- Quit through the browser endpoint; AionCore, PostgreSQL, the Kaneo API, and all Electron
+  processes stopped, and ports 1337/55432 were released.
+
+Artifacts:
+
+- `out/AionUi-2.2.2-linux-amd64.deb` — 343,896,552 bytes,
+  SHA256 `80dd65d6b6ab14b430806b25db812ddb488647242b62f0f47828433ec332e673`.
+- Bundled AionCore — SHA256 `bd789b739ae43e0574b53985f545d4cd59c6fbda08dc4ff9b0f7f754c18100d5`.
+- Bundled Kaneo API — SHA256 `43e5e5f97707f351137f753bb52b321dd441131aafdf1cc6170f9a6a3dc7dcf6`.

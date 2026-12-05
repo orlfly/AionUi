@@ -68,3 +68,6 @@ serves the current agent templates and config-package shapes.
   same email on two Kaneo servers maps to two distinct AionUi users.
 - The bundled runtime smoke test starts PostgreSQL and the rebuilt API, verifies
   `/api/health`, then stops both cleanly.
+- Packaged Linux smoke: local runtime started, administrator login reached the main UI,
+  empty team create/delete worked, and quitting released ports 1337 and 55432 with no
+  leftover AionCore/PostgreSQL/Kaneo processes. Windows and macOS installers were not built.
