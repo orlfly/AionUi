@@ -67,7 +67,7 @@
 - [x] 6.5 Add proxy routes for `team/leave` and agent rename
 - [x] 6.6 Require `teamId` on the project list and create proxy and remove the `default_team_id` fallback
 - [x] 6.7 Extend the IPC bridge and shared types for the new team, roster, invitation, leave, and rename calls
-- [ ] 6.8 Add proxy tests covering success, 401/403 mapping, 409 conflicts, and explicit team requirement
+- [x] 6.8 Add proxy tests covering success, 401/403 mapping, 409 conflicts, and explicit team requirement
 
 ## 7. AionCore team runtime projection
 
