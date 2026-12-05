@@ -47,7 +47,7 @@ Kaneo and reassign tasks to agents on the new roster.
 | Kaneo crate | `cargo test --offline -p aionui-kaneo` | 4 session tests + 22 unit tests pass |
 | Auth crate | `cargo test --offline -p aionui-auth` | pass |
 | Renderer types | `bunx tsc --noEmit` | pass |
-| Full Vitest | `bunx vitest run` | 553 files / 5232 tests pass, 3 files / 10 tests skipped, one Vitest worker teardown error (`EnvironmentTeardownError`, not a test failure) |
+| Full Vitest | `bunx vitest run` | 554 files / 5235 tests pass, 3 files / 10 tests skipped |
 | Team renderer tests | `useTeamDirectory`, `TeamSiderSection`, `TeamPageWarmup`, `useTeamSessionCronCleanup` | pass |
 | i18n | `node scripts/generate-i18n-types.js`, `node scripts/check-i18n.js` | pass with pre-existing `assistantTemplate*` warnings |
 | Kaneo API unit tests | `pnpm --filter @kaneo/api test -- --run` | 7 pass |
@@ -78,7 +78,7 @@ Run with fresh `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_CACHE_HOME`/`HOME` and a d
 
 Artifacts:
 
-- `out/AionUi-2.2.2-linux-amd64.deb` — 343,896,552 bytes,
-  SHA256 `80dd65d6b6ab14b430806b25db812ddb488647242b62f0f47828433ec332e673`.
-- Bundled AionCore — SHA256 `bd789b739ae43e0574b53985f545d4cd59c6fbda08dc4ff9b0f7f754c18100d5`.
+- `out/AionUi-2.2.2-linux-amd64.deb` — 343,897,948 bytes,
+  SHA256 `1f4722e5e5351f70108092911e0e8a25d132fce042fc38132c33d72c637a5f34`.
+- Bundled AionCore — SHA256 `045216627525b447ee6de2aa1f109032f12681b24048993c24cec8586b07a7fc`.
 - Bundled Kaneo API — SHA256 `43e5e5f97707f351137f753bb52b321dd441131aafdf1cc6170f9a6a3dc7dcf6`.
