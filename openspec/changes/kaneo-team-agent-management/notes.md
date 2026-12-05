@@ -78,10 +78,10 @@ Run with fresh `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_CACHE_HOME`/`HOME` and a d
 
 Artifacts:
 
-- `out/AionUi-2.2.2-linux-amd64.deb` — 343,897,948 bytes,
-  SHA256 `1f4722e5e5351f70108092911e0e8a25d132fce042fc38132c33d72c637a5f34`.
-- Bundled AionCore — SHA256 `045216627525b447ee6de2aa1f109032f12681b24048993c24cec8586b07a7fc`.
-- Bundled Kaneo API — SHA256 `43e5e5f97707f351137f753bb52b321dd441131aafdf1cc6170f9a6a3dc7dcf6`.
+- `out/AionUi-2.2.2-linux-amd64.deb` — 343,888,584 bytes,
+  SHA256 `27615629e29af5defefb8f181d06c6b9f4686b10a1f1f7928e400b292682da9f`.
+- Bundled AionCore — SHA256 `6704b6d749fa274cba02efa345dda6139d80c5528fdfadf2eb5fd1680cef93d7`.
+- Bundled Kaneo API — SHA256 `0cf231e9bcad6f1256efa151979b7a3482e11d251bc6525395d959b97f220484`.
 
 ## Role skill migration fix
 
