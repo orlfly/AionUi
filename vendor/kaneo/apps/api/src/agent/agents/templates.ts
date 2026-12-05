@@ -226,6 +226,40 @@ export async function listSkillsForRole(
   return listSkillTemplatesFiltered(role);
 }
 
+/**
+ * Return the full `SKILL.md` source for every skill, keyed by skill name.
+ *
+ * When `role` is provided only skills whose `for_roles` includes that role are
+ * returned, matching the filtering used by the downloadable config package.
+ */
+export async function readSkillContents(
+  role?: string,
+): Promise<Record<string, string>> {
+  const skillsDir = path.join(FINAL_TEMPLATES_DIR, "skills");
+  const entries = await readdir(skillsDir, { withFileTypes: true });
+  const contents: Record<string, string> = {};
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    try {
+      const content = await readFile(
+        path.join(skillsDir, entry.name, "SKILL.md"),
+        "utf8",
+      );
+      const { forRoles } = parseSkillFrontmatter(content);
+      const validated = validateRoles(forRoles);
+      if (role !== undefined && !skillAppliesToRole(validated, role)) {
+        continue;
+      }
+      contents[entry.name] = content;
+    } catch {
+      // SKILL.md missing, skip.
+    }
+  }
+
+  return contents;
+}
+
 async function listSkillTemplatesFiltered(
   role?: string,
 ): Promise<SkillTemplate[]> {

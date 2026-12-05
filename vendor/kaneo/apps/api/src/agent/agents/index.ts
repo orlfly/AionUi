@@ -5,6 +5,7 @@ import * as v from "valibot";
 import { verifyAgentToken } from "../../utils/verify-agent-token";
 import { buildAgentConfigZip } from "./package";
 import {
+  readSkillContents,
   listRoleDefinitions,
   listRoleTemplates,
   listSkillTemplates,
@@ -134,6 +135,71 @@ app.get(
   async (c) => {
     const roles = await listRoleDefinitions();
     return c.json({ roles });
+  },
+);
+
+/**
+ * GET /api/agent/agents-config/skills
+ * Returns each bundled skill's full SKILL.md source, keyed by skill name.
+ * An optional `?role=` filters to skills whose `for_roles` includes the role,
+ * so AionUi can import exactly the skills a role template declares.
+ */
+app.get(
+  "/skills",
+  describeRoute({
+    operationId: "getAgentConfigSkillContents",
+    tags: ["Agent Config"],
+    description: "List bundled skill sources, optionally scoped to one role",
+    responses: {
+      200: {
+        description: "Skill source map",
+        content: {
+          "application/json": {
+            schema: resolver(
+              v.object({
+                skills: v.record(v.string(), v.string()),
+              }),
+            ),
+          },
+        },
+      },
+      400: {
+        description: "Invalid role value",
+        content: {
+          "application/json": {
+            schema: resolver(
+              v.object({
+                message: v.string(),
+                validRoles: v.array(v.string()),
+              }),
+            ),
+          },
+        },
+      },
+    },
+  }),
+  async (c) => {
+    const parsed = v.safeParse(RoleQuery, c.req.query());
+    if (!parsed.success) {
+      return c.json(
+        {
+          message: "Invalid query parameters",
+          validRoles: [...AGENT_ROLES],
+        },
+        400,
+      );
+    }
+    const role = parsed.output.role;
+    if (role !== undefined && !isValidRole(role)) {
+      return c.json(
+        {
+          message: `Invalid role: ${role}`,
+          validRoles: [...AGENT_ROLES],
+        },
+        400,
+      );
+    }
+    return c.json({ skills: await readSkillContents(role) });
   },
 );
 
