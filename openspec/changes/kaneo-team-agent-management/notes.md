@@ -82,3 +82,18 @@ Artifacts:
   SHA256 `1f4722e5e5351f70108092911e0e8a25d132fce042fc38132c33d72c637a5f34`.
 - Bundled AionCore — SHA256 `045216627525b447ee6de2aa1f109032f12681b24048993c24cec8586b07a7fc`.
 - Bundled Kaneo API — SHA256 `43e5e5f97707f351137f753bb52b321dd441131aafdf1cc6170f9a6a3dc7dcf6`.
+
+## Role skill migration fix
+
+Kaneo role templates already declared their skill names, but AionCore returned an empty
+`skills` map from `/api/kaneo/agent/config-package`, so creating an assistant from a role
+template imported no skill content unless the skill happened to be installed already.
+
+- Kaneo now exposes `GET /api/agent/agents-config/skills` (optional `?role=`), returning each
+  bundled `SKILL.md` source keyed by skill name.
+- AionCore proxies that map into the config package and returns real skill metadata from
+  `/api/kaneo/agent/templates`.
+- The assistant template flow now imports `claim-task`, `run-tests`, `accessibility`, and the
+  other role-scoped skills into the assistant workspace.
+- Verified with the bundled runtime smoke: `claim-task` contains `KANEO_AGENT_TOKEN`, the
+  coding role excludes `accessibility`, and the UI-design role includes it.
