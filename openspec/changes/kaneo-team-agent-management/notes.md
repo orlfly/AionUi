@@ -78,9 +78,9 @@ Run with fresh `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_CACHE_HOME`/`HOME` and a d
 
 Artifacts:
 
-- `out/AionUi-2.2.2-linux-amd64.deb` — 343,891,288 bytes,
-  SHA256 `9d47aa4d7c2519f16c7c864bebeff1537534e8bc44559a7453e580dcddf733bb`.
-- Bundled AionCore — SHA256 `6704b6d749fa274cba02efa345dda6139d80c5528fdfadf2eb5fd1680cef93d7`.
+- `out/AionUi-2.2.2-linux-amd64.deb` — 343,876,168 bytes,
+  SHA256 `852516b9d4a38f43b2b0562341f59826491bee989a40bcfd7373f2bf62120779`.
+- Bundled AionCore — SHA256 `915c9f2f2fa5b7371b2216d21f49c02f9a8801e95b992232fe4450ed3e9ca4c5`.
 - Bundled Kaneo API — SHA256 `0cf231e9bcad6f1256efa151979b7a3482e11d251bc6525395d959b97f220484`.
 
 ## Assistant avatar fix
@@ -114,3 +114,18 @@ template imported no skill content unless the skill happened to be installed alr
   other role-scoped skills into the assistant workspace.
 - Verified with the bundled runtime smoke: `claim-task` contains `KANEO_AGENT_TOKEN`, the
   coding role excludes `accessibility`, and the UI-design role includes it.
+
+## Role skill import follow-up
+
+The config-package fix was necessary but not sufficient: assistant avatar and skill uploads
+still went out without the AionCore session token.
+
+- `POST /api/fs/upload` is authenticated. The skill-import staging upload (and the shared
+  chat-file upload) now send `Authorization: Bearer <session>` with `credentials: include`.
+- The assistant editor now lists `custom_skill_names` in its skill selector and includes them
+  in the selected values, so imported `kaneo-*` skills are visible and removable.
+- AionCore merges `custom_skill_names` into the resolved conversation skill list, including
+  when `default_skills_mode = auto`, so imported role skills are actually materialized.
+- Verified with the packaged runtime: staging upload with the session token returns 200, the
+  import endpoint installs `kaneo-claim-task`, `/api/skills` lists it as a custom skill, and a
+  newly created Coding Agent instance shows all six role skills selected in its editor.

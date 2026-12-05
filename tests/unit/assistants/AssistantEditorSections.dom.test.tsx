@@ -140,6 +140,8 @@ const createEditor = (overrides: Partial<AssistantEditorViewModel> = {}): Assist
     },
     skills: {
       availableSkills: [],
+      customSkills: [],
+      setCustomSkills: vi.fn(),
       selectedSkills: [],
       setSelectedSkills: vi.fn(),
       pendingSkills: [],
@@ -1013,6 +1015,48 @@ describe('AssistantEditorSections', () => {
 
     expect(setDefaultSkillsMode).toHaveBeenCalledWith('fixed');
     expect(setSelectedSkills).toHaveBeenCalledWith(['browse']);
+  });
+
+  it('shows imported custom skills as selected assistant skills', async () => {
+    const setCustomSkills = vi.fn();
+    const setSelectedSkills = vi.fn();
+
+    renderWithProviders(
+      <AssistantEditorSections
+        editor={createEditor({
+          defaults: {
+            skills: { mode: 'fixed', setMode: vi.fn() },
+          },
+          skills: {
+            availableSkills: [
+              { name: 'kaneo-claim-task', description: 'Claim tasks', location: '', is_custom: true, source: 'custom' },
+              { name: 'browse', description: 'Browse the web', location: '', is_custom: false, source: 'builtin' },
+            ],
+            customSkills: ['kaneo-claim-task'],
+            setCustomSkills,
+            selectedSkills: [],
+            setSelectedSkills,
+            pendingSkills: [],
+            setDeletePendingSkillName: vi.fn(),
+            setDeleteCustomSkillName: vi.fn(),
+            builtinAutoSkills: [],
+            disabledBuiltinSkills: [],
+            setDisabledBuiltinSkills: vi.fn(),
+          },
+        })}
+        activeAssistant={null}
+      />
+    );
+
+    const skillsSelect = screen.getByTestId('select-assistant-default-skills');
+    fireEvent.click(skillsSelect);
+    const customOption = await screen.findByText('kaneo-claim-task');
+    expect(customOption.closest('.arco-select-option')?.className).toContain('arco-select-option-selected');
+
+    fireEvent.click(await screen.findByText('browse'));
+
+    expect(setSelectedSkills).toHaveBeenCalledWith(['browse']);
+    expect(setCustomSkills).toHaveBeenCalledWith(['kaneo-claim-task']);
   });
 
   it('uses stronger contrast classes for applies-immediately badges', () => {

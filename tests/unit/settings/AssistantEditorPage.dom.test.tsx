@@ -56,6 +56,8 @@ describe('AssistantEditorPage', () => {
     },
     skills: {
       availableSkills: [],
+      customSkills: [],
+      setCustomSkills: vi.fn(),
       selectedSkills: [],
       setSelectedSkills: vi.fn(),
       pendingSkills: [],

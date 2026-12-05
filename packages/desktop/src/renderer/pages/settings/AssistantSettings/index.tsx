@@ -173,6 +173,8 @@ const AssistantSettings: React.FC = () => {
     },
     skills: {
       availableSkills: editor.availableSkills,
+      customSkills: editor.customSkills,
+      setCustomSkills: editor.setCustomSkills,
       selectedSkills: editor.selectedSkills,
       setSelectedSkills: editor.setSelectedSkills,
       pendingSkills: editor.pendingSkills,

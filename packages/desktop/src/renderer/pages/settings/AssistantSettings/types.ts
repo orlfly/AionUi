@@ -122,6 +122,8 @@ export type AssistantEditorViewModel = {
   };
   skills: {
     availableSkills: SkillInfo[];
+    customSkills: string[];
+    setCustomSkills: (value: string[]) => void;
     selectedSkills: string[];
     setSelectedSkills: (value: string[]) => void;
     pendingSkills: Array<{ name: string; description: string }>;

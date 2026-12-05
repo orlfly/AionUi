@@ -124,6 +124,8 @@ const AssistantEditorSections: React.FC<AssistantEditorSectionsProps> = ({ edito
   const promptViewMode = rules.viewMode;
   const setPromptViewMode = rules.setViewMode;
   const availableSkills = skills.availableSkills;
+  const customSkills = skills.customSkills;
+  const setCustomSkills = skills.setCustomSkills;
   const selectedSkills = skills.selectedSkills;
   const setSelectedSkills = skills.setSelectedSkills;
   const pendingSkills = skills.pendingSkills;
@@ -252,6 +254,13 @@ const AssistantEditorSections: React.FC<AssistantEditorSectionsProps> = ({ edito
       });
     });
 
+    customSkills.forEach((skillName) => {
+      optionMap.set(skillName, {
+        value: skillName,
+        label: skillName,
+      });
+    });
+
     builtinAutoSkills.forEach((skill) => {
       optionMap.set(skill.name, {
         value: skill.name,
@@ -261,18 +270,19 @@ const AssistantEditorSections: React.FC<AssistantEditorSectionsProps> = ({ edito
     });
 
     return Array.from(optionMap.values());
-  }, [availableSkills, builtinAutoSkills, pendingSkills, t]);
+  }, [availableSkills, builtinAutoSkills, customSkills, pendingSkills, t]);
   const selectedSkillValues = useMemo(
     () =>
       Array.from(
         new Set([
           ...selectedSkills,
+          ...customSkills,
           ...builtinAutoSkills
             .filter((skill) => !disabledBuiltinSkills.includes(skill.name))
             .map((skill) => skill.name),
         ])
       ),
-    [builtinAutoSkills, disabledBuiltinSkills, selectedSkills]
+    [builtinAutoSkills, customSkills, disabledBuiltinSkills, selectedSkills]
   );
 
   const applyPromptItems = (items: string[]) => {
@@ -315,9 +325,11 @@ const AssistantEditorSections: React.FC<AssistantEditorSectionsProps> = ({ edito
   };
 
   const handleSkillSelectionChange = (values: string[]) => {
-    const nextSelected = values.filter((value) => !autoSkillNames.includes(value));
+    const nextSelected = values.filter((value) => !autoSkillNames.includes(value) && !customSkills.includes(value));
+    const nextCustom = values.filter((value) => customSkills.includes(value));
     const nextDisabledAuto = autoSkillNames.filter((skillName) => !values.includes(skillName));
     setSelectedSkills(nextSelected);
+    setCustomSkills(nextCustom);
     setDisabledBuiltinSkills(nextDisabledAuto);
   };
 

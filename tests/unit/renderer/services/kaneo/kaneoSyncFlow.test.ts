@@ -3,7 +3,7 @@
  * Copyright 2025 AionUi (aionui.com)
  * SPDX-License-Identifier: Apache-2.0
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Mock the ipc bridge before importing the module under test.
 const calls = {
@@ -67,6 +67,10 @@ beforeEach(() => {
   calls.imported.length = 0;
   calls.nextAssistantId.n = 0;
   vi.clearAllMocks();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 // CRC-32 (reflected) for the zip stubs.
@@ -159,23 +163,22 @@ const CONFIG_ZIP = makeZip([
 ]);
 
 // Both fetches go through the same module; stub global fetch with URL dispatch.
-function stubFetch(): void {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.endsWith('/api/agent/agents-config/templates')) {
-        return new Response(JSON.stringify({ success: true, data: TEMPLATES }), { status: 200 });
-      }
-      if (url.endsWith('/api/agent/agents-config/download')) {
-        return new Response(CONFIG_ZIP, { status: 200 });
-      }
-      if (url.endsWith('/api/fs/upload')) {
-        return new Response(JSON.stringify({ success: true, data: '/tmp/aionui/general/x.zip' }), { status: 200 });
-      }
-      throw new Error(`unexpected fetch ${url}`);
-    }) as unknown as typeof fetch
-  );
+function stubFetch(): ReturnType<typeof vi.fn> {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith('/api/agent/agents-config/templates')) {
+      return new Response(JSON.stringify({ success: true, data: TEMPLATES }), { status: 200 });
+    }
+    if (url.endsWith('/api/agent/agents-config/download')) {
+      return new Response(CONFIG_ZIP, { status: 200 });
+    }
+    if (url.endsWith('/api/fs/upload')) {
+      return new Response(JSON.stringify({ success: true, data: '/tmp/aionui/general/x.zip' }), { status: 200 });
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  });
+  vi.stubGlobal('fetch', fetchMock as unknown as typeof fetch);
+  return fetchMock;
 }
 
 describe('syncKaneoAssistants', () => {
@@ -191,6 +194,19 @@ describe('syncKaneoAssistants', () => {
     expect(calls.created[0]['custom_skill_names']).toEqual(['kaneo-claim-task', 'kaneo-code-style']);
     // Prompts carry the claim prompt.
     expect(calls.created[0]['prompts']).toHaveLength(1);
+  });
+
+  it('uploads staged skill zips with the session token', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => 'session-token' });
+    const fetchMock = stubFetch();
+
+    await syncKaneoAssistants('http://kaneo', 'key', ['coding'], []);
+
+    const uploadCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/api/fs/upload'));
+    expect(uploadCall?.[1]).toMatchObject({
+      headers: { Authorization: 'Bearer session-token' },
+      credentials: 'include',
+    });
   });
 
   it('updates an existing Kaneo assistant in place instead of duplicating', async () => {

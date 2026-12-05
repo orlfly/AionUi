@@ -123,6 +123,8 @@ describe('AssistantSettings', () => {
       promptViewMode: 'preview',
       setPromptViewMode: vi.fn(),
       availableSkills: [],
+      customSkills: [],
+      setCustomSkills: vi.fn(),
       selectedSkills: [],
       setSelectedSkills: vi.fn(),
       pendingSkills: [],

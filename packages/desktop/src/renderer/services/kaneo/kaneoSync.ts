@@ -497,10 +497,16 @@ function crc32Of(data: Uint8Array): number {
  * backend stores it under `/tmp/aionui/general/` and returns that path.
  */
 async function uploadZipForImport(zip: Blob, fileName: string): Promise<string> {
-  const { getBaseUrl } = await import('@/common/adapter/httpBridge');
+  const { getAuthToken, getBaseUrl } = await import('@/common/adapter/httpBridge');
   const formData = new FormData();
   formData.append('file', zip, fileName);
-  const response = await fetch(`${getBaseUrl()}/api/fs/upload`, { method: 'POST', body: formData });
+  const token = getAuthToken();
+  const response = await fetch(`${getBaseUrl()}/api/fs/upload`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    credentials: 'include',
+    body: formData,
+  });
   const body: unknown = await response.json().catch((): null => null);
   if (!response.ok) {
     throw new Error(`Skill staging upload failed: HTTP ${response.status}`);
