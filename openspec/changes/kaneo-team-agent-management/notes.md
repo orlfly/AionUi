@@ -78,8 +78,8 @@ Run with fresh `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_CACHE_HOME`/`HOME` and a d
 
 Artifacts:
 
-- `out/AionUi-2.2.2-linux-amd64.deb` — 343,876,168 bytes,
-  SHA256 `852516b9d4a38f43b2b0562341f59826491bee989a40bcfd7373f2bf62120779`.
+- `out/AionUi-2.2.2-linux-amd64.deb` — 343,878,992 bytes,
+  SHA256 `b29f72cc8149303e520d21b2a07773150aaa07eb40d9bdd02636d6f8bb508286`.
 - Bundled AionCore — SHA256 `915c9f2f2fa5b7371b2216d21f49c02f9a8801e95b992232fe4450ed3e9ca4c5`.
 - Bundled Kaneo API — SHA256 `0cf231e9bcad6f1256efa151979b7a3482e11d251bc6525395d959b97f220484`.
 
