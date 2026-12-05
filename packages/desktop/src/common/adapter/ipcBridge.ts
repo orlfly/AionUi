@@ -2352,6 +2352,12 @@ export const team = {
     (p) => `/api/teams/${p.id}/name`,
     (p) => ({ name: p.name })
   ),
+  setLeader: withResponseMap(
+    httpPut<TTeam, { team_id: string; slot_id: string }>((p) => `/api/teams/${p.team_id}/leader`, (p) => ({
+      slot_id: p.slot_id,
+    })),
+    fromBackendTeam
+  ),
   setSessionMode: httpPost<void, { team_id: string; session_mode: string }>(
     (p) => `/api/teams/${p.team_id}/session-mode`,
     (p) => ({ mode: p.session_mode })
@@ -2606,6 +2612,8 @@ export const kaneoProjects = {
     (p) => `/api/kaneo/teams/${kaneoId(p.teamId)}`,
     (p) => (p.name === undefined ? {} : { name: p.name })
   ),
+  archiveTeam: httpPost<unknown, { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/archive`),
+  unarchiveTeam: httpPost<unknown, { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/unarchive`),
   deleteTeam: httpDelete<unknown, { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}`),
   teamAgents: httpGet<KaneoTeamAgent[], { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/agents`),
   addTeamAgent: httpPost<KaneoTeamAgent, { teamId: string; assistantId: string; assistantName: string }>(

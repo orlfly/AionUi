@@ -5,7 +5,7 @@
  */
 
 import { EditOne, FolderClose, Peoples, Plus, Pushpin, Right } from '@icon-park/react';
-import { Input, Message, Modal, Spin, Tooltip } from '@arco-design/web-react';
+import { Input, Message, Modal, Spin, Tag, Tooltip } from '@arco-design/web-react';
 import classNames from 'classnames';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -42,7 +42,8 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { entries: directoryEntries, localTeams: teams, refresh: refreshTeams } = useTeamDirectory();
+  const { entries: directoryEntries, error: directoryError, localTeams: teams, refresh: refreshTeams } =
+    useTeamDirectory();
   const teamBadgeCounts = useSiderTeamBadges(teams);
   const isTeamRunning = useSiderTeamRunning(teams);
   const { mutate: globalMutate } = useSWRConfig();
@@ -94,16 +95,11 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
     }
   }, [globalMutate, refreshTeams, renameId, renameName, t]);
 
-  const sortedTeams = useMemo(() => {
-    const pinned = teams.filter((team) => pinnedIds.includes(team.id));
-    const unpinned = teams.filter((team) => !pinnedIds.includes(team.id));
+  const sortedEntries = useMemo(() => {
+    const pinned = directoryEntries.filter((team) => pinnedIds.includes(team.id));
+    const unpinned = directoryEntries.filter((team) => !pinnedIds.includes(team.id));
     return [...pinned, ...unpinned];
-  }, [teams, pinnedIds]);
-
-  const notStartedEntries = useMemo(
-    () => directoryEntries.filter((entry) => entry.role === 'owner' && entry.notStarted),
-    [directoryEntries]
-  );
+  }, [directoryEntries, pinnedIds]);
 
   const handleTeamClick = useCallback(
     (team_id: string) => {
@@ -115,12 +111,27 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
     [navigate, onSessionClick]
   );
 
+  const handleEntryClick = useCallback(
+    (entry: (typeof directoryEntries)[number]) => {
+      if (entry.role === 'owner' && entry.localTeam) {
+        handleTeamClick(entry.id);
+        return;
+      }
+      cleanupSiderTooltips();
+      blurActiveElement();
+      Promise.resolve(navigate(`/team-directory/${entry.id}`)).catch(console.error);
+      if (onSessionClick) onSessionClick();
+    },
+    [directoryEntries, handleTeamClick, navigate, onSessionClick]
+  );
+
   // Archive-first: teams are archived (not hard-deleted) from the sider. The
   // backend team list excludes archived rows, so the refresh drops it here;
   // the archive page in Settings picks it up for restore or permanent delete.
   const handleArchiveTeam = useCallback(
     async (team_id: string) => {
       try {
+        await kaneoProjectApi.archiveTeam.invoke({ teamId: team_id });
         await ipcBridge.sidebar.archive.invoke({ item_type: 'team', item_id: team_id });
         await refreshTeams();
         Message.success(t('team.sider.archiveSuccess'));
@@ -129,8 +140,34 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
         }
       } catch (err) {
         console.error('Failed to archive team:', err);
-        Message.error(t('team.sider.archiveFailed'));
+        Message.error(kaneoErrorMessage(err) || t('team.sider.archiveFailed'));
       }
+    },
+    [refreshTeams, t]
+  );
+
+  const handleDeleteTeam = useCallback(
+    (team_id: string, name: string) => {
+      Modal.confirm({
+        title: t('team.sider.deleteConfirm'),
+        content: `${name} — ${t('team.sider.deleteConfirmContent')}`,
+        okText: t('team.sider.deleteOk'),
+        cancelText: t('team.sider.deleteCancel'),
+        okButtonProps: { status: 'danger' },
+        onOk: async (): Promise<void> => {
+          try {
+            await kaneoProjectApi.deleteTeam.invoke({ teamId: team_id });
+            await refreshTeams();
+            Message.success(t('team.sider.deleteSuccess'));
+            if (window.location.hash.includes('/team/')) {
+              window.location.hash = '#/';
+            }
+          } catch (error) {
+            Message.error(kaneoErrorMessage(error) || t('team.sider.deleteFailed'));
+            throw error;
+          }
+        },
+      });
     },
     [refreshTeams, t]
   );
@@ -138,31 +175,32 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
   return (
     <>
       {collapsed ? (
-        sortedTeams.length > 0 && (
+        sortedEntries.length > 0 && (
           <div className='shrink-0 flex flex-col gap-2px'>
-            {sortedTeams.map((team) => {
-              const isActive = pathname.startsWith(`/team/${team.id}`);
-              const isRunning = isTeamRunning(team.id);
+            {sortedEntries.map((entry) => {
+              const isActive =
+                pathname.startsWith(`/team/${entry.id}`) || pathname.startsWith(`/team-directory/${entry.id}`);
+              const isRunning = Boolean(entry.localTeam) && isTeamRunning(entry.id);
               return (
-                <Tooltip key={team.id} {...siderTooltipProps} content={team.name} position='right'>
+                <Tooltip key={entry.id} {...siderTooltipProps} content={entry.name} position='right'>
                   <div
-                    data-testid={`collapsed-team-item-${team.id}`}
+                    data-testid={`collapsed-team-item-${entry.id}`}
                     className={classNames(
                       'relative w-full h-40px flex items-center justify-center cursor-pointer transition-colors rd-8px',
                       isActive ? '!bg-active' : 'hover:bg-fill-3 active:bg-fill-4'
                     )}
-                    onClick={() => handleTeamClick(team.id)}
+                    onClick={() => handleEntryClick(entry)}
                   >
                     {isRunning ? (
                       <span
-                        data-testid={`collapsed-team-spinner-${team.id}`}
+                        data-testid={`collapsed-team-spinner-${entry.id}`}
                         className='flex items-center justify-center'
                       >
                         <Spin size={16} />
                       </span>
                     ) : (
                       <Peoples
-                        data-testid={`collapsed-team-icon-${team.id}`}
+                        data-testid={`collapsed-team-icon-${entry.id}`}
                         data-icon-fill={iconColors.primary}
                         theme='outline'
                         size='16'
@@ -170,12 +208,12 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
                         style={{ lineHeight: 0 }}
                       />
                     )}
-                    {(teamBadgeCounts.get(team.id) ?? 0) > 0 && (
+                    {(teamBadgeCounts.get(entry.id) ?? 0) > 0 && (
                       <span
                         className='absolute top-4px end-4px w-18px h-18px rounded-full text-10px font-bold flex items-center justify-center leading-none bg-danger-6 text-white'
                         style={{ lineHeight: 1 }}
                       >
-                        {(teamBadgeCounts.get(team.id) ?? 0) > 99 ? '99+' : teamBadgeCounts.get(team.id)}
+                        {(teamBadgeCounts.get(entry.id) ?? 0) > 99 ? '99+' : teamBadgeCounts.get(entry.id)}
                       </span>
                     )}
                   </div>
@@ -206,9 +244,16 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
             <Tooltip content={t('team.sider.createTeam')} position='top'>
               <div
                 data-testid='team-create-btn'
-                className='ms-auto -me-4px size-20px rd-4px flex items-center justify-center hover:bg-fill-4 transition-all shrink-0 cursor-pointer text-t-secondary hover:text-t-primary'
+                aria-disabled={Boolean(directoryError)}
+                className={classNames(
+                  'ms-auto -me-4px size-20px rd-4px flex items-center justify-center transition-all shrink-0 text-t-secondary',
+                  directoryError
+                    ? 'cursor-not-allowed opacity-40'
+                    : 'hover:bg-fill-4 cursor-pointer hover:text-t-primary'
+                )}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (directoryError) return;
                   setCreateTeamVisible(true);
                 }}
               >
@@ -222,40 +267,57 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
               </div>
             </Tooltip>
           </div>
+          {expanded && directoryError ? (
+            <SiderItem
+              icon={<Peoples theme='outline' size='16' fill='currentColor' style={{ lineHeight: 0 }} />}
+              name={t('team.sider.loadError')}
+              onClick={() => void refreshTeams()}
+            />
+          ) : null}
           {expanded &&
-            sortedTeams.length > 0 &&
-            sortedTeams.map((team) => {
-              const isPinned = pinnedIds.includes(team.id);
+            sortedEntries.map((entry) => {
+              const isPinned = pinnedIds.includes(entry.id);
+              const isOwner = entry.role === 'owner';
               const menuItems: SiderMenuItem[] = [
                 {
                   key: 'pin',
                   icon: <Pushpin theme='outline' size='14' />,
                   label: isPinned ? t('team.sider.unpin') : t('team.sider.pin'),
                 },
-                {
-                  key: 'rename',
-                  icon: <EditOne theme='outline' size='14' />,
-                  label: t('team.sider.rename'),
-                },
-                {
-                  key: 'archive',
-                  icon: <FolderClose theme='outline' size='14' />,
-                  label: t('team.sider.archive'),
-                },
+                ...(isOwner
+                  ? [
+                      {
+                        key: 'rename',
+                        icon: <EditOne theme='outline' size='14' />,
+                        label: t('team.sider.rename'),
+                      },
+                      {
+                        key: 'archive',
+                        icon: <FolderClose theme='outline' size='14' />,
+                        label: t('team.sider.archive'),
+                      },
+                      {
+                        key: 'delete',
+                        icon: <FolderClose theme='outline' size='14' />,
+                        label: t('team.sider.delete'),
+                        danger: true,
+                      },
+                    ]
+                  : []),
               ];
-              const teamBadge = teamBadgeCounts.get(team.id) ?? 0;
-              const isRunning = isTeamRunning(team.id);
+              const teamBadge = entry.localTeam ? (teamBadgeCounts.get(entry.id) ?? 0) : 0;
+              const isRunning = Boolean(entry.localTeam) && isTeamRunning(entry.id);
               return (
-                <div key={team.id} className='relative group'>
+                <div key={entry.id} className='relative group'>
                   <SiderItem
                     icon={
                       isRunning ? (
-                        <span data-testid={`team-spinner-${team.id}`} className='flex items-center justify-center'>
+                        <span data-testid={`team-spinner-${entry.id}`} className='flex items-center justify-center'>
                           <Spin size={16} />
                         </span>
                       ) : (
                         <Peoples
-                          data-testid={`team-icon-${team.id}`}
+                          data-testid={`team-icon-${entry.id}`}
                           theme='outline'
                           size='16'
                           fill='currentColor'
@@ -263,22 +325,34 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
                         />
                       )
                     }
-                    name={team.name}
-                    selected={pathname.startsWith(`/team/${team.id}`)}
+                    name={entry.name}
+                    nameSuffix={
+                      <Tag size='small' color={isOwner ? 'arcoblue' : 'gray'}>
+                        {isOwner
+                          ? t('team.directory.role.owner', { defaultValue: 'Owner' })
+                          : t('team.directory.role.member', { defaultValue: 'Member' })}
+                      </Tag>
+                    }
+                    selected={
+                      pathname.startsWith(`/team/${entry.id}`) ||
+                      pathname.startsWith(`/team-directory/${entry.id}`)
+                    }
                     pinned={isPinned && !isRunning}
                     menuItems={menuItems}
                     onMenuAction={(key) => {
                       if (key === 'pin') {
-                        togglePin(team.id);
-                      } else if (key === 'rename') {
-                        setRenameId(team.id);
-                        setRenameName(team.name);
+                        togglePin(entry.id);
+                      } else if (key === 'rename' && isOwner) {
+                        setRenameId(entry.id);
+                        setRenameName(entry.name);
                         setRenameVisible(true);
-                      } else if (key === 'archive') {
-                        void handleArchiveTeam(team.id);
+                      } else if (key === 'archive' && isOwner) {
+                        void handleArchiveTeam(entry.id);
+                      } else if (key === 'delete' && isOwner) {
+                        handleDeleteTeam(entry.id, entry.name);
                       }
                     }}
-                    onClick={() => handleTeamClick(team.id)}
+                    onClick={() => handleEntryClick(entry)}
                   />
                   {teamBadge > 0 && (
                     <span
@@ -291,21 +365,6 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
                 </div>
               );
             })}
-          {expanded &&
-            notStartedEntries.map((entry) => (
-              <SiderItem
-                key={`not-started-${entry.id}`}
-                icon={<Peoples theme='outline' size='16' fill='currentColor' style={{ lineHeight: 0 }} />}
-                name={entry.name}
-                selected={pathname.startsWith(`/team-directory/${entry.id}`)}
-                onClick={() => {
-                  cleanupSiderTooltips();
-                  blurActiveElement();
-                  Promise.resolve(navigate(`/team-directory/${entry.id}`)).catch(console.error);
-                  if (onSessionClick) onSessionClick();
-                }}
-              />
-            ))}
           {expanded && (
             <SiderItem
               icon={<Peoples theme='outline' size='16' fill='currentColor' style={{ lineHeight: 0 }} />}

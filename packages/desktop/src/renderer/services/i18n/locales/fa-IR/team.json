@@ -45,7 +45,12 @@
       "inviteHint": "The invitee joins by choosing exactly one of their assistants.",
       "invitePlaceholder": "user@example.com",
       "invite": "Invite",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "inviteError": {
+        "notFound": "هیچ حساب Kaneo از این آدرس ایمیل استفاده نمی‌کند.",
+        "self": "نمی‌توانید آدرس ایمیل خود را دعوت کنید.",
+        "duplicate": "این کاربر از قبل دستیاری در این تیم یا دعوتنامه در انتظار دارد."
+      }
     }
   },
   "sider": {
@@ -67,8 +72,18 @@
     "deleteSuccess": "تیم حذف شد",
     "archive": "Archive",
     "archiveSuccess": "Team archived",
-    "archiveFailed": "Failed to archive team"
+    "archiveFailed": "Failed to archive team",
+    "deleteFailed": "حذف تیم ناموفق بود",
+    "loadError": "Kaneo در دسترس نیست. برای تلاش مجدد کلیک کنید."
   },
+  "leaderless": {
+    "title": "این تیم رهبر ندارد",
+    "hint": "پیش از شروع گفتگوی تیمی، یکی از دستیاران باقی‌مانده را به عنوان رهبر انتخاب کنید.",
+    "placeholder": "انتخاب رهبر",
+    "confirm": "تعیین به عنوان رهبر",
+    "selected": "رهبر تیم به‌روزرسانی شد"
+  },
+  "renameSyncFailed": "دستیار به صورت محلی تغییر نام یافت، اما نام در Kaneo به‌روزرسانی نشد.",
   "newAgent": "عامل جدید",
   "noMessages": "هنوز پیامی وجود ندارد.",
   "agentNotConfigured": "عامل هنوز پیکربندی نشده است.",

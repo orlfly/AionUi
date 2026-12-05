@@ -1,5 +1,7 @@
 // src/renderer/pages/team/hooks/useTeamSession.ts
 import { ipcBridge } from '@/common';
+import { Message } from '@arco-design/web-react';
+import { useTranslation } from 'react-i18next';
 import { normalizeTeamStatus } from '@/common/adapter/teamMapper';
 import type { TeamAssistantInput } from '@/common/adapter/teamMapper';
 import type {
@@ -36,6 +38,7 @@ type AgentStatusInfo = {
 };
 
 export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
+  const { t } = useTranslation();
   const { mutate: mutateTeam } = useSWR(team.id ? `team/${team.id}` : null, () =>
     ipcBridge.team.get.invoke({ id: team.id })
   );
@@ -155,11 +158,12 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
           }
         } catch (error) {
           console.warn('Failed to sync assistant rename to Kaneo', error);
+          Message.warning(t('team.renameSyncFailed'));
         }
       }
       await mutateTeam();
     },
-    [team, mutateTeam]
+    [team, mutateTeam, t]
   );
 
   const removeAssistant = useCallback(

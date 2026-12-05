@@ -1,4 +1,4 @@
-import { Button, Dropdown, Menu, Message, Modal, Spin, Tooltip } from '@arco-design/web-react';
+import { Button, Dropdown, Empty, Menu, Message, Modal, Select, Spin, Tooltip } from '@arco-design/web-react';
 import { FullScreen, Left, MoreOne, OffScreen, Peoples, Right } from '@icon-park/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -965,19 +965,29 @@ const TeamPage: React.FC<Props> = ({ team }) => {
   const { user } = useAuth();
   const { mutate: globalMutate } = useSWRConfig();
   const defaultSlotId = team.assistants[0]?.slot_id ?? '';
+  const leader = team.assistants.find((assistant) => assistant.role === 'leader');
+  const [selectedLeaderSlot, setSelectedLeaderSlot] = useState<string | undefined>();
+  const [leaderSaving, setLeaderSaving] = useState(false);
+
+  const handleSelectLeader = useCallback(async () => {
+    if (!selectedLeaderSlot) return;
+    setLeaderSaving(true);
+    try {
+      await ipcBridge.team.setLeader.invoke({ team_id: team.id, slot_id: selectedLeaderSlot });
+      await mutateTeam();
+      await globalMutate(`teams/${user?.id ?? 'system_default_user'}`);
+      await globalMutate(`team/${team.id}`);
+      Message.success(t('team.leaderless.selected'));
+    } catch (error) {
+      Message.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      setLeaderSaving(false);
+    }
+  }, [globalMutate, mutateTeam, selectedLeaderSlot, t, team.id, user?.id]);
 
   const handleRemoveAssistantWithConfirm = useCallback(
     (slot_id: string) => {
       if (membershipMutationBusy) return;
-      if (team.assistants.find((assistant) => assistant.slot_id === slot_id)?.role === 'leader') {
-        Message.warning(
-          t('team.removeAgent.leader', {
-            defaultValue: 'Choose another team leader before removing the current leader.',
-          })
-        );
-        return;
-      }
-
       const doRemoveAssistant = async () => {
         try {
           await removeAssistant(slot_id);
@@ -1018,6 +1028,43 @@ const TeamPage: React.FC<Props> = ({ team }) => {
     },
     [team.id, mutateTeam, globalMutate, user]
   );
+
+  if (!leader) {
+    return (
+      <div className='flex h-full flex-col items-center justify-center gap-16px px-24px'>
+        <Empty
+          description={t('team.leaderless.title', {
+            defaultValue: 'This team has no leader',
+          })}
+        />
+        <div className='max-w-420px text-center text-13px text-t-tertiary'>
+          {t('team.leaderless.hint', {
+            defaultValue: 'Select one of the remaining assistants before starting team chat.',
+          })}
+        </div>
+        <div className='flex items-center gap-8px'>
+          <Select
+            className='w-260px'
+            value={selectedLeaderSlot}
+            onChange={setSelectedLeaderSlot}
+            placeholder={t('team.leaderless.placeholder', { defaultValue: 'Choose a leader' })}
+            options={team.assistants.map((assistant) => ({
+              label: assistant.assistant_name,
+              value: assistant.slot_id,
+            }))}
+          />
+          <Button
+            type='primary'
+            loading={leaderSaving}
+            disabled={!selectedLeaderSlot}
+            onClick={() => void handleSelectLeader()}
+          >
+            {t('team.leaderless.confirm', { defaultValue: 'Set leader' })}
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <TeamTabsProvider

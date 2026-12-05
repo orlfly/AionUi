@@ -227,6 +227,22 @@ describe('TeamPage teammate warmup wiring', () => {
     expect(screen.getByRole('button', { name: 'team.agentActions.label' })).toBeInTheDocument();
   });
 
+  it('blocks team chat until a replacement leader is selected', async () => {
+    const leaderless = team();
+    leaderless.leader_assistant_id = '';
+    leaderless.assistants = leaderless.assistants.filter((assistant) => assistant.role !== 'leader');
+
+    render(
+      <MemoryRouter>
+        <TeamPage team={leaderless} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('This team has no leader')).toBeInTheDocument();
+    expect(screen.queryByTestId('team-chat-layout')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('acp-model-selector-member-conv')).not.toBeInTheDocument();
+  });
+
   it('wires the trigger to attachAgent once warming finishes, and reflects runtime status', async () => {
     ensureSessionMock.mockResolvedValue(undefined);
 

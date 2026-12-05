@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TTeam } from '@/common/types/team/teamTypes';
@@ -38,11 +38,31 @@ const teams: TTeam[] = [
   },
 ];
 
-vi.mock('@renderer/pages/team/hooks/useTeamList', () => ({
-  useTeamList: () => ({
-    teams,
-    mutate: fixtures.refreshTeams,
-    removeTeam: fixtures.removeTeam,
+vi.mock('@renderer/pages/team/hooks/useTeamDirectory', () => ({
+  useTeamDirectory: () => ({
+    entries: teams.map((team) => ({
+      id: team.id,
+      name: team.name,
+      role: 'owner' as const,
+      memberCount: 0,
+      projectCount: 0,
+      localTeam: team,
+      notStarted: false,
+    })).concat([
+      {
+        id: 'member-team',
+        name: 'Member team',
+        role: 'member' as const,
+        memberCount: 1,
+        projectCount: 0,
+        localTeam: null,
+        notStarted: true,
+      },
+    ]),
+    error: null,
+    isLoading: false,
+    localTeams: teams,
+    refresh: fixtures.refreshTeams,
   }),
 }));
 
@@ -57,14 +77,43 @@ vi.mock('@renderer/components/layout/Sider/useSiderTeamRunning', () => ({
 vi.mock('@renderer/components/layout/Sider/SiderItem', async () => {
   const ReactModule = await vi.importActual<typeof import('react')>('react');
   return {
-    default: ({ icon, name, pinned }: { icon: React.ReactNode; name: string; pinned?: boolean }) =>
+    default: ({
+      icon,
+      name,
+      nameSuffix,
+      pinned,
+      menuItems,
+      onMenuAction,
+      onClick,
+    }: {
+      icon: React.ReactNode;
+      name: string;
+      nameSuffix?: React.ReactNode;
+      pinned?: boolean;
+      menuItems?: Array<{ key: string; label: string }>;
+      onMenuAction?: (key: string) => void;
+      onClick?: () => void;
+    }) =>
       ReactModule.createElement(
         'div',
         {
           'data-testid': `sider-item-${name}`,
           'data-pinned': String(Boolean(pinned)),
+          onClick,
         },
-        icon
+        icon,
+        nameSuffix,
+        menuItems?.map((item) =>
+          ReactModule.createElement(
+            'button',
+            {
+              key: item.key,
+              'data-testid': `menu-${name}-${item.key}`,
+              onClick: () => onMenuAction?.(item.key),
+            },
+            item.label
+          )
+        )
       ),
   };
 });
@@ -92,6 +141,7 @@ vi.mock('@arco-design/web-react', async () => {
     Input: () => null,
     Message: { success: vi.fn(), error: vi.fn() },
     Modal,
+    Tag: ({ children }: { children?: React.ReactNode }) => ReactModule.createElement('span', null, children),
     Spin: ({ size }: { size?: number }) =>
       ReactModule.createElement('span', { 'data-testid': 'spin', 'data-size': String(size) }),
     Tooltip: ({ children }: { children?: React.ReactNode }) =>
@@ -175,5 +225,18 @@ describe('TeamSiderSection running state', () => {
 
     expect(screen.getByTestId('collapsed-team-icon-idle-team')).toHaveAttribute('data-mock-icon', 'Peoples');
     expect(screen.queryByTestId('collapsed-team-spinner-idle-team')).not.toBeInTheDocument();
+  });
+
+  it('keeps management actions owner-only and links member teams to the read-only page', () => {
+    localStorage.setItem('team-section-expanded', 'true');
+    renderSection(false);
+
+    expect(screen.getByTestId('menu-Running team-rename')).toBeInTheDocument();
+    expect(screen.getByTestId('menu-Running team-delete')).toBeInTheDocument();
+    expect(screen.queryByTestId('menu-Member team-rename')).not.toBeInTheDocument();
+    expect(screen.getByTestId('menu-Member team-pin')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('sider-item-Member team'));
+    expect(fixtures.navigate).toHaveBeenCalledWith('/team-directory/member-team');
   });
 });

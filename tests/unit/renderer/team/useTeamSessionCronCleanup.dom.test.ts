@@ -10,6 +10,10 @@ const {
   teamEventHandlers,
   makeTeamEventChannel,
   eventChannel,
+  kaneoTeamAgentsMock,
+  kaneoRemoveTeamAgentMock,
+  kaneoRenameTeamAgentMock,
+  messageWarningMock,
 } = vi.hoisted(() => {
   const handlers: Record<string, unknown> = {};
   const makeChannel = (name: string) => ({
@@ -24,6 +28,31 @@ const {
     teamEventHandlers: handlers,
     makeTeamEventChannel: makeChannel,
     eventChannel: makeChannel('shared'),
+    kaneoTeamAgentsMock: vi.fn(),
+    kaneoRemoveTeamAgentMock: vi.fn(),
+    kaneoRenameTeamAgentMock: vi.fn(),
+    messageWarningMock: vi.fn(),
+  };
+});
+
+vi.mock('@/renderer/services/kaneoProject/api', () => ({
+  kaneoProjectApi: {
+    teamAgents: { invoke: (...args: unknown[]) => kaneoTeamAgentsMock(...args) },
+    removeTeamAgent: { invoke: (...args: unknown[]) => kaneoRemoveTeamAgentMock(...args) },
+    renameTeamAgent: { invoke: (...args: unknown[]) => kaneoRenameTeamAgentMock(...args) },
+  },
+}));
+
+vi.mock('@arco-design/web-react', async () => {
+  const actual = await vi.importActual<typeof import('@arco-design/web-react')>('@arco-design/web-react');
+  return {
+    ...actual,
+    Message: {
+      ...actual.Message,
+      success: vi.fn(),
+      error: vi.fn(),
+      warning: (...args: unknown[]) => messageWarningMock(...args),
+    },
   };
 });
 
@@ -68,6 +97,10 @@ describe('useTeamSession cron cleanup', () => {
     vi.mocked(ipcBridge.team.get.invoke).mockResolvedValue(team());
     vi.mocked(ipcBridge.team.removeAgent.invoke).mockResolvedValue(undefined);
     vi.mocked(ipcBridge.cron.removeJob.invoke).mockResolvedValue(undefined);
+    kaneoTeamAgentsMock.mockReset().mockResolvedValue([]);
+    kaneoRemoveTeamAgentMock.mockReset().mockResolvedValue(undefined);
+    kaneoRenameTeamAgentMock.mockReset().mockResolvedValue(undefined);
+    messageWarningMock.mockReset();
   });
 
   it('removes a member cron job before removing the member through the session hook', async () => {
@@ -122,6 +155,61 @@ describe('useTeamSession cron cleanup', () => {
     rerender({ warmupPhase: 'ready' });
 
     expect(result.current.membershipMutationBusy).toBe(false);
+  });
+
+  it('removes the Kaneo roster entry before deleting the local member', async () => {
+    const withAssistant = team();
+    withAssistant.assistants[0].assistant_id = 'asst-1';
+    kaneoTeamAgentsMock.mockResolvedValue([
+      { id: 'agent-1', isMine: true, localAssistantId: 'asst-1', name: 'Member' },
+    ]);
+    const { result } = renderHook(() => useTeamSession(withAssistant));
+
+    await act(async () => {
+      await result.current.removeAssistant('member-slot');
+    });
+
+    expect(kaneoRemoveTeamAgentMock).toHaveBeenCalledWith({ teamId: 'team-1', agentId: 'agent-1' });
+    expect(vi.mocked(kaneoRemoveTeamAgentMock).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(ipcBridge.team.removeAgent.invoke).mock.invocationCallOrder[0]
+    );
+  });
+
+  it('keeps the local member when the Kaneo roster removal fails', async () => {
+    const withAssistant = team();
+    withAssistant.assistants[0].assistant_id = 'asst-1';
+    kaneoTeamAgentsMock.mockResolvedValue([
+      { id: 'agent-1', isMine: true, localAssistantId: 'asst-1', name: 'Member' },
+    ]);
+    kaneoRemoveTeamAgentMock.mockRejectedValue(new Error('Kaneo unavailable'));
+    const { result } = renderHook(() => useTeamSession(withAssistant));
+
+    await act(async () => {
+      await expect(result.current.removeAssistant('member-slot')).rejects.toThrow('Kaneo unavailable');
+    });
+
+    expect(ipcBridge.team.removeAgent.invoke).not.toHaveBeenCalled();
+  });
+
+  it('keeps the local rename and warns when Kaneo name sync fails', async () => {
+    const withAssistant = team();
+    withAssistant.assistants[0].assistant_id = 'asst-1';
+    kaneoTeamAgentsMock.mockResolvedValue([
+      { id: 'agent-1', isMine: true, localAssistantId: 'asst-1', name: 'Member' },
+    ]);
+    kaneoRenameTeamAgentMock.mockRejectedValue(new Error('Kaneo unavailable'));
+    const { result } = renderHook(() => useTeamSession(withAssistant));
+
+    await act(async () => {
+      await result.current.renameAssistant('member-slot', 'Renamed');
+    });
+
+    expect(ipcBridge.team.renameAgent.invoke).toHaveBeenCalledWith({
+      team_id: 'team-1',
+      slot_id: 'member-slot',
+      new_name: 'Renamed',
+    });
+    expect(messageWarningMock).toHaveBeenCalledWith('team.renameSyncFailed');
   });
 });
 

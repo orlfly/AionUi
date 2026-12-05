@@ -61,15 +61,14 @@ export const activeFilterCount = (filters: KaneoTaskFilters): number => {
   return count;
 };
 
-/**
- * Translate filters into Kaneo board query parameters. Search and labels are
- * applied client-side because Kaneo's list endpoint does not accept them.
- */
+/** Translate filters into Kaneo board query parameters. */
 export const buildBoardQuery = (filters: KaneoTaskFilters, now = new Date()): string => {
   const params = new URLSearchParams();
+  if (filters.search.trim()) params.set('search', filters.search.trim());
   if (filters.status) params.set('status', filters.status);
   if (filters.priority) params.set('priority', filters.priority);
   if (filters.assigneeId) params.set('assigneeId', filters.assigneeId);
+  if (filters.labelId) params.set('labelId', filters.labelId);
   if (filters.due !== 'any') {
     params.set('dueAfter', startOfDay(now).toISOString());
     const end = filters.due === 'week' ? addDays(startOfDay(now), 7) : addDays(startOfDay(now), 30);

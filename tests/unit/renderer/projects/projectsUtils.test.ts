@@ -98,6 +98,11 @@ describe('project task filters', () => {
     expect(buildBoardQuery({ ...EMPTY_TASK_FILTERS, sortBy: 'dueDate', sortOrder: 'desc' })).toBe(
       'sortBy=dueDate&sortOrder=desc'
     );
+    const searched = new URLSearchParams(
+      buildBoardQuery({ ...EMPTY_TASK_FILTERS, search: '  login  ', labelId: 'l1' })
+    );
+    expect(searched.get('search')).toBe('login');
+    expect(searched.get('labelId')).toBe('l1');
   });
 
   it('turns due filters into a bounded date range', () => {

@@ -45,7 +45,12 @@
       "inviteHint": "The invitee joins by choosing exactly one of their assistants.",
       "invitePlaceholder": "user@example.com",
       "invite": "Invite",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "inviteError": {
+        "notFound": "Жоден обліковий запис Kaneo не використовує цю електронну адресу.",
+        "self": "Не можна запрошувати власну електронну адресу.",
+        "duplicate": "Цей користувач уже має помічника в команді або очікуване запрошення."
+      }
     }
   },
   "sider": {
@@ -67,8 +72,18 @@
     "deleteSuccess": "Команду видалено",
     "archive": "Archive",
     "archiveSuccess": "Team archived",
-    "archiveFailed": "Failed to archive team"
+    "archiveFailed": "Failed to archive team",
+    "deleteFailed": "Не вдалося видалити команду",
+    "loadError": "Kaneo недоступний. Натисніть, щоб повторити."
   },
+  "leaderless": {
+    "title": "Ця команда не має лідера",
+    "hint": "Виберіть одного з помічників, що залишилися, перед запуском командного чату.",
+    "placeholder": "Вибрати лідера",
+    "confirm": "Призначити лідером",
+    "selected": "Лідера команди оновлено"
+  },
+  "renameSyncFailed": "Помічника перейменовано локально, але ім'я не вдалося оновити в Kaneo.",
   "newAgent": "Новий асистент",
   "noMessages": "Повідомлень ще немає.",
   "agentNotConfigured": "Асистента ще не налаштовано.",

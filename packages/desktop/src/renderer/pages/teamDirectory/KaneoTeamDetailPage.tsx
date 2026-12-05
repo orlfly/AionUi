@@ -16,6 +16,14 @@ import TeamCreateModal from '@renderer/pages/team/components/TeamCreateModal';
 import { kaneoProjectApi, kaneoErrorMessage } from '@renderer/services/kaneoProject/api';
 import { useKaneoTeamAgents, useKaneoTeamInvitations, useKaneoTeams } from './hooks/useKaneoTeams';
 
+const inviteErrorKey = (error: unknown): string | null => {
+  const message = kaneoErrorMessage(error).toLowerCase();
+  if (message.includes('not found')) return 'team.directory.detail.inviteError.notFound';
+  if (message.includes('yourself')) return 'team.directory.detail.inviteError.self';
+  if (message.includes('already')) return 'team.directory.detail.inviteError.duplicate';
+  return null;
+};
+
 /** Kaneo-authoritative team page. Remote (member) teams are read-only. */
 const KaneoTeamDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -98,7 +106,8 @@ const KaneoTeamDetailPage: React.FC = () => {
       await refresh();
       Message.success(t('team.directory.detail.invited', { defaultValue: 'Invitation sent' }));
     } catch (error) {
-      Message.error(kaneoErrorMessage(error));
+      const key = inviteErrorKey(error);
+      Message.error(key ? t(key) : kaneoErrorMessage(error));
     } finally {
       setBusy(false);
     }

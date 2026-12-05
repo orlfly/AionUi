@@ -19,7 +19,7 @@ import InvitationInbox from './InvitationInbox';
 const TeamDirectoryPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { teams, isLoading, mutate } = useKaneoTeams();
+  const { teams, isLoading, error, mutate } = useKaneoTeams();
   const { invitations, mutate: mutateInvitations } = useKaneoInvitations();
   const { teams: localTeams, mutate: mutateLocalTeams } = useTeamList();
   const [materializeTeam, setMaterializeTeam] = useState<KaneoTeam | null>(null);
@@ -71,7 +71,12 @@ const TeamDirectoryPage: React.FC = () => {
             {t('team.directory.title', { defaultValue: 'Teams' })}
           </div>
         </div>
-        <Button type='primary' icon={<Plus theme='outline' size='12' />} onClick={() => setCreateVisible(true)}>
+        <Button
+          type='primary'
+          icon={<Plus theme='outline' size='12' />}
+          disabled={Boolean(error)}
+          onClick={() => setCreateVisible(true)}
+        >
           {t('team.create.title')}
         </Button>
       </div>
@@ -79,6 +84,13 @@ const TeamDirectoryPage: React.FC = () => {
         <Tabs.TabPane key='teams' title={t('team.directory.tab.teams', { defaultValue: 'All teams' })}>
           {isLoading ? (
             <Spin loading />
+          ) : error ? (
+            <div className='flex flex-col items-center gap-12px'>
+              <Empty description={kaneoErrorMessage(error)} />
+              <Button loading={isLoading} onClick={() => void mutate()}>
+                {t('projects.list.retry')}
+              </Button>
+            </div>
           ) : teams.length === 0 ? (
             <div className='flex flex-col items-center gap-12px'>
               <Empty description={t('team.directory.empty', { defaultValue: 'No team yet.' })} />

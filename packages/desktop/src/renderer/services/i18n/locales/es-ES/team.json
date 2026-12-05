@@ -45,7 +45,12 @@
       "inviteHint": "The invitee joins by choosing exactly one of their assistants.",
       "invitePlaceholder": "user@example.com",
       "invite": "Invite",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "inviteError": {
+        "notFound": "Ninguna cuenta de Kaneo usa esa dirección de correo.",
+        "self": "No puedes invitar tu propia dirección de correo.",
+        "duplicate": "Este usuario ya tiene un asistente aquí o una invitación pendiente."
+      }
     }
   },
   "sider": {
@@ -67,8 +72,18 @@
     "deleteSuccess": "Equipo eliminado",
     "archive": "Archive",
     "archiveSuccess": "Team archived",
-    "archiveFailed": "Failed to archive team"
+    "archiveFailed": "Failed to archive team",
+    "deleteFailed": "No se pudo eliminar el equipo",
+    "loadError": "Kaneo no está disponible. Haz clic para reintentar."
   },
+  "leaderless": {
+    "title": "Este equipo no tiene líder",
+    "hint": "Selecciona uno de los asistentes restantes antes de iniciar el chat del equipo.",
+    "placeholder": "Elegir líder",
+    "confirm": "Establecer líder",
+    "selected": "Líder del equipo actualizado"
+  },
+  "renameSyncFailed": "El asistente se renombró localmente, pero el nombre no se pudo actualizar en Kaneo.",
   "newAgent": "Nuevo agente",
   "noMessages": "Sin mensajes aún.",
   "agentNotConfigured": "Agente aún no configurado.",

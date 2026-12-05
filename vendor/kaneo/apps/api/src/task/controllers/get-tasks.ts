@@ -31,6 +31,8 @@ import {
 
 export type GetTasksOptions = {
   assigneeId?: string;
+  search?: string;
+  labelId?: string;
   dueAfter?: string;
   dueBefore?: string;
   limit?: number;
@@ -113,6 +115,23 @@ async function getTasksPage(
 
   if (options.assigneeId) {
     conditions.push(eq(taskTable.userId, options.assigneeId));
+  }
+
+  if (options.labelId) {
+    conditions.push(
+      sql`EXISTS (
+        SELECT 1 FROM ${labelTable}
+        WHERE ${labelTable.taskId} = ${taskTable.id}
+          AND ${labelTable.id} = ${options.labelId}
+      )`,
+    );
+  }
+
+  if (options.search) {
+    const pattern = `%${options.search}%`;
+    conditions.push(
+      sql`(${taskTable.title} ILIKE ${pattern} OR ${taskTable.description} ILIKE ${pattern})`,
+    );
   }
 
   if (options.unclaimed) {

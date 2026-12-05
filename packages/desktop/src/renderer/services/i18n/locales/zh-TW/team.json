@@ -45,7 +45,12 @@
       "inviteHint": "The invitee joins by choosing exactly one of their assistants.",
       "invitePlaceholder": "user@example.com",
       "invite": "Invite",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "inviteError": {
+        "notFound": "沒有 Kaneo 帳號使用此電子郵件地址。",
+        "self": "無法邀請自己的電子郵件地址。",
+        "duplicate": "此使用者已有助理加入此團隊，或有待處理的邀請。"
+      }
     }
   },
   "sider": {
@@ -67,8 +72,18 @@
     "deleteSuccess": "團隊已刪除",
     "archive": "封存",
     "archiveSuccess": "已封存團隊",
-    "archiveFailed": "封存團隊失敗"
+    "archiveFailed": "封存團隊失敗",
+    "deleteFailed": "刪除團隊失敗",
+    "loadError": "Kaneo 無法使用，點擊重試。"
   },
+  "leaderless": {
+    "title": "此團隊沒有負責人",
+    "hint": "開始團隊聊天前，請從剩餘助理中選擇一位負責人。",
+    "placeholder": "選擇負責人",
+    "confirm": "設為負責人",
+    "selected": "團隊負責人已更新"
+  },
+  "renameSyncFailed": "助理已在本地重新命名，但無法同步至 Kaneo。",
   "newAgent": "新助手",
   "noMessages": "No messages yet.",
   "agentNotConfigured": "助手尚未設定。",

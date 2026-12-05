@@ -45,7 +45,12 @@
       "inviteHint": "The invitee joins by choosing exactly one of their assistants.",
       "invitePlaceholder": "user@example.com",
       "invite": "Invite",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "inviteError": {
+        "notFound": "해당 이메일을 사용하는 Kaneo 계정이 없습니다.",
+        "self": "자신의 이메일 주소는 초대할 수 없습니다.",
+        "duplicate": "이 사용자는 이미 이 팀에 어시스턴트가 있거나 대기 중인 초대가 있습니다."
+      }
     }
   },
   "sider": {
@@ -67,8 +72,18 @@
     "deleteSuccess": "팀이 삭제되었습니다",
     "archive": "Archive",
     "archiveSuccess": "Team archived",
-    "archiveFailed": "Failed to archive team"
+    "archiveFailed": "Failed to archive team",
+    "deleteFailed": "팀 삭제 실패",
+    "loadError": "Kaneo를 사용할 수 없습니다. 클릭하여 다시 시도하세요."
   },
+  "leaderless": {
+    "title": "이 팀에는 리더가 없습니다",
+    "hint": "팀 채팅을 시작하기 전에 남은 어시스턴트 중에서 리더를 선택하세요.",
+    "placeholder": "리더 선택",
+    "confirm": "리더로 설정",
+    "selected": "팀 리더가 업데이트되었습니다"
+  },
+  "renameSyncFailed": "어시스턴트 이름은 로컬에서 변경되었지만 Kaneo에 동기화하지 못했습니다.",
   "newAgent": "새 어시스턴트",
   "noMessages": "No messages yet.",
   "agentNotConfigured": "어시스턴트가 아직 구성되지 않았습니다.",

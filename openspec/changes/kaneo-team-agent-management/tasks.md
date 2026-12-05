@@ -50,12 +50,12 @@
 
 ## 5. Kaneo tests
 
-- [ ] 5.1 Unit-test `resolveTeamRole` for owner, member with one/multiple agents, and non-member
+- [x] 5.1 Unit-test `resolveTeamRole` for owner, member with one/multiple agents, and non-member
 - [x] 5.2 Integration-test team create/list/get/update/delete, including member-role read access and owner-only mutations
-- [ ] 5.3 Integration-test roster add/remove, identity reuse across teams, duplicate rejection, and orphan cleanup
+- [x] 5.3 Integration-test roster add/remove, identity reuse across teams, duplicate rejection, and orphan cleanup
 - [ ] 5.4 Integration-test invite/accept/reject/cancel/expire/duplicate/self/unknown-email paths and single-use acceptance
 - [x] 5.5 Integration-test project create/list/update permissions and public project reads
-- [ ] 5.6 Integration-test task assignment to own, remote, foreign-team, and user-id assignees plus notification ownership
+- [x] 5.6 Integration-test task assignment to own, remote, foreign-team, and user-id assignees plus notification ownership
 - [ ] 5.7 Migration test: owner backfill, `team_member` removal, assignee clearing, project/board preservation, and zero seeded teams
 
 ## 6. AionCore Kaneo proxy
@@ -74,31 +74,31 @@
 - [x] 7.1 Accept a Kaneo team id on `POST /api/teams` and store it as `teams.id`
 - [x] 7.2 Verify caller ownership through a Kaneo team port before inserting a local runtime row
 - [x] 7.3 Keep local slots limited to the caller's own assistants and reject assistant ids not owned by the caller
-- [ ] 7.4 Return a leaderless state when the leader slot is removed, and block chat start until a local leader is selected
+- [x] 7.4 Return a leaderless state when the leader slot is removed, and block chat start until a local leader is selected
 - [x] 7.5 Add a cleanup endpoint/service that removes an assistant from all local team slots, stops its runs, and clears the leader when needed
 - [x] 7.6 Wire the assistant delete route through an `AssistantTeamPort` that calls Kaneo `team/leave` and then the local team cleanup
 - [x] 7.7 Map leave failures to a retryable 502/503 and leave the assistant and memberships intact
-- [ ] 7.8 Add tests for id-based runtime creation, non-owner rejection, leaderless behavior, and fail-closed delete
+- [x] 7.8 Add tests for id-based runtime creation, non-owner rejection, leaderless behavior, and fail-closed delete
 
 ## 8. AionCore local migration
 
 - [x] 8.1 Add a pre-migration `VACUUM INTO` snapshot named `aionui.db.pre-kaneo-team.<ms>.bak` and fail closed if it cannot be written
 - [x] 8.2 Delete `mailbox`, `team_tasks`, and `teams` rows without inserting a replacement team
 - [x] 8.3 Verify assistants, assistant rules/skills/avatars, conversations, messages, cron jobs, and provider config remain intact
-- [ ] 8.4 Add a migration test that asserts the snapshot, the cleared tables, preserved assistants/conversations, and zero teams
+- [x] 8.4 Add a migration test that asserts the snapshot, the cleared tables, preserved assistants/conversations, and zero teams
 
 ## 9. AionUi team section and page
 
 - [x] 9.1 Add a `useTeamDirectory` hook that merges the Kaneo team list (authoritative) with local runtime rows by team id
-- [ ] 9.2 Remove local-only teams from the merged list and trigger runtime-row cleanup for orphans
-- [ ] 9.3 Update `TeamSiderSection` to show owner/member badges, owner-only rename/delete/archive actions, and a not-started runtime state
-- [ ] 9.4 Update `TeamPage` to gate chat, warmup, send, attach, and run controls on owner role plus a materialized local runtime
+- [x] 9.2 Remove local-only teams from the merged list and trigger runtime-row cleanup for orphans
+- [x] 9.3 Update `TeamSiderSection` to show owner/member badges, owner-only rename/delete/archive actions, and a not-started runtime state
+- [x] 9.4 Update `TeamPage` to gate chat, warmup, send, attach, and run controls on owner role plus a materialized local runtime
 - [x] 9.5 Add a read-only member-team page showing roster and projects with no chat controls
 - [x] 9.6 Render remote roster members with owner name, no leader eligibility, and no local slot
 - [x] 9.7 Update `TeamCreateModal` to create the Kaneo team, add selected assistants, then materialize the local runtime, with retryable partial-failure handling
 - [x] 9.8 Allow creating an empty Kaneo team with no assistants and show an add-assistant action instead of chat
-- [ ] 9.9 Send rename, archive, delete, add-agent, and remove-agent actions to Kaneo before updating local state
-- [ ] 9.10 Show Kaneo-unavailable errors with a retry action and disable management controls
+- [x] 9.9 Send rename, archive, delete, add-agent, and remove-agent actions to Kaneo before updating local state
+- [x] 9.10 Show Kaneo-unavailable errors with a retry action and disable management controls
 
 ## 10. AionUi invitations
 
@@ -107,7 +107,7 @@
 - [x] 10.3 Build the invitee acceptance dialog with a required single-assistant picker and a create-assistant path when none exist
 - [x] 10.4 Build the reject action and refresh the team list after acceptance or rejection
 - [x] 10.5 Add an owner invitation manager to team settings showing invitee email, created time, expiry, and cancel
-- [ ] 10.6 Show invite failures (unknown email, duplicate, self-invite) with actionable messages
+- [x] 10.6 Show invite failures (unknown email, duplicate, self-invite) with actionable messages
 
 ## 11. AionUi Projects and tasks
 
@@ -125,7 +125,7 @@
 - [x] 12.2 Sync assistant renames to Kaneo best-effort and show a non-blocking warning on failure
 - [x] 12.3 Display the current local assistant name for the caller's own roster entries even when the Kaneo name is stale
 - [x] 12.4 Remove the assistant's team slots and stop its team runs after a successful delete
-- [ ] 12.5 Add tests for delete failure, successful delete, rename sync, and leader removal
+- [x] 12.5 Add tests for delete failure, successful delete, rename sync, and leader removal
 
 ## 13. Internationalization
 
@@ -136,7 +136,7 @@
 
 ## 14. Verification
 
-- [ ] 14.1 Add renderer unit tests for the team list merge, owner/member gating, invitation dialog, project empty state, and assignee picker
+- [x] 14.1 Add renderer unit tests for the team list merge, owner/member gating, invitation dialog, project empty state, and assignee picker
 - [x] 14.2 Run `bun run lint:fix`, `bun run format`, and `bunx tsc --noEmit`
 - [x] 14.3 Run the Kaneo API test suite and the AionCore tests for the affected crates
 - [ ] 14.4 Run the full Vitest suite

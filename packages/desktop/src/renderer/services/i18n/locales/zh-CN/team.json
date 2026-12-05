@@ -45,7 +45,12 @@
       "inviteHint": "被邀请人需选择一个助手加入。",
       "invitePlaceholder": "user@example.com",
       "invite": "邀请",
-      "cancel": "取消"
+      "cancel": "取消",
+      "inviteError": {
+        "notFound": "没有 Kaneo 账户使用该邮箱地址。",
+        "self": "不能邀请自己的邮箱地址。",
+        "duplicate": "该用户已有助手加入此团队，或已有待处理邀请。"
+      }
     }
   },
   "sider": {
@@ -67,8 +72,18 @@
     "deleteSuccess": "团队已删除",
     "archive": "归档",
     "archiveSuccess": "已归档团队",
-    "archiveFailed": "归档团队失败"
+    "archiveFailed": "归档团队失败",
+    "deleteFailed": "删除团队失败",
+    "loadError": "Kaneo 不可用，点击重试。"
   },
+  "leaderless": {
+    "title": "该团队没有负责人",
+    "hint": "开始团队聊天前，请从剩余助手中选择一位负责人。",
+    "placeholder": "选择负责人",
+    "confirm": "设为负责人",
+    "selected": "团队负责人已更新"
+  },
+  "renameSyncFailed": "助手已在本地重命名，但无法同步到 Kaneo。",
   "newAgent": "新助手",
   "noMessages": "暂无消息。",
   "agentNotConfigured": "助手尚未配置。",
