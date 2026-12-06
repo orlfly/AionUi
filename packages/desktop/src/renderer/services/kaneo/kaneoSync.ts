@@ -108,8 +108,16 @@ export async function buildKaneoMcpServer(context: KaneoContext): Promise<IMcpSe
   // `KANEO_API_URL` remains for the `kaneo-*` skills (curl);
   // `KANEO_BASE_URL`/`KANEO_TOKEN` are what the upstream `kaneo-mcp` reads.
   // The refresh pair is AionCore-only and lets the MCP rotate on 401.
+  //
+  // The short-lived agent token is both the MCP credential and the process-env
+  // credential: AionCore projects `KANEO_API_URL`/`KANEO_API_KEY` from this
+  // snapshot into the agent process, so backends without MCP transport (e.g.
+  // Jcode) reach the API through the `kaneo-*` skills' curl commands instead
+  // of silently inheriting a stale key from the launcher environment.
   const env: Record<string, string> = {
     KANEO_API_URL: context.baseUrl,
+    KANEO_API_KEY: agent.token,
+    KANEO_PROJECT_ID: context.projectId,
     KANEO_AGENT_TOKEN: agent.token,
     KANEO_BASE_URL: context.baseUrl,
     KANEO_TOKEN: agent.token,
