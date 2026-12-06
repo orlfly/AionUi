@@ -1,4 +1,5 @@
 import type { ConfigKey, ConfigKeyMap } from './configKeys';
+import { getAuthToken } from '@/common/adapter/httpBridge';
 
 type Subscriber = (value: unknown) => void;
 
@@ -21,12 +22,20 @@ function getBaseUrl(): string {
 async function fetchJson<T>(method: string, path: string, body?: unknown): Promise<T> {
   const url = `${getBaseUrl()}${path}`;
   const headers: Record<string, string> = {};
+  // Login with a Kaneo account enables backend auth; client settings are
+  // per-user, so the session token must accompany every read/write or the
+  // request is rejected and the cache silently stays empty.
+  const authToken = getAuthToken();
+  if (authToken) {
+    headers.Authorization = `Bearer ${authToken}`;
+  }
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
   const response = await fetch(url, {
     method,
     headers,
+    credentials: 'include',
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (!response.ok) {
