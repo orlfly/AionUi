@@ -47,3 +47,4 @@
 - [x] 5.5 Run the AionCore proxy and Kaneo callback tests.
 - [x] 5.6 Packaged smoke on Linux: open project settings, verify the GitHub unconfigured guidance, and connect/disconnect a disposable GitLab or Gitea instance if one is available.
 - [x] 5.7 Rebuild the Linux installer and record the artifact hash in the change notes.
+- [x] 5.8 Verify a real internal GitLab project, support private-network destinations for the managed runtime, and fix GitLab issue import state mapping.

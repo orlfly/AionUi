@@ -77,6 +77,8 @@ Forms keep `baseUrl`, `accessToken`, `repositoryOwner`, and `repositoryName` in 
 
 Alternative considered: store tokens in the renderer and reuse them for later actions. Rejected on security grounds; Kaneo already owns secure server-side storage.
 
+The managed local Kaneo runtime sets `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true` so enterprise GitLab and Gitea instances on private LAN addresses can be verified and used. External Kaneo deployments keep Kaneo's default SSRF protection.
+
 ### D5: Provider cards own independent request state
 
 Each card uses its own SWR key and mutation state. `useProjectIntegrations` fetches all three in parallel but exposes per-provider `data/error/loading/refresh`. Mutations call the AionCore route and mutate only that provider's cache. A 409 marks the card stale and requires refresh; a 502 keeps form values and offers retry.

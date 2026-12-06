@@ -8,6 +8,7 @@ vi.mock('@process/utils/initStorage', () => ({
 }));
 
 import {
+  buildBundledKaneoEnv,
   buildKaneoEnv,
   kaneoServiceManager,
   parseNetworkTarget,
@@ -104,6 +105,28 @@ describe('Kaneo service manager', () => {
     expect(withSecrets.PORT).toBe('4321');
     expect(withSecrets.DATABASE_URL).toBe('postgres://db/kaneo');
     expect(withSecrets.KANEO_ADMIN_PASSWORD).toBe('password');
+  });
+
+  it('allows private-network integration destinations for the bundled runtime', () => {
+    const env = buildBundledKaneoEnv({
+      baseEnv: { PATH: '/usr/bin' },
+      baseUrl: 'http://localhost:1337',
+      apiPort: 1337,
+      pgPort: 55432,
+      authSecret: 'secret',
+      agentTokenSecret: 'agent-secret',
+    });
+
+    expect(env).toMatchObject({
+      PATH: '/usr/bin',
+      NODE_ENV: 'production',
+      PORT: '1337',
+      DATABASE_URL: 'postgres://kaneo@127.0.0.1:55432/postgres',
+      AUTH_SECRET: 'secret',
+      KANEO_AGENT_TOKEN_SECRET: 'agent-secret',
+      KANEO_CLIENT_URL: 'http://localhost:1337',
+      KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS: 'true',
+    });
   });
 
   it('prefers a packaged runtime and reads its manifest', () => {

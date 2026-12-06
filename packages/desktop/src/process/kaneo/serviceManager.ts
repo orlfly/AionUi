@@ -150,6 +150,28 @@ export const buildKaneoEnv = (params: {
   ...(params.agentTokenSecret ? { KANEO_AGENT_TOKEN_SECRET: params.agentTokenSecret } : {}),
 });
 
+/** Assemble the environment for the bundled managed Kaneo runtime. */
+export const buildBundledKaneoEnv = (params: {
+  baseEnv: NodeJS.ProcessEnv;
+  baseUrl: string;
+  apiPort: number;
+  pgPort: number;
+  authSecret: string;
+  agentTokenSecret: string;
+}): NodeJS.ProcessEnv => ({
+  ...params.baseEnv,
+  NODE_ENV: 'production',
+  PORT: String(params.apiPort),
+  DATABASE_URL: `postgres://kaneo@127.0.0.1:${params.pgPort}/postgres`,
+  AUTH_SECRET: params.authSecret,
+  KANEO_AGENT_TOKEN_SECRET: params.agentTokenSecret,
+  KANEO_CLIENT_URL: params.baseUrl,
+  // The managed Kaneo runtime serves one local desktop user, and enterprise
+  // GitLab/Gitea instances commonly live on a private LAN. External Kaneo
+  // deployments keep Kaneo's default SSRF protection.
+  KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS: 'true',
+});
+
 export class KaneoServiceManager implements KaneoServiceProvider {
   private child: ChildProcess | null = null;
   private postgresDataDir: string | null = null;
@@ -471,15 +493,14 @@ export class KaneoServiceManager implements KaneoServiceProvider {
     const apiDir = join(runtimeDir, manifest.api.dir);
     const nodeBinary = join(runtimeDir, manifest.node.executable);
     const agentTokenSecret = this.ensureAgentTokenSecret();
-    const env = {
-      ...process.env,
-      NODE_ENV: 'production',
-      PORT: String(apiPort),
-      DATABASE_URL: `postgres://kaneo@127.0.0.1:${pgPort}/postgres`,
-      AUTH_SECRET: this.authSecret(),
-      KANEO_AGENT_TOKEN_SECRET: agentTokenSecret,
-      KANEO_CLIENT_URL: this.baseUrl(),
-    };
+    const env = buildBundledKaneoEnv({
+      baseEnv: process.env,
+      baseUrl: this.baseUrl(),
+      apiPort,
+      pgPort,
+      authSecret: this.authSecret(),
+      agentTokenSecret,
+    });
     this.appendLog(`[manager] starting bundled Kaneo API on ${this.baseUrl()} (postgres=${pgPort})`);
 
     let child: ChildProcess;

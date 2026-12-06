@@ -581,10 +581,11 @@ export function createGitLabClient(
       page: number,
       state: "open" | "closed" | "all",
     ): Promise<GitLabIssue[]> {
+      const gitlabState = state === "open" ? "opened" : state;
       const issues = await gitlabFetch<GitLabIssueRaw[]>(
         baseUrl,
         accessToken,
-        `${project(repositoryOwner, repositoryName)}/issues?state=${state}&page=${page}&per_page=100`,
+        `${project(repositoryOwner, repositoryName)}/issues?state=${gitlabState}&page=${page}&per_page=100`,
       );
       if (!issues) {
         throw new GitLabApiError(
