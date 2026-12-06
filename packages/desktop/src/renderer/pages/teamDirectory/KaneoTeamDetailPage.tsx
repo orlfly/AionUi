@@ -228,6 +228,9 @@ const KaneoTeamDetailPage: React.FC = () => {
                   <div className='mt-2px text-12px text-t-tertiary'>{agent.ownerName}</div>
                 </div>
                 <div className='flex shrink-0 items-center gap-8px'>
+                  {agent.isMine && agent.localAssistantId === localTeam?.leader_assistant_id ? (
+                    <Tag color='gold'>{t('team.create.teamLeader', { defaultValue: 'Team Leader' })}</Tag>
+                  ) : null}
                   {agent.isMine ? (
                     <Tag color='green'>{t('team.directory.detail.mine', { defaultValue: 'Mine' })}</Tag>
                   ) : null}

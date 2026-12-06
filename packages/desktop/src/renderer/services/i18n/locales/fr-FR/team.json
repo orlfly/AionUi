@@ -136,7 +136,9 @@
     "selectedMembersWithCount": "Membres sélectionnés {{count}} · ⚑ = Chef",
     "selectedMembersTitleWithCount": "Membres sélectionnés {{count}}",
     "leaderLegend": "= Chef",
-    "membersHelper": "Choisissez les membres et désignez un chef. Le même assistant peut être sélectionné plusieurs fois.",
+    "membersHelper": "Choisissez les membres et désignez un chef d'équipe. Chaque assistant ne peut rejoindre l'équipe qu'une seule fois.",
+    "materializeHint": "Ces assistants font déjà partie de l'équipe. Choisissez le chef d'équipe et l'espace de travail pour démarrer l'exécution locale.",
+    "materializeEmpty": "Cette équipe n'a pas encore de membre assistant local. Ajoutez-en un depuis la page de l'équipe.",
     "memberHint": "Aucun assistant adapté comme membre ? Après la création, laissez le chef créer des membres temporaires dans la discussion."
   },
   "removeAgent": {
@@ -158,7 +160,7 @@
   },
   "addMember": {
     "title": "Ajouter un membre",
-    "subtitle": "Le même assistant peut être ajouté plusieurs fois",
+    "subtitle": "Chaque assistant ne peut rejoindre une équipe qu'une seule fois.",
     "searchAssistants": "Rechercher des assistants...",
     "addFailed": "Échec de l'ajout du membre",
     "noSearchResults": "Aucun résultat trouvé",

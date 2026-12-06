@@ -136,7 +136,9 @@
     "selectedMembersWithCount": "Selected members {{count}} · ⚑ = Leader",
     "selectedMembersTitleWithCount": "Selected members {{count}}",
     "leaderLegend": "= Leader",
-    "membersHelper": "Choose team members and assign one Leader. The same assistant can be selected multiple times.",
+    "membersHelper": "Elige los miembros del equipo y designa un líder. Cada asistente solo puede unirse al equipo una vez.",
+    "materializeHint": "Estos asistentes ya pertenecen al equipo. Elige el líder del equipo y el espacio de trabajo para iniciar el entorno local.",
+    "materializeEmpty": "Este equipo aún no tiene ningún asistente local. Añade uno primero en la página del equipo.",
     "memberHint": "No suitable assistant as a member? After creation, let the Leader create temporary team members in chat."
   },
   "removeAgent": {
@@ -158,7 +160,7 @@
   },
   "addMember": {
     "title": "Add member",
-    "subtitle": "The same assistant can be added repeatedly",
+    "subtitle": "Cada asistente solo puede unirse a un equipo una vez.",
     "searchAssistants": "Search assistants...",
     "addFailed": "Failed to add member",
     "noSearchResults": "No results found",

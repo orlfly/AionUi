@@ -267,7 +267,7 @@ describe('TeamCreateModal', () => {
     expect(payload).not.toHaveProperty('assistants');
   });
 
-  it('selectedMembers_allows_duplicate_assistant_instances', async () => {
+  it('ignores_duplicate_assistant_selection', async () => {
     render(<TeamCreateModal visible onClose={vi.fn()} onCreated={vi.fn()} />);
 
     fireEvent.change(screen.getByPlaceholderText('Team name'), {
@@ -280,12 +280,71 @@ describe('TeamCreateModal', () => {
     await waitFor(() => expect(createTeamInvokeMock).toHaveBeenCalledTimes(1));
 
     const payload = createTeamInvokeMock.mock.calls[0][0];
-    expect(payload.agents).toHaveLength(2);
+    expect(payload.agents).toHaveLength(1);
+    expect(payload.agents.map((agent: { assistant_id?: string }) => agent.assistant_id)).toEqual(['bare-aionrs']);
+    expect(payload.agents.filter((agent: { role: string }) => agent.role === 'leader')).toHaveLength(1);
+  });
+
+  it('starts an existing team runtime from its assistant roster', async () => {
+    kaneoTeamAgentsMock.mockResolvedValue([
+      {
+        id: 'agent-1',
+        teamId: 'kaneo-team-1',
+        name: 'Aion CLI',
+        ownerUserId: 'user-1',
+        ownerName: 'Owner',
+        joinedAt: '2026-01-01T00:00:00Z',
+        isMine: true,
+        localAssistantId: 'bare-aionrs',
+      },
+      {
+        id: 'agent-2',
+        teamId: 'kaneo-team-1',
+        name: 'Remote Runner',
+        ownerUserId: 'user-1',
+        ownerName: 'Owner',
+        joinedAt: '2026-01-01T00:00:00Z',
+        isMine: true,
+        localAssistantId: 'remote-runner',
+      },
+      {
+        id: 'agent-3',
+        teamId: 'kaneo-team-1',
+        name: 'Remote teammate',
+        ownerUserId: 'user-2',
+        ownerName: 'Other owner',
+        joinedAt: '2026-01-01T00:00:00Z',
+        isMine: false,
+        localAssistantId: null,
+      },
+    ]);
+
+    render(
+      <TeamCreateModal
+        visible
+        kaneoTeam={{ id: 'kaneo-team-1', name: 'Existing Team' }}
+        onClose={vi.fn()}
+        onCreated={vi.fn()}
+      />
+    );
+
+    await waitFor(() => expect(screen.getAllByTestId(/team-create-member-draft-/)).toHaveLength(2));
+    expect(kaneoTeamAgentsMock).toHaveBeenCalledWith({ teamId: 'kaneo-team-1' });
+    expect(screen.getByText('Assistant members')).toBeInTheDocument();
+    expect(screen.queryAllByTestId(/team-create-member-remove-/)).toHaveLength(0);
+    expect(screen.getByTestId('team-create-name-input')).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: 'Current Leader' })).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start team runtime' }));
+
+    await waitFor(() => expect(createTeamInvokeMock).toHaveBeenCalledTimes(1));
+    const payload = createTeamInvokeMock.mock.calls[0][0];
     expect(payload.agents.map((agent: { assistant_id?: string }) => agent.assistant_id)).toEqual([
       'bare-aionrs',
-      'bare-aionrs',
+      'remote-runner',
     ]);
-    expect(payload.agents.filter((agent: { role: string }) => agent.role === 'leader')).toHaveLength(1);
+    expect(payload.agents.map((agent: { role: string }) => agent.role)).toEqual(['leader', 'teammate']);
+    expect(kaneoAddTeamAgentMock).not.toHaveBeenCalled();
   });
 
   it('first_selected_member_becomes_leader', async () => {
@@ -327,21 +386,20 @@ describe('TeamCreateModal', () => {
 
     fireEvent.click(screen.getByTestId('team-create-agent-option-bare-aionrs'));
     fireEvent.click(screen.getByTestId('team-create-agent-option-remote-runner'));
-    fireEvent.click(screen.getByTestId('team-create-agent-option-remote-runner'));
 
     const rows = screen.getAllByTestId(/team-create-member-draft-/);
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: 'Current Leader' })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: 'Set as Leader' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Set as Leader' })).toHaveLength(1);
     expect(within(rows[0]).getByRole('button', { name: 'Current Leader' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(rows[1]).getByRole('button', { name: 'Set as Leader' })).toHaveAttribute('aria-pressed', 'false');
 
-    fireEvent.click(within(rows[2]).getByRole('button', { name: 'Set as Leader' }));
+    fireEvent.click(within(rows[1]).getByRole('button', { name: 'Set as Leader' }));
 
     expect(screen.getAllByRole('button', { name: 'Current Leader' })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: 'Set as Leader' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Set as Leader' })).toHaveLength(1);
     expect(within(rows[0]).getByRole('button', { name: 'Set as Leader' })).toHaveAttribute('aria-pressed', 'false');
-    expect(within(rows[2]).getByRole('button', { name: 'Current Leader' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(rows[1]).getByRole('button', { name: 'Current Leader' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('removing_leader_promotes_first_remaining_member', async () => {

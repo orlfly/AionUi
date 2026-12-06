@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Message } from '@arco-design/web-react';
 import { useTranslation } from 'react-i18next';
 import type { TeamAssistant } from '@/common/types/team/teamTypes';
@@ -29,6 +29,15 @@ const TeamAddMemberPopover: React.FC<Props> = ({ children, disabled = false }) =
   // Leader 会话草稿：用于「告诉 Leader」预填提示词。Hook 必须无条件调用，
   // 未知 Leader 会话时传空串（不写入）。按 Leader 后端选 acp/aionrs 草稿。
   const leader = teamMembers.find((m) => m.role === 'leader');
+  const availableAssistants = useMemo(() => {
+    const memberAssistantIds = new Set(teamMembers.map((member) => member.assistant_id).filter(Boolean));
+    const seen = new Set<string>();
+    return assistants.filter((assistant) => {
+      if (memberAssistantIds.has(assistant.id) || seen.has(assistant.id)) return false;
+      seen.add(assistant.id);
+      return true;
+    });
+  }, [assistants, teamMembers]);
   const leaderConversationId = leader?.conversation_id ?? '';
   const acpDraft = useAcpDraft(leaderConversationId);
   const aionrsDraft = useAionrsDraft(leaderConversationId);
@@ -77,7 +86,7 @@ const TeamAddMemberPopover: React.FC<Props> = ({ children, disabled = false }) =
 
   return (
     <TeamAssistantPickerDropdown
-      assistants={assistants}
+      assistants={availableAssistants}
       onSelect={handleSelect}
       visible={visible}
       onVisibleChange={setVisible}
@@ -86,7 +95,7 @@ const TeamAddMemberPopover: React.FC<Props> = ({ children, disabled = false }) =
       testIdPrefix='team-add-member'
       panelTestId='team-add-member-panel'
       title={t('team.addMember.title', { defaultValue: 'Add member' })}
-      subtitle={t('team.addMember.subtitle', { defaultValue: 'The same assistant can be added repeatedly' })}
+      subtitle={t('team.addMember.subtitle', { defaultValue: 'Each assistant can join a team once.' })}
       guidanceFooter={
         leader?.slot_id ? (
           <div className='text-12px leading-18px text-t-tertiary'>

@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Button, Input, Message } from '@arco-design/web-react';
+import { Button, Input, Message, Spin } from '@arco-design/web-react';
 import type { RefInputType } from '@arco-design/web-react/es/Input/interface';
 import { Plus } from '@icon-park/react';
 import { useTranslation } from 'react-i18next';
@@ -40,19 +40,63 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
   const { user } = useAuth();
   const layout = useLayoutContext();
   const isMobile = layout?.isMobile ?? false;
-  const { assistants: allAssistants } = useTeamAssistantOptions(i18n?.language ?? 'en-US');
+  const { assistants: allAssistants, loading: assistantsLoading } = useTeamAssistantOptions(i18n?.language ?? 'en-US');
   const [name, setName] = useState('');
   const [selectedMembers, setSelectedMembers] = useState<TeamMemberDraft[]>([]);
   const [leaderSelectionId, setLeaderSelectionId] = useState<string | undefined>(undefined);
   const [workspace, setWorkspace] = useState('');
   const [loading, setLoading] = useState(false);
+  const [rosterLoading, setRosterLoading] = useState(false);
   // 窄屏专用：助手选择器以下拉列表形式，锚在“添加成员”按钮上按需唤出。
   const [assistantDropdownOpen, setAssistantDropdownOpen] = useState(false);
   const nameInputRef = useRef<RefInputType | null>(null);
+  const rosterLoadedRef = useRef<string | null>(null);
+  const assistantsRef = useRef(allAssistants);
+  assistantsRef.current = allAssistants;
+  const translateRef = useRef(t);
+  translateRef.current = t;
+  const kaneoTeamId = kaneoTeam?.id;
+  const kaneoTeamName = kaneoTeam?.name;
 
   React.useEffect(() => {
-    if (visible && kaneoTeam) setName(kaneoTeam.name);
-  }, [visible, kaneoTeam]);
+    if (!visible) {
+      rosterLoadedRef.current = null;
+      return;
+    }
+    if (!kaneoTeamId) return;
+    setName(kaneoTeamName ?? '');
+    if (assistantsLoading || rosterLoadedRef.current === kaneoTeamId) return;
+
+    rosterLoadedRef.current = kaneoTeamId;
+    let cancelled = false;
+    setRosterLoading(true);
+    kaneoProjectApi.teamAgents
+      .invoke({ teamId: kaneoTeamId })
+      .then((agents) => {
+        if (cancelled) return;
+        const drafts = agents
+          .filter((agent) => agent.isMine && agent.localAssistantId)
+          .map((agent) => {
+            const assistant = assistantsRef.current.find((item) => item.id === agent.localAssistantId);
+            return assistant ? { selectionId: `roster-${agent.id}-${assistant.id}`, assistant } : null;
+          })
+          .filter((draft): draft is TeamMemberDraft => Boolean(draft));
+        setSelectedMembers(drafts);
+        setLeaderSelectionId(drafts[0]?.selectionId);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        rosterLoadedRef.current = null;
+        Message.error(kaneoErrorMessage(error) || translateRef.current('team.create.error'));
+      })
+      .finally(() => {
+        if (!cancelled) setRosterLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, kaneoTeamId, kaneoTeamName, assistantsLoading]);
 
   const hasOneLeader = useMemo(
     () => Boolean(leaderSelectionId && selectedMembers.some((member) => member.selectionId === leaderSelectionId)),
@@ -65,10 +109,13 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
     setLeaderSelectionId(undefined);
     setWorkspace('');
     setAssistantDropdownOpen(false);
+    setRosterLoading(false);
+    rosterLoadedRef.current = null;
     onClose();
   };
 
   const handleSelectAssistant = (assistant: TeamAssistantOption) => {
+    if (selectedMembers.some((member) => member.assistant.id === assistant.id)) return;
     const draft = {
       selectionId: `${assistant.id}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
       assistant,
@@ -92,7 +139,13 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
       return;
     }
     if (selectedMembers.length === 0) {
-      Message.warning(t('team.create.selectAtLeastOneMember', { defaultValue: 'Select at least one team member' }));
+      Message.warning(
+        kaneoTeam
+          ? t('team.create.materializeEmpty', {
+              defaultValue: 'This team has no local assistant member yet. Add one on the team page first.',
+            })
+          : t('team.create.selectAtLeastOneMember', { defaultValue: 'Select at least one team member' })
+      );
       return;
     }
     if (!hasOneLeader) {
@@ -197,6 +250,7 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
           placeholder={t('team.create.namePlaceholder', { defaultValue: 'Team name' })}
           value={name}
           onChange={setName}
+          disabled={Boolean(kaneoTeam)}
           data-testid='team-create-name-input'
           className='!h-38px !rounded-8px !text-13px'
         />
@@ -299,6 +353,32 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
     </div>
   );
 
+  // 已有 Kaneo 团队启动本地运行时：成员来自团队 roster，这里只选 Leader 和工作空间。
+  // 成员增删统一在团队详情页完成，避免出现第二套“已选成员”与“助手成员”列表。
+  const materializeBody = (
+    <div
+      data-testid='team-materialize-layout'
+      className='flex min-h-0 flex-col px-20px pb-14px pt-12px'
+      style={{ height: 'min(46vh, 420px)', minHeight: 320 }}
+    >
+      <TeamMemberDraftList
+        members={selectedMembers}
+        leaderSelectionId={leaderSelectionId}
+        onLeaderChange={setLeaderSelectionId}
+        title={t('team.directory.detail.members', { defaultValue: 'Assistant members' })}
+        helper={null}
+        emptyTitle={t('team.create.materializeEmpty', {
+          defaultValue: 'This team has no local assistant member yet. Add one on the team page first.',
+        })}
+        emptyHint={null}
+        listBoxClassName='!max-h-[30vh]'
+      />
+      <div className='mt-14px shrink-0 border-t border-border-2 pt-14px'>{teamFields}</div>
+    </div>
+  );
+
+  const materializing = Boolean(kaneoTeam);
+
   return (
     <AionModal
       variant='standard'
@@ -317,11 +397,18 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
       // 窄屏改为单栏（自带内边距），标题区 / 按钮区 / 居中 / 最大高度均沿用 standard 统一规则。
       contentStyle={{ padding: 0, overflow: 'hidden' }}
       header={{
-        title: t('team.create.title', { defaultValue: 'New Team' }),
-        subtitle: t('team.create.subtitle', {
-          defaultValue:
-            'Let multiple AI assistants team up and collaborate. We suggest one team focuses on a single goal — create separate teams for different tasks.',
-        }),
+        title: materializing
+          ? t('team.directory.materialize', { defaultValue: 'Start team runtime' })
+          : t('team.create.title', { defaultValue: 'New Team' }),
+        subtitle: materializing
+          ? t('team.create.materializeHint', {
+              defaultValue:
+                'These assistants already belong to the team. Choose the Team Leader and workspace to start the local runtime.',
+            })
+          : t('team.create.subtitle', {
+              defaultValue:
+                'Let multiple AI assistants team up and collaborate. We suggest one team focuses on a single goal — create separate teams for different tasks.',
+            }),
         showClose: true,
       }}
       footer={{
@@ -337,13 +424,25 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
               disabled={!name.trim() || selectedMembers.length === 0 || !hasOneLeader}
               className='!h-38px min-w-100px !rounded-8px !px-18px !text-13px'
             >
-              {t('team.create.confirm', { defaultValue: 'Confirm Create' })}
+              {materializing
+                ? t('team.directory.materialize', { defaultValue: 'Start team runtime' })
+                : t('team.create.confirm', { defaultValue: 'Confirm Create' })}
             </Button>
           </div>
         ),
       }}
     >
-      {isMobile ? mobileBody : desktopBody}
+      {rosterLoading ? (
+        <div className='flex min-h-240px items-center justify-center'>
+          <Spin />
+        </div>
+      ) : materializing ? (
+        materializeBody
+      ) : isMobile ? (
+        mobileBody
+      ) : (
+        desktopBody
+      )}
     </AionModal>
   );
 };

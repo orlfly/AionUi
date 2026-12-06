@@ -12,6 +12,9 @@ const addAssistantMock = vi.fn();
 const switchTabMock = vi.fn();
 const resolveDefaultTeamAgentModelMock = vi.fn();
 const messageErrorMock = vi.fn();
+const teamMembersFixture = vi.hoisted(() => ({
+  members: [] as Array<Record<string, unknown>>,
+}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -68,16 +71,7 @@ vi.mock('@/renderer/pages/team/hooks/TeamTabsContext', () => ({
   useTeamTabs: () => ({
     addAssistant: addAssistantMock,
     switchTab: switchTabMock,
-    assistants: [
-      {
-        slot_id: 'leader-slot',
-        conversation_id: 'leader-conv',
-        role: 'leader',
-        assistant_backend: 'claude',
-        assistant_name: 'Leader',
-        status: 'idle',
-      },
-    ],
+    assistants: teamMembersFixture.members,
   }),
 }));
 
@@ -95,9 +89,19 @@ describe('TeamAddMemberPopover', () => {
     resolveDefaultTeamAgentModelMock.mockReset();
     resolveDefaultTeamAgentModelMock.mockResolvedValue('claude-sonnet-4');
     addAssistantMock.mockResolvedValue({ slot_id: 'slot-new' });
+    teamMembersFixture.members = [
+      {
+        slot_id: 'leader-slot',
+        conversation_id: 'leader-conv',
+        role: 'leader',
+        assistant_backend: 'claude',
+        assistant_name: 'Leader',
+        status: 'idle',
+      },
+    ];
   });
 
-  it('does not mark duplicate assistants already in team or disable selectable unchecked rows', () => {
+  it('deduplicates assistant options and keeps selectable rows enabled', () => {
     render(
       <TeamAddMemberPopover>
         <button type='button'>add</button>
@@ -105,11 +109,34 @@ describe('TeamAddMemberPopover', () => {
     );
 
     expect(screen.queryByText(/already/i)).not.toBeInTheDocument();
-    expect(screen.getAllByTestId('team-add-member-option-writer')).toHaveLength(2);
+    expect(screen.getAllByTestId('team-add-member-option-writer')).toHaveLength(1);
     expect(screen.getAllByTestId('team-add-member-option-writer')[0]).not.toBeDisabled();
-    expect(screen.getAllByTestId('team-add-member-option-writer')[1]).not.toBeDisabled();
     expect(screen.getByTestId('team-add-member-option-unchecked')).not.toBeDisabled();
     expect(screen.queryByText('blocked')).not.toBeInTheDocument();
+  });
+
+  it('hides assistants that already belong to the team', () => {
+    teamMembersFixture.members = [
+      ...teamMembersFixture.members,
+      {
+        slot_id: 'writer-slot',
+        conversation_id: 'writer-conv',
+        role: 'teammate',
+        assistant_backend: 'claude',
+        assistant_name: 'Writer',
+        assistant_id: 'writer',
+        status: 'idle',
+      },
+    ];
+
+    render(
+      <TeamAddMemberPopover>
+        <button type='button'>add</button>
+      </TeamAddMemberPopover>
+    );
+
+    expect(screen.queryByTestId('team-add-member-option-writer')).not.toBeInTheDocument();
+    expect(screen.getByTestId('team-add-member-option-unchecked')).toBeInTheDocument();
   });
 
   it('renders the shared right-aligned dropdown picker with a header title + subtitle', () => {
@@ -134,7 +161,7 @@ describe('TeamAddMemberPopover', () => {
     const header = screen.getByTestId('team-add-member-panel-header');
     expect(header).toBeInTheDocument();
     expect(header).toHaveTextContent('Add member');
-    expect(header).toHaveTextContent('The same assistant can be added repeatedly');
+    expect(header).toHaveTextContent('Each assistant can join a team once.');
     expect(screen.queryByTestId('team-add-member-footer')).not.toBeInTheDocument();
   });
 
@@ -227,7 +254,7 @@ describe('TeamAddMemberPopover', () => {
     fireEvent.click(screen.getAllByTestId('team-add-member-option-writer')[0]);
 
     await waitFor(() => expect(messageErrorMock).toHaveBeenCalled());
-    expect(screen.getAllByTestId('team-add-member-option-writer')).toHaveLength(2);
+    expect(screen.getAllByTestId('team-add-member-option-writer')).toHaveLength(1);
     expect(switchTabMock).not.toHaveBeenCalled();
   });
 

@@ -13,7 +13,15 @@ type Props = {
   members: TeamMemberDraft[];
   leaderSelectionId?: string;
   onLeaderChange: (selectionId: string) => void;
-  onRemove: (selectionId: string) => void;
+  onRemove?: (selectionId: string) => void;
+  /** Replace the default "Selected members" heading. */
+  title?: string;
+  /** Replace the default create-mode helper copy. Pass null to hide it. */
+  helper?: string | null;
+  /** Replace the empty-state title. */
+  emptyTitle?: string;
+  /** Replace the empty-state hint. Pass null to hide it. */
+  emptyHint?: string | null;
   /**
    * 可选的标题行操作区，渲染在“已选成员 N”标题右侧、替换默认的 Leader 图例。
    * 窄屏用它承载“添加成员”按钮，避免另起一行重复渲染标题。
@@ -32,6 +40,10 @@ const TeamMemberDraftList: React.FC<Props> = ({
   leaderSelectionId,
   onLeaderChange,
   onRemove,
+  title,
+  helper,
+  emptyTitle,
+  emptyHint,
   headerAction,
   listBoxClassName,
 }) => {
@@ -43,10 +55,11 @@ const TeamMemberDraftList: React.FC<Props> = ({
     <div className='flex min-h-0 flex-1 flex-col'>
       <div className='mb-4px flex items-center justify-between gap-8px'>
         <span className='text-15px font-600 leading-22px text-t-secondary'>
-          {t('team.create.selectedMembersTitleWithCount', {
-            count: members.length,
-            defaultValue: `Selected members ${members.length}`,
-          })}
+          {title ??
+            t('team.create.selectedMembersTitleWithCount', {
+              count: members.length,
+              defaultValue: `Selected members ${members.length}`,
+            })}
         </span>
         {headerAction ?? (
           <span className='flex items-center gap-4px text-12px leading-18px text-t-tertiary'>
@@ -55,11 +68,14 @@ const TeamMemberDraftList: React.FC<Props> = ({
           </span>
         )}
       </div>
-      <p className='m-0 mb-12px text-12px leading-18px text-t-tertiary'>
-        {t('team.create.membersHelper', {
-          defaultValue: 'Choose team members and assign one Leader. The same assistant can be selected multiple times.',
-        })}
-      </p>
+      {helper === null ? null : (
+        <p className='m-0 mb-12px text-12px leading-18px text-t-tertiary'>
+          {helper ??
+            t('team.create.membersHelper', {
+              defaultValue: 'Choose team members and assign one Team Leader. Each assistant can join the team once.',
+            })}
+        </p>
+      )}
       <div
         data-testid='team-create-member-list-box'
         className={`min-h-120px flex-1 overflow-y-auto rounded-8px bg-fill-1 ${hasMembers ? 'flex flex-col gap-6px p-8px' : 'flex items-center justify-center px-14px py-12px'} ${listBoxClassName ?? ''}`}
@@ -67,16 +83,20 @@ const TeamMemberDraftList: React.FC<Props> = ({
         {!hasMembers ? (
           <div className='flex max-w-260px flex-col items-center gap-6px text-center'>
             <span className='text-13px font-500 leading-20px text-t-secondary'>
-              {t('team.create.selectAtLeastOneMember', {
-                defaultValue: 'Select at least one assistant as the Team Leader.',
-              })}
+              {emptyTitle ??
+                t('team.create.selectAtLeastOneMember', {
+                  defaultValue: 'Select at least one assistant as the Team Leader.',
+                })}
             </span>
-            <span className='text-12px leading-18px text-t-tertiary'>
-              {t('team.create.memberHint', {
-                defaultValue:
-                  'No suitable assistant as a member? After creation, let the Leader create temporary team members in chat.',
-              })}
-            </span>
+            {emptyHint === null ? null : (
+              <span className='text-12px leading-18px text-t-tertiary'>
+                {emptyHint ??
+                  t('team.create.memberHint', {
+                    defaultValue:
+                      'No suitable assistant as a member? After creation, let the Leader create temporary team members in chat.',
+                  })}
+              </span>
+            )}
           </div>
         ) : (
           members.map((member) => {
@@ -111,13 +131,15 @@ const TeamMemberDraftList: React.FC<Props> = ({
                     aria-pressed={isLeader}
                     data-leader-state={isLeader ? 'active' : 'inactive'}
                   />
-                  <Button
-                    type='text'
-                    icon={<CloseSmall theme='outline' size='16' />}
-                    className='!h-24px !w-24px !min-w-24px !p-0 text-t-tertiary'
-                    onClick={() => onRemove(member.selectionId)}
-                    data-testid={`team-create-member-remove-${member.selectionId}`}
-                  />
+                  {onRemove ? (
+                    <Button
+                      type='text'
+                      icon={<CloseSmall theme='outline' size='16' />}
+                      className='!h-24px !w-24px !min-w-24px !p-0 text-t-tertiary'
+                      onClick={() => onRemove(member.selectionId)}
+                      data-testid={`team-create-member-remove-${member.selectionId}`}
+                    />
+                  ) : null}
                 </div>
               </div>
             );

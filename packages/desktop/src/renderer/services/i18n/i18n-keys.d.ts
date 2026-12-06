@@ -3267,6 +3267,8 @@ export type I18nKey =
   | 'team.create.leaderDesc'
   | 'team.create.leaderLegend'
   | 'team.create.leaderRequired'
+  | 'team.create.materializeEmpty'
+  | 'team.create.materializeHint'
   | 'team.create.memberHint'
   | 'team.create.membersHelper'
   | 'team.create.nameLabel'

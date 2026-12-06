@@ -100,6 +100,8 @@ Kaneo remains the only team directory. AionCore `/api/teams` continues to own lo
 
 The renderer drives management through the Kaneo proxy endpoints, then calls the local runtime endpoint to materialize or update. Only the owner can materialize a runtime; member teams render a read-only roster/project page with no chat controls. Slots are created only for the owner's local assistants. Remote agents appear in the roster with their owner and are excluded from leader selection, warmup, send, attach, and run APIs.
 
+Team membership is unique per assistant. The runtime materialization dialog derives its member list from the Kaneo roster and only asks for the Team Leader and workspace, so it is not a second membership editor. Assistant add/remove actions live on the team page and sync to Kaneo before the local runtime.
+
 This avoids adding a Kaneo client dependency to `aionui-team`, keeps the Rust runtime unchanged except for the id contract and ownership verification, and keeps the UI's team list from drifting because the Kaneo list is authoritative.
 
 **Alternatives considered:**

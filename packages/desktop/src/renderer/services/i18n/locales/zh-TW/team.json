@@ -136,7 +136,9 @@
     "selectedMembersWithCount": "已選成員 {{count}} · ⚑ = Leader",
     "selectedMembersTitleWithCount": "已選成員 {{count}}",
     "leaderLegend": "= Leader",
-    "membersHelper": "選擇團隊成員並指定一個 Leader。同一個助手可被多次選擇。",
+    "membersHelper": "選擇團隊成員並指定一個團隊負責人。每個助手只能加入團隊一次。",
+    "materializeHint": "這些助手已經是團隊成員。請選擇團隊負責人和工作空間，然後啟動本地執行環境。",
+    "materializeEmpty": "該團隊還沒有本地助手成員。請先在團隊頁面新增助手。",
     "memberHint": "沒有合適的助手當隊員？建立後可讓 Leader 在對話中建立臨時隊員。"
   },
   "removeAgent": {
@@ -158,7 +160,7 @@
   },
   "addMember": {
     "title": "新增成員",
-    "subtitle": "同一助手可被反覆新增",
+    "subtitle": "每個助手在同一團隊中只能加入一次。",
     "searchAssistants": "搜尋助手...",
     "addFailed": "新增成員失敗",
     "noSearchResults": "未找到結果",

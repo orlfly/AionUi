@@ -129,3 +129,26 @@ still went out without the AionCore session token.
 - Verified with the packaged runtime: staging upload with the session token returns 200, the
   import endpoint installs `kaneo-claim-task`, `/api/skills` lists it as a custom skill, and a
   newly created Coding Agent instance shows all six role skills selected in its editor.
+
+## Team membership UI follow-up
+
+The team creation dialog and the team page previously exposed two membership surfaces. The
+runtime start dialog asked users to select members again even though the team already had
+assistant members, and the add-member picker still offered assistants that were already on
+the roster.
+
+- Team membership is now unique per assistant. Selecting the same assistant twice in the
+  creation dialog is ignored, and the add-member picker hides assistants already in the team.
+- Starting an existing team runtime loads the Kaneo roster into an `Assistant members` list.
+  The dialog only asks for the Team Leader and workspace. Members are added or removed on the
+  team page, which syncs to Kaneo before updating the local runtime.
+- The team detail page marks the local runtime leader with a `Team Leader` tag.
+- Copy in all locales now states that each assistant can join a team once.
+- Verified with `teamCreateModal.dom.test.tsx` and `TeamAddMemberPopover.dom.test.tsx` (24
+  tests), plus the full Vitest suite (558 files / 5,263 tests passed, 10 skipped).
+
+Linux package rebuilt with this fix:
+
+- `out/AionUi-2.2.2-linux-amd64.deb`
+- SHA256 `23267f5f39139ac17e2e7213a311933f42cf308d82fac88f8ed2bc9b90db5611`
+- 343,823,612 bytes
