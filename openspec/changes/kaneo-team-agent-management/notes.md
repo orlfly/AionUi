@@ -152,6 +152,19 @@ the roster.
   opening the runtime is an explicit action on that page, so roster management and runtime
   controls live in one place.
 
+## Team project-task MCP
+
+Assistant chat already received the project-scoped Kaneo MCP server from the Guid send
+path, but AionCore created team member conversations on its own, so team chat members had
+no Kaneo task tools. Team creation and later add-member now resolve each selected
+assistant's Kaneo context in the renderer, mint the same session MCP server, and pass it in
+the per-agent `session_mcp_servers` field. AionCore merges those servers into the member's
+normal MCP selection before the conversation is created, so every team member can list,
+claim, create, and update tasks in its bound Kaneo project.
+
+The server is best-effort: a missing Kaneo context or a failed token mint leaves the
+member's regular MCP set untouched instead of blocking team creation.
+
 Linux package rebuilt with this fix:
 
 - `out/AionUi-2.2.2-linux-amd64.deb`

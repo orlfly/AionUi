@@ -14,6 +14,7 @@ import type {
   TTeam,
   WorkspaceMode,
 } from '../types/team/teamTypes';
+import type { ISessionMcpServer } from '../config/storage';
 
 // ── Parameter types for team API calls ─────────────────────────────────
 
@@ -22,7 +23,12 @@ import type {
  * runtime backend / conversation type are derived server-side from the
  * assistant, so callers only supply assistant identity, role, and model.
  */
-export type TeamAssistantInput = Pick<TeamAssistant, 'role' | 'assistant_name' | 'assistant_id' | 'model'>;
+export type TeamAssistantInput = Pick<TeamAssistant, 'role' | 'assistant_name' | 'assistant_id' | 'model'> & {
+  /** Builtin session MCP servers resolved for this member (e.g. Kaneo tasks). */
+  session_mcp_servers?: ISessionMcpServer[];
+  /** Non-builtin MCP row ids resolved for this member. */
+  mcp_server_ids?: string[];
+};
 
 export type ICreateTeamParams = {
   user_id: string;
@@ -167,5 +173,7 @@ export function toBackendAssistant(a: TeamAssistantInput): Record<string, unknow
     role: a.role === 'leader' ? 'lead' : a.role,
     model: a.model || 'default',
     assistant_id: a.assistant_id,
+    ...(a.session_mcp_servers?.length ? { session_mcp_servers: a.session_mcp_servers } : {}),
+    ...(a.mcp_server_ids?.length ? { mcp_server_ids: a.mcp_server_ids } : {}),
   };
 }

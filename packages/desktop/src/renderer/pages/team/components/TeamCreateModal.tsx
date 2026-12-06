@@ -11,6 +11,8 @@ import { useLayoutContext } from '@/renderer/hooks/context/LayoutContext';
 import AionModal from '@renderer/components/base/AionModal';
 import { WorkspaceFolderSelect } from '@renderer/components/workspace';
 import { getConversationCreateErrorMessage } from '@renderer/pages/conversation/utils/conversationCreateError';
+import { toSessionMcpServer } from '@renderer/hooks/mcp/catalog';
+import { buildKaneoMcpServerForAssistant } from '@renderer/services/kaneo/kaneoSync';
 import { kaneoProjectApi, kaneoErrorMessage } from '@renderer/services/kaneoProject/api';
 import { useTeamAssistantOptions } from '../hooks/useTeamAssistantOptions';
 import type { TeamAssistantOption } from './assistantSelectUtils';
@@ -171,12 +173,22 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
         })
       );
       const modelBySelectionId = new Map(resolvedModels);
-      const agents: TeamAssistantInput[] = selectedMembers.map((member) => ({
-        role: member.selectionId === leaderSelectionId ? 'leader' : 'teammate',
-        assistant_name: member.assistant.name,
-        assistant_id: member.assistant.id,
-        model: modelBySelectionId.get(member.selectionId),
-      }));
+      const resolvedTaskMcp = await Promise.all(
+        selectedMembers.map(
+          async (member) => [member.selectionId, await buildKaneoMcpServerForAssistant(member.assistant.id)] as const
+        )
+      );
+      const taskMcpBySelectionId = new Map(resolvedTaskMcp);
+      const agents: TeamAssistantInput[] = selectedMembers.map((member) => {
+        const taskMcp = taskMcpBySelectionId.get(member.selectionId);
+        return {
+          role: member.selectionId === leaderSelectionId ? 'leader' : 'teammate',
+          assistant_name: member.assistant.name,
+          assistant_id: member.assistant.id,
+          model: modelBySelectionId.get(member.selectionId),
+          ...(taskMcp ? { session_mcp_servers: [toSessionMcpServer(taskMcp)] } : {}),
+        };
+      });
 
       // Kaneo is the authoritative team directory: create the team first and
       // register every selected assistant on its roster, then materialize the

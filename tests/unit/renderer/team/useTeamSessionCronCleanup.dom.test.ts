@@ -11,9 +11,11 @@ const {
   makeTeamEventChannel,
   eventChannel,
   kaneoTeamAgentsMock,
+  kaneoAddTeamAgentMock,
   kaneoRemoveTeamAgentMock,
   kaneoRenameTeamAgentMock,
   messageWarningMock,
+  buildKaneoMcpServerForAssistantMock,
 } = vi.hoisted(() => {
   const handlers: Record<string, unknown> = {};
   const makeChannel = (name: string) => ({
@@ -29,15 +31,18 @@ const {
     makeTeamEventChannel: makeChannel,
     eventChannel: makeChannel('shared'),
     kaneoTeamAgentsMock: vi.fn(),
+    kaneoAddTeamAgentMock: vi.fn(),
     kaneoRemoveTeamAgentMock: vi.fn(),
     kaneoRenameTeamAgentMock: vi.fn(),
     messageWarningMock: vi.fn(),
+    buildKaneoMcpServerForAssistantMock: vi.fn(),
   };
 });
 
 vi.mock('@/renderer/services/kaneoProject/api', () => ({
   kaneoProjectApi: {
     teamAgents: { invoke: (...args: unknown[]) => kaneoTeamAgentsMock(...args) },
+    addTeamAgent: { invoke: (...args: unknown[]) => kaneoAddTeamAgentMock(...args) },
     removeTeamAgent: { invoke: (...args: unknown[]) => kaneoRemoveTeamAgentMock(...args) },
     renameTeamAgent: { invoke: (...args: unknown[]) => kaneoRenameTeamAgentMock(...args) },
   },
@@ -68,6 +73,7 @@ vi.mock('@/common', () => ({
     team: {
       get: { invoke: vi.fn() },
       addAgent: { invoke: vi.fn() },
+      addAgentWithMcp: { invoke: vi.fn() },
       renameAgent: { invoke: vi.fn() },
       removeAgent: { invoke: vi.fn() },
       agentStatusChanged: eventChannel,
@@ -86,6 +92,10 @@ vi.mock('@/renderer/pages/conversation/utils/conversationCache', () => ({
   getConversationOrNull: (...args: unknown[]) => getConversationOrNullMock(...args),
 }));
 
+vi.mock('@/renderer/services/kaneo/kaneoSync', () => ({
+  buildKaneoMcpServerForAssistant: (...args: unknown[]) => buildKaneoMcpServerForAssistantMock(...args),
+}));
+
 import { ipcBridge } from '@/common';
 
 describe('useTeamSession cron cleanup', () => {
@@ -98,9 +108,13 @@ describe('useTeamSession cron cleanup', () => {
     vi.mocked(ipcBridge.team.removeAgent.invoke).mockResolvedValue(undefined);
     vi.mocked(ipcBridge.cron.removeJob.invoke).mockResolvedValue(undefined);
     kaneoTeamAgentsMock.mockReset().mockResolvedValue([]);
+    kaneoAddTeamAgentMock.mockReset().mockResolvedValue({});
     kaneoRemoveTeamAgentMock.mockReset().mockResolvedValue(undefined);
     kaneoRenameTeamAgentMock.mockReset().mockResolvedValue(undefined);
     messageWarningMock.mockReset();
+    buildKaneoMcpServerForAssistantMock.mockReset().mockResolvedValue(null);
+    vi.mocked(ipcBridge.team.addAgent.invoke).mockResolvedValue({} as never);
+    vi.mocked(ipcBridge.team.addAgentWithMcp.invoke).mockResolvedValue({} as never);
   });
 
   it('removes a member cron job before removing the member through the session hook', async () => {
@@ -210,6 +224,75 @@ describe('useTeamSession cron cleanup', () => {
       new_name: 'Renamed',
     });
     expect(messageWarningMock).toHaveBeenCalledWith('team.renameSyncFailed');
+  });
+
+  it('adds a member through the MCP-aware endpoint when a task server is available', async () => {
+    buildKaneoMcpServerForAssistantMock.mockResolvedValue({
+      id: 'builtin-kaneo',
+      name: 'kaneo',
+      transport: {
+        type: 'stdio',
+        command: '/runtime/node',
+        args: ['/runtime/kaneo-mcp.js'],
+        env: { KANEO_BASE_URL: 'http://127.0.0.1:1337' },
+      },
+    });
+    const withAssistant = team();
+    withAssistant.assistants[0].assistant_id = 'asst-1';
+    const { result } = renderHook(() => useTeamSession(withAssistant));
+
+    await act(async () => {
+      await result.current.addAssistant({
+        role: 'teammate',
+        assistant_name: 'Member',
+        assistant_id: 'asst-1',
+        model: 'claude',
+      });
+    });
+
+    expect(ipcBridge.team.addAgentWithMcp.invoke).toHaveBeenCalledWith({
+      team_id: 'team-1',
+      assistant: {
+        role: 'teammate',
+        assistant_name: 'Member',
+        assistant_id: 'asst-1',
+        model: 'claude',
+        session_mcp_servers: [
+          {
+            id: 'builtin-kaneo',
+            name: 'kaneo',
+            transport: {
+              type: 'stdio',
+              command: '/runtime/node',
+              args: ['/runtime/kaneo-mcp.js'],
+              env: { KANEO_BASE_URL: 'http://127.0.0.1:1337' },
+            },
+          },
+        ],
+      },
+    });
+    expect(ipcBridge.team.addAgent.invoke).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the regular add endpoint when no task server is available', async () => {
+    const withAssistant = team();
+    withAssistant.assistants[0].assistant_id = 'asst-1';
+    const { result } = renderHook(() => useTeamSession(withAssistant));
+
+    await act(async () => {
+      await result.current.addAssistant({
+        role: 'teammate',
+        assistant_name: 'Member',
+        assistant_id: 'asst-1',
+        model: 'claude',
+      });
+    });
+
+    expect(ipcBridge.team.addAgent.invoke).toHaveBeenCalledWith({
+      team_id: 'team-1',
+      assistant: { role: 'teammate', assistant_name: 'Member', assistant_id: 'asst-1', model: 'claude' },
+    });
+    expect(ipcBridge.team.addAgentWithMcp.invoke).not.toHaveBeenCalled();
   });
 });
 

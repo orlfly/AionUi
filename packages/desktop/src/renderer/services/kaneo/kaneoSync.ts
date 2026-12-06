@@ -138,6 +138,27 @@ export async function buildKaneoMcpServer(context: KaneoContext): Promise<IMcpSe
   };
 }
 
+/**
+ * Build the project-scoped Kaneo task MCP server for a Kaneo-bound assistant.
+ *
+ * Team members are created by AionCore rather than the Guid send path, so the
+ * renderer must resolve this server up front and pass it in the team request.
+ * Missing context or a failed token mint is non-fatal: the member simply keeps
+ * the assistant's regular MCP set, and a later re-add can retry.
+ */
+export async function buildKaneoMcpServerForAssistant(assistantId?: string | null): Promise<IMcpServer | null> {
+  const id = assistantId?.trim();
+  if (!id) return null;
+  const context = getKaneoContexts().find((candidate) => candidate.assistantId === id && candidate.projectId);
+  if (!context) return null;
+  try {
+    return await buildKaneoMcpServer(context);
+  } catch (error) {
+    console.warn('[kaneo] failed to prepare team task MCP server', error);
+    return null;
+  }
+}
+
 // ── Project environment segment (rendered from the manifest) ────────────────
 
 export const KANEO_ENV_SEGMENT_START = '<!-- kaneo-project-environment -->';

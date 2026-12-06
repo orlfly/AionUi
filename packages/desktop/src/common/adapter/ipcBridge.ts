@@ -2334,6 +2334,13 @@ export const team = {
     ),
     fromBackendAssistant
   ),
+  addAgentWithMcp: withResponseMap(
+    httpPost<TeamAssistant, IAddTeamAssistantParams>(
+      (p) => `/api/teams/${p.team_id}/agents/with-mcp`,
+      (p) => toBackendAssistant(p.assistant)
+    ),
+    fromBackendAssistant
+  ),
   removeAgent: httpDelete<void, { team_id: string; slot_id: string }>(
     (p) => `/api/teams/${p.team_id}/agents/${p.slot_id}`
   ),

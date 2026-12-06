@@ -15,6 +15,7 @@ const messageErrorMock = vi.fn();
 const kaneoCreateTeamMock = vi.fn();
 const kaneoAddTeamAgentMock = vi.fn();
 const kaneoTeamAgentsMock = vi.fn();
+const buildKaneoMcpServerForAssistantMock = vi.fn();
 
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
@@ -117,6 +118,10 @@ vi.mock('@renderer/services/kaneoProject/api', () => ({
   kaneoErrorMessage: (error: unknown) => String(error),
 }));
 
+vi.mock('@renderer/services/kaneo/kaneoSync', () => ({
+  buildKaneoMcpServerForAssistant: (...args: unknown[]) => buildKaneoMcpServerForAssistantMock(...args),
+}));
+
 vi.mock('@renderer/pages/team/components/teamCreateModelResolver', () => ({
   resolveDefaultTeamAgentModel: (...args: unknown[]) => resolveDefaultTeamAgentModelMock(...args),
 }));
@@ -143,6 +148,8 @@ describe('TeamCreateModal', () => {
     kaneoAddTeamAgentMock.mockResolvedValue({});
     kaneoTeamAgentsMock.mockReset();
     kaneoTeamAgentsMock.mockResolvedValue([]);
+    buildKaneoMcpServerForAssistantMock.mockReset();
+    buildKaneoMcpServerForAssistantMock.mockResolvedValue(null);
     resolveDefaultTeamAgentModelMock.mockReset();
     resolveDefaultTeamAgentModelMock.mockResolvedValue(undefined);
     messageErrorMock.mockReset();
@@ -265,6 +272,44 @@ describe('TeamCreateModal', () => {
     expect(payload.agents[0]).not.toHaveProperty('agent_name');
     expect(payload.agents[0]).not.toHaveProperty('agent_type');
     expect(payload).not.toHaveProperty('assistants');
+    expect(payload.agents[0]).not.toHaveProperty('session_mcp_servers');
+  });
+
+  it('passes the project-scoped Kaneo task MCP server to team members', async () => {
+    buildKaneoMcpServerForAssistantMock.mockResolvedValue({
+      id: 'builtin-kaneo',
+      name: 'kaneo',
+      transport: {
+        type: 'stdio',
+        command: '/runtime/node',
+        args: ['/runtime/kaneo-mcp.js'],
+        env: { KANEO_BASE_URL: 'http://127.0.0.1:1337', KANEO_AGENT_TOKEN: 'token' },
+      },
+    });
+    render(<TeamCreateModal visible onClose={vi.fn()} onCreated={vi.fn()} />);
+
+    fireEvent.change(screen.getByPlaceholderText('Team name'), {
+      target: { value: 'Task Team' },
+    });
+    fireEvent.click(screen.getByTestId('team-create-agent-option-bare-aionrs'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Create' }));
+
+    await waitFor(() => expect(createTeamInvokeMock).toHaveBeenCalledTimes(1));
+
+    expect(buildKaneoMcpServerForAssistantMock).toHaveBeenCalledWith('bare-aionrs');
+    const payload = createTeamInvokeMock.mock.calls[0][0];
+    expect(payload.agents[0].session_mcp_servers).toEqual([
+      {
+        id: 'builtin-kaneo',
+        name: 'kaneo',
+        transport: {
+          type: 'stdio',
+          command: '/runtime/node',
+          args: ['/runtime/kaneo-mcp.js'],
+          env: { KANEO_BASE_URL: 'http://127.0.0.1:1337', KANEO_AGENT_TOKEN: 'token' },
+        },
+      },
+    ]);
   });
 
   it('ignores_duplicate_assistant_selection', async () => {

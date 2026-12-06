@@ -21,6 +21,8 @@ import { useCallback, useEffect, useState } from 'react';
 import useSWR from 'swr';
 import { revalidateAcpConfigOptions } from '@/renderer/hooks/agent/useAcpConfigOptions';
 import { getConversationOrNull } from '@/renderer/pages/conversation/utils/conversationCache';
+import { toSessionMcpServer } from '@/renderer/hooks/mcp/catalog';
+import { buildKaneoMcpServerForAssistant } from '@/renderer/services/kaneo/kaneoSync';
 import { removeTeamAssistantWithCronCleanup } from '../utils/removeTeamAssistantWithCronCleanup';
 import { kaneoProjectApi } from '@renderer/services/kaneoProject/api';
 import {
@@ -138,7 +140,14 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
         assistantId: assistant.assistant_id,
         assistantName: assistant.assistant_name,
       });
-      const created = await ipcBridge.team.addAgent.invoke({ team_id: team.id, assistant });
+      const taskMcp = await buildKaneoMcpServerForAssistant(assistant.assistant_id);
+      const payload = {
+        ...assistant,
+        ...(taskMcp ? { session_mcp_servers: [toSessionMcpServer(taskMcp)] } : {}),
+      };
+      const created = taskMcp
+        ? await ipcBridge.team.addAgentWithMcp.invoke({ team_id: team.id, assistant: payload })
+        : await ipcBridge.team.addAgent.invoke({ team_id: team.id, assistant: payload });
       await mutateTeam();
       return created;
     },
