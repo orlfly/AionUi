@@ -170,3 +170,37 @@ Linux package rebuilt with this fix:
 - `out/AionUi-2.2.2-linux-amd64.deb`
 - SHA256 `6612367fcc900f575c72fcff5b09328e5bb88c86b86e65f3a459f36d464f028e`
 - 343,822,576 bytes
+
+## Assistant and team chat task collaboration
+
+End-to-end verification exposed three gaps that unit tests did not cover:
+
+1. **Client settings were unauthenticated.** After Kaneo-account login, `configService`
+   read and wrote `/api/settings/client` without the AionCore bearer token, so the
+   per-user settings map looked empty and Kaneo contexts were invisible. It now sends the
+   same token as the HTTP bridge.
+2. **Agent tokens were bound to the wrong user id.** AionCore minted the JWT `sub` from the
+   AionCore user id, while Kaneo validates `sub` against its own `user` table. The broker
+   now reads `kaneo_sessions.kaneo_user_id` and uses that for `sub`, keeping refresh rows
+   keyed by the AionCore user.
+3. **Jcode has no MCP transport.** Its ACP handshake advertises no MCP support, so a
+   session MCP server alone left assistant and team member conversations without task
+   tools. The renderer now puts the minted base URL, project id, agent token, and refresh
+   pair in the snapshot stdio env, and AionCore projects them into the agent process under
+   `KANEO_API_URL`, `KANEO_API_KEY`, `KANEO_PROJECT_ID`, `KANEO_AGENT_TOKEN`, and the
+   refresh pair. It also replaces inherited values, so a stale launcher key cannot win.
+
+Verified in the packaged app with Coder01 (Jcode backend):
+
+- Assistant chat: `列出当前项目的任务` returned the single task in the bound project
+  (`Smoke: list and claim by assistant`, `to-do`, medium).
+- Team chat: a one-member team runtime created for Coder01 answered the same prompt with
+  the same task list through the team leader conversation.
+
+Final Linux package:
+
+- `out/AionUi-2.2.2-linux-amd64.deb`
+- SHA256 `8bf664f41da3873b883e203e55f59e2e333d1707c90f3a7c9644caf511b9a3b8`
+- 343,781,796 bytes
+- Bundled `aioncore` SHA256 `414b7c85788dac3d1f8bbb5a9e825735812cc0dde1075aff251a5a9bef513b85`
+- Bundled `aioncore` 116,814,576 bytes

@@ -104,6 +104,10 @@ Team membership is unique per assistant. The runtime materialization dialog deri
 
 Team management cards and sider entries always open the team detail page. Starting or opening the runtime is an explicit action there, so roster management and runtime controls share one destination.
 
+Project-task tools follow the assistant into Team Mode. The renderer owns the Kaneo context mapping and mints the project-scoped MCP server, then passes it when creating a team or adding a member; AionCore merges it with the member's own MCP binding before creating that member's conversation. This keeps team chat and assistant chat on the same task surface without teaching AionCore how renderer-local Kaneo contexts are stored.
+
+MCP is not universal: Jcode's ACP handshake advertises no MCP transport, so a session MCP server alone leaves it without task tools. The renderer therefore puts the minted base URL, project id, short-lived agent token, and refresh pair into the snapshot's stdio env, and AionCore projects those values into the agent process (`KANEO_API_URL`, `KANEO_API_KEY`, `KANEO_PROJECT_ID`, `KANEO_AGENT_TOKEN`, refresh pair) before the backend starts. Backends with MCP use the server; backends with only shell access use the `kaneo-*` skills' curl commands against the same token. Existing launcher values are replaced so a stale inherited key cannot win. The token subject is the linked Kaneo account id (`kaneo_sessions.kaneo_user_id`), not the AionCore user id, because Kaneo validates `sub` against its own user table.
+
 This avoids adding a Kaneo client dependency to `aionui-team`, keeps the Rust runtime unchanged except for the id contract and ownership verification, and keeps the UI's team list from drifting because the Kaneo list is authoritative.
 
 **Alternatives considered:**
