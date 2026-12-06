@@ -102,6 +102,8 @@ The renderer drives management through the Kaneo proxy endpoints, then calls the
 
 Team membership is unique per assistant. The runtime materialization dialog derives its member list from the Kaneo roster and only asks for the Team Leader and workspace, so it is not a second membership editor. Assistant add/remove actions live on the team page and sync to Kaneo before the local runtime.
 
+Team management cards and sider entries always open the team detail page. Starting or opening the runtime is an explicit action there, so roster management and runtime controls share one destination.
+
 This avoids adding a Kaneo client dependency to `aionui-team`, keeps the Rust runtime unchanged except for the id contract and ownership verification, and keeps the UI's team list from drifting because the Kaneo list is authoritative.
 
 **Alternatives considered:**

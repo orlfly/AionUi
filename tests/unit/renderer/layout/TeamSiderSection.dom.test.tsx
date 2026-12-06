@@ -40,25 +40,27 @@ const teams: TTeam[] = [
 
 vi.mock('@renderer/pages/team/hooks/useTeamDirectory', () => ({
   useTeamDirectory: () => ({
-    entries: teams.map((team) => ({
-      id: team.id,
-      name: team.name,
-      role: 'owner' as const,
-      memberCount: 0,
-      projectCount: 0,
-      localTeam: team,
-      notStarted: false,
-    })).concat([
-      {
-        id: 'member-team',
-        name: 'Member team',
-        role: 'member' as const,
-        memberCount: 1,
+    entries: teams
+      .map((team) => ({
+        id: team.id,
+        name: team.name,
+        role: 'owner' as const,
+        memberCount: 0,
         projectCount: 0,
-        localTeam: null,
-        notStarted: true,
-      },
-    ]),
+        localTeam: team,
+        notStarted: false,
+      }))
+      .concat([
+        {
+          id: 'member-team',
+          name: 'Member team',
+          role: 'member' as const,
+          memberCount: 1,
+          projectCount: 0,
+          localTeam: null,
+          notStarted: true,
+        },
+      ]),
     error: null,
     isLoading: false,
     localTeams: teams,
@@ -238,5 +240,20 @@ describe('TeamSiderSection running state', () => {
 
     fireEvent.click(screen.getByTestId('sider-item-Member team'));
     expect(fixtures.navigate).toHaveBeenCalledWith('/team-directory/member-team');
+  });
+
+  it('routes owner team names to the team detail page', () => {
+    localStorage.setItem('team-section-expanded', 'true');
+    renderSection(false);
+
+    fireEvent.click(screen.getByTestId('sider-item-Running team'));
+    expect(fixtures.navigate).toHaveBeenCalledWith('/team-directory/running-team');
+  });
+
+  it('routes collapsed owner team entries to the team detail page', () => {
+    renderSection(true);
+
+    fireEvent.click(screen.getByTestId('collapsed-team-item-running-team'));
+    expect(fixtures.navigate).toHaveBeenCalledWith('/team-directory/running-team');
   });
 });

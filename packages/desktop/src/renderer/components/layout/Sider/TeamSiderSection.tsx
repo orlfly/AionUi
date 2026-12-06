@@ -42,8 +42,12 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { entries: directoryEntries, error: directoryError, localTeams: teams, refresh: refreshTeams } =
-    useTeamDirectory();
+  const {
+    entries: directoryEntries,
+    error: directoryError,
+    localTeams: teams,
+    refresh: refreshTeams,
+  } = useTeamDirectory();
   const teamBadgeCounts = useSiderTeamBadges(teams);
   const isTeamRunning = useSiderTeamRunning(teams);
   const { mutate: globalMutate } = useSWRConfig();
@@ -101,28 +105,14 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
     return [...pinned, ...unpinned];
   }, [directoryEntries, pinnedIds]);
 
-  const handleTeamClick = useCallback(
-    (team_id: string) => {
-      cleanupSiderTooltips();
-      blurActiveElement();
-      Promise.resolve(navigate(`/team/${team_id}`)).catch(console.error);
-      if (onSessionClick) onSessionClick();
-    },
-    [navigate, onSessionClick]
-  );
-
   const handleEntryClick = useCallback(
     (entry: (typeof directoryEntries)[number]) => {
-      if (entry.role === 'owner' && entry.localTeam) {
-        handleTeamClick(entry.id);
-        return;
-      }
       cleanupSiderTooltips();
       blurActiveElement();
       Promise.resolve(navigate(`/team-directory/${entry.id}`)).catch(console.error);
       if (onSessionClick) onSessionClick();
     },
-    [directoryEntries, handleTeamClick, navigate, onSessionClick]
+    [navigate, onSessionClick]
   );
 
   // Archive-first: teams are archived (not hard-deleted) from the sider. The
@@ -334,8 +324,7 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
                       </Tag>
                     }
                     selected={
-                      pathname.startsWith(`/team/${entry.id}`) ||
-                      pathname.startsWith(`/team-directory/${entry.id}`)
+                      pathname.startsWith(`/team/${entry.id}`) || pathname.startsWith(`/team-directory/${entry.id}`)
                     }
                     pinned={isPinned && !isRunning}
                     menuItems={menuItems}

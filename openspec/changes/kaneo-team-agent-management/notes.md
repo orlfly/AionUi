@@ -144,11 +144,16 @@ the roster.
   team page, which syncs to Kaneo before updating the local runtime.
 - The team detail page marks the local runtime leader with a `Team Leader` tag.
 - Copy in all locales now states that each assistant can join a team once.
-- Verified with `teamCreateModal.dom.test.tsx` and `TeamAddMemberPopover.dom.test.tsx` (24
-  tests), plus the full Vitest suite (558 files / 5,263 tests passed, 10 skipped).
+- Verified with `teamCreateModal.dom.test.tsx`, `TeamAddMemberPopover.dom.test.tsx`,
+  `TeamSiderSection.dom.test.tsx`, and `TeamDirectoryPage.dom.test.tsx`, plus the full
+  Vitest suite (559 files / 5,267 tests passed, 10 skipped).
+- Team management cards no longer open the runtime-start dialog directly. Every team card,
+  expanded sider entry, and collapsed sider entry opens `/team-directory/:id`. Starting or
+  opening the runtime is an explicit action on that page, so roster management and runtime
+  controls live in one place.
 
 Linux package rebuilt with this fix:
 
 - `out/AionUi-2.2.2-linux-amd64.deb`
-- SHA256 `23267f5f39139ac17e2e7213a311933f42cf308d82fac88f8ed2bc9b90db5611`
-- 343,823,612 bytes
+- SHA256 `6612367fcc900f575c72fcff5b09328e5bb88c86b86e65f3a459f36d464f028e`
+- 343,822,576 bytes

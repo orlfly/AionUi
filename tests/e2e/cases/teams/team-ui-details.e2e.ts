@@ -28,10 +28,10 @@ test.describe('Team UI Details', () => {
     await expect(collapsedIcon).toBeVisible();
 
     await collapsedItem.click();
-    await page.waitForURL(new RegExp(`/team/${teamId}`), { timeout: 10_000 });
+    await page.waitForURL(new RegExp(`/team-directory/${teamId}`), { timeout: 10_000 });
 
     const hash = await page.evaluate(() => window.location.hash);
-    expect(hash).toContain(`/team/${teamId}`);
+    expect(hash).toContain(`/team-directory/${teamId}`);
 
     await expandBtn.click({ timeout: 5_000 });
 

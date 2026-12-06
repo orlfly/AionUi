@@ -6,7 +6,7 @@ Date: 2026-12-05, updated 2026-12-06
 
 | Artifact                                                                 | SHA256                                                             | Size              |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------ | ----------------- |
-| `out/AionUi-2.2.2-linux-amd64.deb`                                       | `60cae2d4e388b9bc7b3cd91a4376442337b6f39f8a6b5d6ef28863fa7ec5744d` | 343,821,712 bytes |
+| `out/AionUi-2.2.2-linux-amd64.deb`                                       | `6612367fcc900f575c72fcff5b09328e5bb88c86b86e65f3a459f36d464f028e` | 343,822,576 bytes |
 | `out/linux-unpacked/resources/bundled-aioncore/linux-x64/aioncore`       | `8481c090e3a4df0feae7a83d2d922754f6999c74eba9c7984f785a62b92d09ff` | 116,684,544 bytes |
 | `out/linux-unpacked/resources/kaneo-runtime/linux-x64/api/dist/index.js` | `32cc906223a1c0febbc47ff87ebf876058a09d9b4009f5990b9be05331499479` | -                 |
 
