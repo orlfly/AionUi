@@ -42,6 +42,7 @@ const KaneoTeamDetailPage: React.FC = () => {
   const team = useMemo(() => teams.find((item) => item.id === id), [teams, id]);
   const localTeam = useMemo(() => localTeams.find((item) => item.id === id), [localTeams, id]);
   const isOwner = team?.role === 'owner';
+  const hasOwnedAgent = agents.some((agent) => agent.isMine);
   const { invitations, mutate: mutateInvitations } = useKaneoTeamInvitations(isOwner ? id : undefined);
   const availableAssistants = useMemo(
     () =>
@@ -194,7 +195,7 @@ const KaneoTeamDetailPage: React.FC = () => {
                 <Button size='mini' onClick={() => navigate(`/team/${localTeam.id}`)}>
                   {t('team.directory.detail.openRuntime', { defaultValue: 'Open team runtime' })}
                 </Button>
-              ) : isOwner ? (
+              ) : hasOwnedAgent ? (
                 <Button size='mini' type='primary' onClick={() => setMaterializeVisible(true)}>
                   {t('team.directory.materialize', { defaultValue: 'Start team runtime' })}
                 </Button>

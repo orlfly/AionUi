@@ -101,13 +101,18 @@ export const KANEO_MCP_BUILTIN_ID = 'builtin-kaneo';
  * context's project/role; both are runtime-only and never persisted on the
  * assistant or the context.
  */
-export async function buildKaneoMcpServer(context: KaneoContext): Promise<IMcpServer> {
+export async function buildKaneoMcpServer(
+  context: KaneoContext,
+  identity?: { agentId?: string; assistantId?: string }
+): Promise<IMcpServer> {
   if (!context.projectId) {
     throw new Error('Kaneo project is required to start the task MCP server');
   }
   const agent = await kaneoProjectApi.agentSession.invoke({
     projectId: context.projectId,
     agentRole: context.agentRole,
+    ...(identity?.agentId ? { agentId: identity.agentId } : {}),
+    ...(identity?.assistantId ? { assistantId: identity.assistantId } : {}),
   });
   const refreshUrl = `${getBaseUrl()}/api/kaneo/agent/refresh`;
   // `KANEO_API_URL` remains for the `kaneo-*` skills (curl);
@@ -162,7 +167,7 @@ export async function buildKaneoMcpServer(context: KaneoContext): Promise<IMcpSe
  */
 export async function buildKaneoMcpServerForAssistant(
   assistant: (KaneoAssistantRoleHint & { id: string }) | string | null | undefined,
-  options?: { teamId?: string; projectId?: string | null }
+  options?: { teamId?: string; projectId?: string | null; agentId?: string }
 ): Promise<IMcpServer | null> {
   const hint = typeof assistant === 'string' ? null : assistant;
   const assistantId = typeof assistant === 'string' ? assistant.trim() : assistant?.id?.trim();
@@ -176,7 +181,10 @@ export async function buildKaneoMcpServerForAssistant(
         })()
       : await resolveAssistantProjectContext(assistantId, hint, options?.projectId);
     if (!resolution || resolution.status !== 'resolved') return null;
-    return await buildKaneoMcpServer(resolution.context);
+    return await buildKaneoMcpServer(resolution.context, {
+      agentId: options?.agentId,
+      assistantId,
+    });
   } catch (error) {
     console.warn('[kaneo] failed to prepare team task MCP server', error);
     return null;

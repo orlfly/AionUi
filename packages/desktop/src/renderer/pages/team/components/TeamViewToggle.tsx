@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import { AllApplication, Square, ViewGridList } from '@icon-park/react';
+import { AllApplication, LayoutThree, Square, ViewGridList } from '@icon-park/react';
 import { useTranslation } from 'react-i18next';
 import type { TeamViewMode } from '../hooks/useTeamViewMode';
 
@@ -32,8 +32,13 @@ const TeamViewToggle: React.FC<Props> = ({ value, onChange }) => {
       label: t('team.view.single', { defaultValue: 'Single' }),
     },
     {
-      mode: 'board',
+      mode: 'activity',
       icon: <ViewGridList theme='outline' size='15' fill='currentColor' />,
+      label: t('team.view.activity', { defaultValue: 'Activity' }),
+    },
+    {
+      mode: 'board',
+      icon: <LayoutThree theme='outline' size='15' fill='currentColor' />,
       label: t('team.view.board', { defaultValue: 'Board' }),
     },
   ];

@@ -23,7 +23,10 @@ import type { ISessionMcpServer } from '../config/storage';
  * runtime backend / conversation type are derived server-side from the
  * assistant, so callers only supply assistant identity, role, and model.
  */
-export type TeamAssistantInput = Pick<TeamAssistant, 'role' | 'assistant_name' | 'assistant_id' | 'model'> & {
+export type TeamAssistantInput = Pick<
+  TeamAssistant,
+  'role' | 'assistant_name' | 'assistant_id' | 'model' | 'kaneo_agent_id'
+> & {
   /** Builtin session MCP servers resolved for this member (e.g. Kaneo tasks). */
   session_mcp_servers?: ISessionMcpServer[];
   /** Non-builtin MCP row ids resolved for this member. */
@@ -38,6 +41,8 @@ export type ICreateTeamParams = {
   agents: TeamAssistantInput[];
   /** Kaneo team id; when set the local runtime reuses it as its primary key. */
   kaneo_team_id?: string;
+  /** Selected Kaneo project this runtime collaborates on. */
+  kaneo_project_id?: string;
 };
 
 export type IAddTeamAssistantParams = {
@@ -121,6 +126,7 @@ export function fromBackendAssistant(raw: unknown): TeamAssistant {
     status: normalizeTeamStatus(r.status as BackendTeammateStatus | undefined),
     cli_path: r.cli_path as string | undefined,
     assistant_id: r.assistant_id as string | undefined,
+    kaneo_agent_id: (r.kaneo_agent_id ?? r.kaneoAgentId) as string | undefined,
     model: r.model as string | undefined,
     pending_confirmations: (r.pending_confirmations ?? r.pendingConfirmations ?? 0) as number,
     context_reset: toContextResetCapability(r.context_reset),
@@ -148,6 +154,7 @@ export function fromBackendTeam(raw: unknown): TTeam {
     leader_agent_id: leaderAssistantId,
     agents: assistants,
     session_mode: r.session_mode as string | undefined,
+    kaneo_project_id: (r.kaneo_project_id ?? r.kaneoProjectId) as string | undefined,
     created_at: (r.created_at as number | undefined) ?? 0,
     updated_at: (r.updated_at as number | undefined) ?? 0,
   };
@@ -173,6 +180,7 @@ export function toBackendAssistant(a: TeamAssistantInput): Record<string, unknow
     role: a.role === 'leader' ? 'lead' : a.role,
     model: a.model || 'default',
     assistant_id: a.assistant_id,
+    ...(a.kaneo_agent_id ? { kaneo_agent_id: a.kaneo_agent_id } : {}),
     ...(a.session_mcp_servers?.length ? { session_mcp_servers: a.session_mcp_servers } : {}),
     ...(a.mcp_server_ids?.length ? { mcp_server_ids: a.mcp_server_ids } : {}),
   };

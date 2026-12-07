@@ -15,6 +15,7 @@ const messageErrorMock = vi.fn();
 const kaneoCreateTeamMock = vi.fn();
 const kaneoAddTeamAgentMock = vi.fn();
 const kaneoTeamAgentsMock = vi.fn();
+const kaneoProjectsMock = vi.fn();
 const buildKaneoMcpServerForAssistantMock = vi.fn();
 
 Object.defineProperty(window, 'matchMedia', {
@@ -55,6 +56,7 @@ vi.mock('@arco-design/web-react', async () => {
     Message: {
       ...actual.Message,
       error: (...args: unknown[]) => messageErrorMock(...args),
+      warning: vi.fn(),
     },
   };
 });
@@ -114,6 +116,7 @@ vi.mock('@renderer/services/kaneoProject/api', () => ({
     createTeam: { invoke: (...args: unknown[]) => kaneoCreateTeamMock(...args) },
     addTeamAgent: { invoke: (...args: unknown[]) => kaneoAddTeamAgentMock(...args) },
     teamAgents: { invoke: (...args: unknown[]) => kaneoTeamAgentsMock(...args) },
+    projects: { invoke: (...args: unknown[]) => kaneoProjectsMock(...args) },
   },
   kaneoErrorMessage: (error: unknown) => String(error),
 }));
@@ -145,9 +148,11 @@ describe('TeamCreateModal', () => {
     kaneoCreateTeamMock.mockReset();
     kaneoCreateTeamMock.mockResolvedValue({ id: 'kaneo-team-1', name: 'Team' });
     kaneoAddTeamAgentMock.mockReset();
-    kaneoAddTeamAgentMock.mockResolvedValue({});
+    kaneoAddTeamAgentMock.mockResolvedValue({ id: 'agent-new' });
     kaneoTeamAgentsMock.mockReset();
     kaneoTeamAgentsMock.mockResolvedValue([]);
+    kaneoProjectsMock.mockReset();
+    kaneoProjectsMock.mockResolvedValue({ projects: [] });
     buildKaneoMcpServerForAssistantMock.mockReset();
     buildKaneoMcpServerForAssistantMock.mockResolvedValue(null);
     resolveDefaultTeamAgentModelMock.mockReset();
@@ -298,6 +303,8 @@ describe('TeamCreateModal', () => {
 
     expect(buildKaneoMcpServerForAssistantMock).toHaveBeenCalledWith(expect.objectContaining({ id: 'bare-aionrs' }), {
       teamId: 'kaneo-team-1',
+      projectId: undefined,
+      agentId: 'agent-new',
     });
     const payload = createTeamInvokeMock.mock.calls[0][0];
     expect(payload.agents[0].session_mcp_servers).toEqual([
@@ -391,7 +398,45 @@ describe('TeamCreateModal', () => {
       'remote-runner',
     ]);
     expect(payload.agents.map((agent: { role: string }) => agent.role)).toEqual(['leader', 'teammate']);
+    expect(payload.agents.map((agent: { kaneo_agent_id?: string }) => agent.kaneo_agent_id)).toEqual([
+      'agent-1',
+      'agent-2',
+    ]);
     expect(kaneoAddTeamAgentMock).not.toHaveBeenCalled();
+  });
+
+  it('requires an explicit project choice when a team owns several projects', async () => {
+    kaneoTeamAgentsMock.mockResolvedValue([
+      {
+        id: 'agent-1',
+        teamId: 'kaneo-team-1',
+        name: 'Aion CLI',
+        ownerUserId: 'user-1',
+        ownerName: 'Owner',
+        joinedAt: '2026-01-01T00:00:00Z',
+        isMine: true,
+        localAssistantId: 'bare-aionrs',
+      },
+    ]);
+    kaneoProjectsMock.mockResolvedValue({
+      projects: [
+        { id: 'project-1', name: 'One', slug: 'one', teamId: 'kaneo-team-1' },
+        { id: 'project-2', name: 'Two', slug: 'two', teamId: 'kaneo-team-1' },
+      ],
+    });
+
+    render(
+      <TeamCreateModal
+        visible
+        kaneoTeam={{ id: 'kaneo-team-1', name: 'Existing Team' }}
+        onClose={vi.fn()}
+        onCreated={vi.fn()}
+      />
+    );
+
+    await waitFor(() => expect(screen.getByTestId('team-create-project-select')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Start team runtime' }));
+    expect(createTeamInvokeMock).not.toHaveBeenCalled();
   });
 
   it('first_selected_member_becomes_leader', async () => {

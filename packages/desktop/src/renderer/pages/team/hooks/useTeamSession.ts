@@ -135,14 +135,19 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
 
   const addAssistant = useCallback(
     async (assistant: TeamAssistantInput): Promise<TeamAssistant> => {
-      await kaneoProjectApi.addTeamAgent.invoke({
+      const rosterAgent = await kaneoProjectApi.addTeamAgent.invoke({
         teamId: team.id,
         assistantId: assistant.assistant_id,
         assistantName: assistant.assistant_name,
       });
-      const taskMcp = await buildKaneoMcpServerForAssistant(assistant.assistant_id, { teamId: team.id });
+      const taskMcp = await buildKaneoMcpServerForAssistant(assistant.assistant_id, {
+        teamId: team.id,
+        projectId: team.kaneo_project_id,
+        agentId: rosterAgent.id,
+      });
       const payload = {
         ...assistant,
+        kaneo_agent_id: rosterAgent.id,
         ...(taskMcp ? { session_mcp_servers: [toSessionMcpServer(taskMcp)] } : {}),
       };
       const created = taskMcp

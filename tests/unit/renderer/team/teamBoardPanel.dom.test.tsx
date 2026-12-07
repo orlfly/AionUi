@@ -1,0 +1,204 @@
+/**
+ * @license
+ * Copyright 2025 AionUi (aionui.com)
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import React from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, expect, test, vi } from 'vitest';
+
+const projectsInvoke = vi.fn();
+const agentsInvoke = vi.fn();
+const kickBoardInvoke = vi.fn();
+const bindProjectInvoke = vi.fn();
+const boardError = vi.hoisted(() => ({ current: undefined as unknown }));
+const boardVisible = vi.hoisted(() => ({ current: true }));
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue || key }),
+}));
+
+vi.mock('@/common', () => ({
+  ipcBridge: {
+    team: {
+      kickBoard: { invoke: (...args: unknown[]) => kickBoardInvoke(...args) },
+      bindKaneoProject: { invoke: (...args: unknown[]) => bindProjectInvoke(...args) },
+    },
+  },
+}));
+
+vi.mock('@renderer/services/kaneoProject', () => ({
+  kaneoProjectApi: {
+    projects: { invoke: (...args: unknown[]) => projectsInvoke(...args) },
+    teamAgents: { invoke: (...args: unknown[]) => agentsInvoke(...args) },
+    moveTask: { invoke: vi.fn() },
+    createTask: { invoke: vi.fn() },
+  },
+  kaneoErrorMessage: (error: unknown) => String(error),
+}));
+
+vi.mock('@renderer/services/kaneo/kaneoTeamProject', () => ({
+  getTeamProjectSelection: () => undefined,
+  setTeamProjectSelection: vi.fn(),
+}));
+
+vi.mock('@renderer/pages/projects/hooks/useProjectBoard', () => ({
+  useProjectBoard: () => ({
+    get board() {
+      if (!boardVisible.current) return undefined;
+      return {
+        project: { id: 'p1', name: 'Board', slug: 'board', teamId: 't1' },
+        columns: [
+          {
+            id: 'c1',
+            slug: 'todo',
+            name: 'Todo',
+            tasks: [
+              {
+                id: 'task-1',
+                title: 'Remote work',
+                projectId: 'p1',
+                number: 1,
+                status: 'todo',
+                priority: 'medium',
+                position: 0,
+                userId: null,
+                assigneeId: 'agent-remote',
+                assigneeName: 'Remote',
+                assigneeImage: null,
+                startDate: null,
+                dueDate: null,
+                createdAt: null,
+                description: null,
+              },
+            ],
+          },
+        ],
+        archivedTasks: [],
+        plannedTasks: [],
+        pagination: { total: 1, page: 1, pageSize: 50, totalPages: 1 },
+      };
+    },
+    loading: false,
+    get error() {
+      return boardError.current;
+    },
+    refresh: vi.fn(),
+  }),
+}));
+
+vi.mock('@renderer/pages/projects/hooks/useKaneoRealtime', () => ({
+  useKaneoRealtime: () => ({ connected: true, degraded: false }),
+}));
+
+vi.mock('@renderer/pages/projects/hooks/useKaneoProjects', () => ({
+  useKaneoTeamLabels: () => ({ labels: [] }),
+}));
+
+vi.mock('@renderer/pages/projects/components/BoardView', () => ({
+  default: ({ board }: { board: { columns: Array<{ tasks: Array<{ assigneeName?: string }> }> } }) => (
+    <div>
+      {board.columns
+        .flatMap((column) => column.tasks)
+        .map((task, index) => (
+          <span key={index}>{task.assigneeName}</span>
+        ))}
+    </div>
+  ),
+}));
+
+vi.mock('@renderer/pages/projects/components/FilterBar', () => ({ default: () => null }));
+vi.mock('@renderer/pages/projects/components/TaskDetailPanel', () => ({ default: () => null }));
+vi.mock('@renderer/pages/projects/components/NewTaskDialog', () => ({ default: () => null }));
+
+import TeamBoardPanel from '@/renderer/pages/team/board/TeamBoardPanel';
+import type { TTeam } from '@/common/types/team/teamTypes';
+
+const team = (projectId?: string, id = 't1'): TTeam => ({
+  id,
+  user_id: 'u1',
+  name: 'Team',
+  workspace: '/tmp/team',
+  workspace_mode: 'shared',
+  leader_assistant_id: 's1',
+  assistants: [],
+  kaneo_project_id: projectId,
+  created_at: 1,
+  updated_at: 1,
+});
+
+beforeEach(() => {
+  projectsInvoke.mockReset();
+  agentsInvoke.mockReset();
+  kickBoardInvoke.mockReset();
+  bindProjectInvoke.mockReset();
+  bindProjectInvoke.mockResolvedValue(undefined);
+  boardError.current = undefined;
+  boardVisible.current = true;
+  agentsInvoke.mockResolvedValue([
+    {
+      id: 'agent-remote',
+      name: 'Remote',
+      ownerUserId: 'u2',
+      ownerName: 'Owner',
+      joinedAt: '2026-01-01T00:00:00Z',
+      isMine: false,
+      localAssistantId: null,
+    },
+  ]);
+});
+
+test('shows a project selector when the team has several projects and no binding', async () => {
+  projectsInvoke.mockResolvedValue({
+    projects: [
+      { id: 'p1', name: 'One', slug: 'one', teamId: 't1' },
+      { id: 'p2', name: 'Two', slug: 'two', teamId: 't1' },
+    ],
+  });
+
+  render(<TeamBoardPanel team={team()} />);
+
+  await waitFor(() => expect(screen.getByTestId('team-board-project-select')).toBeInTheDocument());
+});
+
+test('renders a remote assignee with its owner label', async () => {
+  projectsInvoke.mockResolvedValue({ projects: [{ id: 'p1', name: 'One', slug: 'one', teamId: 't1' }] });
+
+  render(<TeamBoardPanel team={team('p1')} />);
+
+  await waitFor(() => expect(screen.getByText('Remote · Owner')).toBeInTheDocument());
+});
+
+test('auto-binds the only project of a team', async () => {
+  projectsInvoke.mockResolvedValue({ projects: [{ id: 'p1', name: 'One', slug: 'one', teamId: 't1' }] });
+
+  render(<TeamBoardPanel team={team(undefined, 't2')} />);
+
+  await waitFor(() => expect(bindProjectInvoke).toHaveBeenCalledWith({ team_id: 't2', project_id: 'p1' }));
+  await waitFor(() => expect(screen.getByTestId('team-board-panel')).toBeInTheDocument());
+});
+
+test('keeps the board disabled when the team has no project', async () => {
+  projectsInvoke.mockResolvedValue({ projects: [] });
+
+  render(<TeamBoardPanel team={team(undefined, 't3')} />);
+
+  await waitFor(() =>
+    expect(
+      screen.getByText(
+        'This team has no Kaneo project yet. Local chat stays available; the board starts after a project is created.'
+      )
+    ).toBeInTheDocument()
+  );
+});
+
+test('surfaces a retry when the bound project can no longer be loaded', async () => {
+  projectsInvoke.mockResolvedValue({ projects: [{ id: 'p1', name: 'One', slug: 'one', teamId: 't1' }] });
+  boardError.current = new Error('Project not found');
+  boardVisible.current = false;
+
+  render(<TeamBoardPanel team={team('p1', 't4')} />);
+
+  await waitFor(() => expect(screen.getByText(/Project not found/)).toBeInTheDocument());
+  expect(screen.getByText('Retry')).toBeInTheDocument();
+});

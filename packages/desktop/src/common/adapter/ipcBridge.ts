@@ -2313,6 +2313,7 @@ export const team = {
         name: p.name,
         agents: p.agents.map(toBackendAssistant),
         ...(p.workspace ? { workspace: p.workspace } : {}),
+        ...(p.kaneo_project_id ? { kaneo_project_id: p.kaneo_project_id } : {}),
       }),
       (p) => (p.kaneo_team_id ? { 'X-Kaneo-Team-Id': p.kaneo_team_id } : undefined)
     ),
@@ -2346,6 +2347,14 @@ export const team = {
   ),
   stop: httpDelete<void, { team_id: string }>((p) => `/api/teams/${p.team_id}/session`),
   ensureSession: httpPost<void, { team_id: string }>((p) => `/api/teams/${p.team_id}/session`),
+  kickBoard: httpPost<boolean, { team_id: string }>((p) => `/api/teams/${p.team_id}/board/kick`),
+  bindKaneoProject: withResponseMap(
+    httpPut<TTeam, { team_id: string; project_id: string }>(
+      (p) => `/api/teams/${p.team_id}/kaneo-project`,
+      (p) => ({ projectId: p.project_id })
+    ),
+    fromBackendTeam
+  ),
   getConfigOptions: httpGet<GetConfigOptionsResponse, { team_id: string; conversation_id: string }>(
     (p) => `/api/teams/${p.team_id}/conversations/${encodeURIComponent(p.conversation_id)}/config-options`
   ),
@@ -2623,10 +2632,15 @@ export const kaneoProjects = {
   agentBootstrap: httpGet<KaneoAgentBootstrap>('/api/kaneo/agent/bootstrap'),
   agentTemplates: httpGet<KaneoAgentTemplates>('/api/kaneo/agent/templates'),
   agentConfigPackage: httpGet<KaneoAgentConfigPackage>('/api/kaneo/agent/config-package'),
-  agentSession: httpPost<KaneoAgentSession, { projectId: string; agentRole?: string }>(
-    '/api/kaneo/agent/sessions',
-    (p) => ({ projectId: p.projectId, agentRole: p.agentRole })
-  ),
+  agentSession: httpPost<
+    KaneoAgentSession,
+    { projectId: string; agentRole?: string; agentId?: string; assistantId?: string }
+  >('/api/kaneo/agent/sessions', (p) => ({
+    projectId: p.projectId,
+    agentRole: p.agentRole,
+    ...(p.agentId ? { agentId: p.agentId } : {}),
+    ...(p.assistantId ? { assistantId: p.assistantId } : {}),
+  })),
 
   teams: httpGet<KaneoTeam[]>('/api/kaneo/teams'),
   members: httpGet<KaneoMember[], { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/members`),

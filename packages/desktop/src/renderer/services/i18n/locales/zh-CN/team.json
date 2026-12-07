@@ -131,6 +131,9 @@
     "selectOneLeader": "请选择一个 Team Leader",
     "subtitle": "让多个 AI 助手组队协作。建议一个团队只专注一个目标，不同任务分开建。",
     "nameLabel": "团队名",
+    "projectLabel": "Kaneo 项目",
+    "projectPlaceholder": "选择项目",
+    "selectProject": "请选择该团队协作的 Kaneo 项目",
     "workspaceLabel": "工作空间",
     "allAssistantsWithCount": "所有助手 ({{count}})",
     "selectedMembersWithCount": "已选成员 {{count}} · ⚑ = Leader",
@@ -172,7 +175,23 @@
     "label": "视图",
     "parallel": "并行",
     "single": "单聊",
+    "activity": "活动",
     "board": "看板"
+  },
+  "roster": {
+    "title": "团队名册",
+    "remoteHint": "该助手属于 {{owner}}，在当前客户端只读。",
+    "unavailableHint": "该名册助手绑定的本地助手已不存在。",
+    "unavailable": "{{name}} · 不可用",
+    "join": "加入"
+  },
+  "board": {
+    "retry": "重试",
+    "selectProject": "选择项目",
+    "selectProjectHint": "该团队有多个 Kaneo 项目。请选择此运行时协作的项目看板。",
+    "noProject": "该团队还没有 Kaneo 项目。本地聊天仍可用；创建项目后即可启用看板。",
+    "degraded": "实时更新已降级，看板会按正常间隔刷新。",
+    "conflict": "编辑期间看板已更新，未保存的任务文本会保留。"
   },
   "warmup": {
     "title": "正在唤醒团队…",

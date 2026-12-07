@@ -1,0 +1,347 @@
+/**
+ * @license
+ * Copyright 2025 AionUi (aionui.com)
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Button, Empty, Message, Select, Spin } from '@arco-design/web-react';
+import { useTranslation } from 'react-i18next';
+import useSWR from 'swr';
+import type { TTeam } from '@/common/types/team/teamTypes';
+import type {
+  KaneoBoard,
+  KaneoMember,
+  KaneoProject,
+  KaneoTask,
+  KaneoTaskFilters,
+  KaneoTeamAgent,
+} from '@/common/types/kaneoProjects';
+import { ipcBridge } from '@/common';
+import { kaneoErrorMessage, kaneoProjectApi } from '@renderer/services/kaneoProject';
+import { getTeamProjectSelection, setTeamProjectSelection } from '@renderer/services/kaneo/kaneoTeamProject';
+import { useProjectBoard } from '@renderer/pages/projects/hooks/useProjectBoard';
+import { useKaneoRealtime } from '@renderer/pages/projects/hooks/useKaneoRealtime';
+import { useKaneoTeamLabels } from '@renderer/pages/projects/hooks/useKaneoProjects';
+import BoardView from '@renderer/pages/projects/components/BoardView';
+import FilterBar from '@renderer/pages/projects/components/FilterBar';
+import TaskDetailPanel from '@renderer/pages/projects/components/TaskDetailPanel';
+import NewTaskDialog, { type NewTaskValues } from '@renderer/pages/projects/components/NewTaskDialog';
+import { moveTaskInBoard } from '@renderer/pages/projects/utils/tasks';
+import { toKaneoDate } from '@renderer/pages/projects/utils/dates';
+import {
+  EMPTY_TASK_FILTERS,
+  buildBoardQuery,
+  loadTaskFilters,
+  saveTaskFilters,
+} from '@renderer/pages/projects/utils/filters';
+
+type Props = {
+  team: TTeam;
+  onTeamChanged?: () => void;
+};
+
+function rosterToMember(agent: KaneoTeamAgent): KaneoMember {
+  return {
+    id: agent.id,
+    name: agent.name,
+    ownerName: agent.ownerName,
+    isMine: agent.isMine,
+    localAssistantId: agent.localAssistantId,
+    joinedAt: agent.joinedAt,
+  };
+}
+
+function assigneeLabel(agent: KaneoTeamAgent | undefined): string | undefined {
+  if (!agent) return undefined;
+  return agent.isMine ? agent.name : `${agent.name} · ${agent.ownerName}`;
+}
+
+/** Shared Kaneo project board for a team runtime. */
+const TeamBoardPanel: React.FC<Props> = ({ team, onTeamChanged }) => {
+  const { t } = useTranslation();
+  const [projectId, setProjectId] = useState(team.kaneo_project_id);
+  const [filters, setFilters] = useState<KaneoTaskFilters>(() => loadTaskFilters(team.kaneo_project_id));
+  const [selectedTaskId, setSelectedTaskId] = useState<string>();
+  const [newTaskVisible, setNewTaskVisible] = useState(false);
+  const [newTaskStatus, setNewTaskStatus] = useState<string>();
+  const [newTaskDueDate, setNewTaskDueDate] = useState<string>();
+  const [submitting, setSubmitting] = useState(false);
+  const [optimisticBoard, setOptimisticBoard] = useState<KaneoBoard | null>(null);
+  const [bindingProject, setBindingProject] = useState(false);
+  const [boardNotice, setBoardNotice] = useState(false);
+  const previousBoardRef = useRef<KaneoBoard | undefined>(undefined);
+
+  const projects = useSWR(team.id ? `kaneo/team-projects/${team.id}` : null, () =>
+    kaneoProjectApi.projects.invoke({ teamId: team.id })
+  );
+  const roster = useSWR(team.id ? `kaneo/team-roster/${team.id}` : null, () =>
+    kaneoProjectApi.teamAgents.invoke({ teamId: team.id }).catch((): KaneoTeamAgent[] => [])
+  );
+
+  useEffect(() => {
+    setProjectId(team.kaneo_project_id);
+  }, [team.kaneo_project_id]);
+
+  useEffect(() => {
+    setFilters(loadTaskFilters(projectId));
+  }, [projectId]);
+
+  const projectList = projects.data?.projects ?? [];
+  const rosterAgents = roster.data ?? [];
+  const members = useMemo(() => rosterAgents.map(rosterToMember), [rosterAgents]);
+  const memberByAgent = useMemo(() => new Map(rosterAgents.map((agent) => [agent.id, agent])), [rosterAgents]);
+
+  const bindProject = async (nextProjectId: string) => {
+    if (!nextProjectId || nextProjectId === projectId) return;
+    setBindingProject(true);
+    try {
+      await ipcBridge.team.bindKaneoProject.invoke({ team_id: team.id, project_id: nextProjectId });
+      await setTeamProjectSelection(team.id, nextProjectId);
+      setProjectId(nextProjectId);
+      onTeamChanged?.();
+    } catch (error) {
+      Message.error(kaneoErrorMessage(error));
+    } finally {
+      setBindingProject(false);
+    }
+  };
+
+  // One project auto-binds; several projects require an explicit choice; no
+  // project keeps local chat available and the board disabled.
+  useEffect(() => {
+    if (projectId || bindingProject || !projects.data) return;
+    const persisted = getTeamProjectSelection(team.id);
+    const candidate =
+      projectList.find((project) => project.id === persisted)?.id ??
+      (projectList.length === 1 ? projectList[0]?.id : undefined);
+    if (candidate) void bindProject(candidate);
+  }, [projectId, bindingProject, projects.data, projectList, team.id]);
+
+  const boardQuery = useMemo(() => buildBoardQuery(filters), [filters]);
+  const { board, loading, error, refresh } = useProjectBoard(projectId, boardQuery);
+  const labels = useKaneoTeamLabels(projectId ? team.id : undefined);
+  const realtime = useKaneoRealtime(Boolean(projectId), () => {
+    void refresh();
+    void ipcBridge.team.kickBoard.invoke({ team_id: team.id }).catch(() => {});
+  });
+
+  const displayBoard = useMemo(() => {
+    const source = optimisticBoard ?? board;
+    if (!source) return undefined;
+    return {
+      ...source,
+      columns: source.columns.map((column) => ({
+        ...column,
+        tasks: column.tasks.map((task: KaneoTask) => {
+          const label = assigneeLabel(task.assigneeId ? memberByAgent.get(task.assigneeId) : undefined);
+          return label ? { ...task, assigneeName: label } : task;
+        }),
+      })),
+    };
+  }, [board, memberByAgent, optimisticBoard]);
+
+  useEffect(() => {
+    if (selectedTaskId && previousBoardRef.current && previousBoardRef.current !== board) {
+      // Refreshes never remount the detail panel, so the user's draft is kept.
+      setBoardNotice(true);
+    }
+    previousBoardRef.current = board;
+  }, [board, selectedTaskId]);
+
+  const updateFilters = (next: KaneoTaskFilters) => {
+    setFilters(next);
+    if (projectId) saveTaskFilters(projectId, next);
+  };
+
+  const refreshAfterChange = () => {
+    void refresh();
+    void ipcBridge.team.kickBoard.invoke({ team_id: team.id }).catch(() => {});
+  };
+
+  const moveTask = async (id: string, status: string) => {
+    if (!displayBoard) return;
+    setOptimisticBoard(moveTaskInBoard(displayBoard, id, status));
+    try {
+      await kaneoProjectApi.moveTask.invoke({ taskId: id, status });
+      await refresh();
+      setOptimisticBoard(null);
+      refreshAfterChange();
+    } catch (err) {
+      setOptimisticBoard(null);
+      Message.error(kaneoErrorMessage(err));
+    }
+  };
+
+  const createTask = async (values: NewTaskValues) => {
+    if (!projectId) return;
+    setSubmitting(true);
+    try {
+      const description = values.description?.trim();
+      await kaneoProjectApi.createTask.invoke({
+        projectId,
+        title: values.title,
+        description: description
+          ? `${description}\n\n## Acceptance Criteria\n\n- [ ] Work completed as described.`
+          : undefined,
+        status: values.status,
+        priority: values.priority,
+        dueDate: toKaneoDate(values.dueDate),
+        userId: values.userId,
+      });
+      await refresh();
+      setNewTaskVisible(false);
+      Message.success(t('projects.task.created'));
+      refreshAfterChange();
+    } catch (err) {
+      Message.error(kaneoErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (projects.isLoading && !projects.data) {
+    return (
+      <div className='flex h-full items-center justify-center'>
+        <Spin />
+      </div>
+    );
+  }
+
+  if (projects.error) {
+    return (
+      <div className='flex h-full items-center justify-center p-24px'>
+        <Alert
+          type='error'
+          content={kaneoErrorMessage(projects.error)}
+          action={
+            <Button size='small' onClick={() => void projects.mutate()}>
+              {t('team.board.retry', { defaultValue: 'Retry' })}
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (!projectId) {
+    return (
+      <div className='flex h-full flex-col items-center justify-center gap-12px p-24px'>
+        <Empty
+          description={
+            projectList.length > 1
+              ? t('team.board.selectProjectHint', {
+                  defaultValue:
+                    'This team has several Kaneo projects. Choose the board this runtime should collaborate on.',
+                })
+              : t('team.board.noProject', {
+                  defaultValue:
+                    'This team has no Kaneo project yet. Local chat stays available; the board starts after a project is created.',
+                })
+          }
+        />
+        {projectList.length > 1 && (
+          <Select
+            data-testid='team-board-project-select'
+            loading={bindingProject}
+            placeholder={t('team.board.selectProject', { defaultValue: 'Select a project' })}
+            style={{ width: 320 }}
+            onChange={(value) => void bindProject(String(value))}
+            options={projectList.map((project: KaneoProject) => ({ label: project.name, value: project.id }))}
+          />
+        )}
+      </div>
+    );
+  }
+
+  if (error && !displayBoard) {
+    return (
+      <div className='flex h-full items-center justify-center p-24px'>
+        <Alert
+          type='error'
+          content={kaneoErrorMessage(error)}
+          action={
+            <Button size='small' onClick={() => void refresh()}>
+              {t('team.board.retry', { defaultValue: 'Retry' })}
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (!displayBoard) {
+    return (
+      <div className='flex h-full items-center justify-center'>
+        <Spin />
+      </div>
+    );
+  }
+
+  return (
+    <div className='flex h-full min-h-0 flex-col' data-testid='team-board-panel'>
+      {realtime.degraded && (
+        <Alert
+          type='warning'
+          content={t('team.board.degraded', {
+            defaultValue: 'Realtime updates are degraded. The board refreshes on its normal interval.',
+          })}
+        />
+      )}
+      {boardNotice && selectedTaskId && (
+        <Alert
+          type='info'
+          closable
+          onClose={() => setBoardNotice(false)}
+          content={t('team.board.conflict', {
+            defaultValue: 'The board changed while you were editing. Your unsaved task text is kept.',
+          })}
+        />
+      )}
+      <FilterBar
+        filters={filters}
+        columns={displayBoard.columns}
+        members={members}
+        labels={labels.labels}
+        onChange={updateFilters}
+        onClear={() => updateFilters({ ...EMPTY_TASK_FILTERS })}
+      />
+      <div className='flex min-h-0 flex-1'>
+        <div className='min-w-0 flex-1'>
+          <BoardView
+            board={displayBoard}
+            loading={loading}
+            onOpenTask={setSelectedTaskId}
+            onMoveTask={moveTask}
+            onAddTask={(status) => {
+              setNewTaskStatus(status);
+              setNewTaskDueDate(undefined);
+              setNewTaskVisible(true);
+            }}
+          />
+        </div>
+        {selectedTaskId && (
+          <TaskDetailPanel
+            taskId={selectedTaskId}
+            board={displayBoard}
+            members={members}
+            onClose={() => setSelectedTaskId(undefined)}
+            onChanged={refreshAfterChange}
+          />
+        )}
+      </div>
+      <NewTaskDialog
+        visible={newTaskVisible}
+        board={displayBoard}
+        members={members}
+        initialStatus={newTaskStatus}
+        initialDueDate={newTaskDueDate}
+        submitting={submitting}
+        onCancel={() => setNewTaskVisible(false)}
+        onSubmit={createTask}
+      />
+    </div>
+  );
+};
+
+export default TeamBoardPanel;

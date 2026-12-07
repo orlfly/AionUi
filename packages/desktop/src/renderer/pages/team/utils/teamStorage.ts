@@ -6,6 +6,7 @@
 
 /** All per-team localStorage key prefixes (each stored as `${prefix}${team_id}`). */
 export const TEAM_STORAGE_PREFIXES = [
+  'team-view-mode-v2-',
   'team-view-mode-',
   'team-member-colors-',
   'team-active-slot-',

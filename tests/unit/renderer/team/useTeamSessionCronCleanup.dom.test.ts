@@ -108,7 +108,7 @@ describe('useTeamSession cron cleanup', () => {
     vi.mocked(ipcBridge.team.removeAgent.invoke).mockResolvedValue(undefined);
     vi.mocked(ipcBridge.cron.removeJob.invoke).mockResolvedValue(undefined);
     kaneoTeamAgentsMock.mockReset().mockResolvedValue([]);
-    kaneoAddTeamAgentMock.mockReset().mockResolvedValue({});
+    kaneoAddTeamAgentMock.mockReset().mockResolvedValue({ id: 'agent-new' });
     kaneoRemoveTeamAgentMock.mockReset().mockResolvedValue(undefined);
     kaneoRenameTeamAgentMock.mockReset().mockResolvedValue(undefined);
     messageWarningMock.mockReset();
@@ -257,6 +257,7 @@ describe('useTeamSession cron cleanup', () => {
         assistant_name: 'Member',
         assistant_id: 'asst-1',
         model: 'claude',
+        kaneo_agent_id: 'agent-new',
         session_mcp_servers: [
           {
             id: 'builtin-kaneo',
@@ -290,7 +291,13 @@ describe('useTeamSession cron cleanup', () => {
 
     expect(ipcBridge.team.addAgent.invoke).toHaveBeenCalledWith({
       team_id: 'team-1',
-      assistant: { role: 'teammate', assistant_name: 'Member', assistant_id: 'asst-1', model: 'claude' },
+      assistant: {
+        role: 'teammate',
+        assistant_name: 'Member',
+        assistant_id: 'asst-1',
+        model: 'claude',
+        kaneo_agent_id: 'agent-new',
+      },
     });
     expect(ipcBridge.team.addAgentWithMcp.invoke).not.toHaveBeenCalled();
   });

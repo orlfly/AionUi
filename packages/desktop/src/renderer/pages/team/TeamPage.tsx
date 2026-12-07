@@ -35,6 +35,8 @@ import { TeamTabsProvider, useTeamTabs } from './hooks/TeamTabsContext';
 import { TeamIdentityProvider } from './identity/TeamIdentityContext';
 import { TeamPermissionProvider, useTeamPermission } from './hooks/TeamPermissionContext';
 import { useTeamSession } from './hooks/useTeamSession';
+import TeamBoardPanel from './board/TeamBoardPanel';
+import TeamRosterStrip from './components/TeamRosterStrip';
 import { useTeamRunView, type TeamRunViewState } from './hooks/useTeamRunView';
 import { getConversationOrNull } from '@/renderer/pages/conversation/utils/conversationCache';
 import { useActiveLease } from '@/renderer/pages/conversation/hooks/useActiveLease';
@@ -64,6 +66,7 @@ type TeamPageContentProps = {
   warmupPhase: TeamWarmupPhase;
   warmupRuntimeStatus: Map<string, TeamWarmupMemberState>;
   onRetryWarmup: () => void;
+  onTeamChanged: () => void;
 };
 
 const configErrorMessageKey = (error: unknown) => {
@@ -537,6 +540,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
   warmupPhase,
   warmupRuntimeStatus,
   onRetryWarmup,
+  onTeamChanged,
 }) => {
   const { t } = useTranslation();
   useActiveLease({ type: 'team', id: team.id });
@@ -814,13 +818,14 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
           isTemporaryWorkspace={isTeamWorkspaceTemporary}
           workspacePreferenceKey={team.id}
           onRenameTitle={onRenameTeam}
-          headerExtra={assistants.length > 1 ? <TeamViewToggle value={viewMode} onChange={setViewMode} /> : undefined}
+          headerExtra={assistants.length > 0 ? <TeamViewToggle value={viewMode} onChange={setViewMode} /> : undefined}
           headerLeading={
             <span className='inline-flex w-16px h-16px items-center justify-center shrink-0 leading-none text-t-primary'>
               <Peoples theme='outline' size='16' fill='currentColor' style={{ lineHeight: 0 }} />
             </span>
           }
         >
+          <TeamRosterStrip team={team} onChanged={onTeamChanged} />
           <div className='relative flex h-full'>
             <TeamWarmupOverlay
               phase={warmupPhase}
@@ -830,9 +835,13 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
               onRetry={onRetryWarmup}
             />
             {viewMode === 'board' ? (
-              // 看板视图：只读展现全队 mailbox 与 task-board。
               <div className='flex-1 h-full min-w-0'>
-                <TeamActivityView team={team} />
+                <TeamBoardPanel team={team} onTeamChanged={onTeamChanged} />
+              </div>
+            ) : viewMode === 'activity' ? (
+              // 活动视图：只读展现本客户端 mailbox 与 local task-board。
+              <div className='flex-1 h-full min-w-0'>
+                <TeamActivityView team={team} hideLocalTasks={Boolean(team.kaneo_project_id)} />
               </div>
             ) : isSingleView ? (
               // 单聊视图：全屏显示当前选中成员（activeSlotId），找不到时回退到 Leader。
@@ -1083,6 +1092,10 @@ const TeamPage: React.FC<Props> = ({ team }) => {
         warmupPhase={warmupPhase}
         warmupRuntimeStatus={warmupRuntimeStatus}
         onRetryWarmup={retryWarmup}
+        onTeamChanged={() => {
+          void mutateTeam();
+          void globalMutate((key) => typeof key === 'string' && key.startsWith('kaneo/team-roster-strip/'));
+        }}
       />
     </TeamTabsProvider>
   );

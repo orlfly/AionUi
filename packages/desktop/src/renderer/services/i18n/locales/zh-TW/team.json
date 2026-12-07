@@ -2,9 +2,15 @@
   "directory": {
     "manage": "Team management",
     "title": "Teams",
-    "tab": { "teams": "All teams", "invitations": "Invitations" },
+    "tab": {
+      "teams": "All teams",
+      "invitations": "Invitations"
+    },
     "empty": "No team yet. Create one from the sidebar.",
-    "role": { "owner": "Owner", "member": "Member" },
+    "role": {
+      "owner": "Owner",
+      "member": "Member"
+    },
     "memberCount": "{{count}} assistants",
     "projectCount": "{{count}} projects",
     "materialize": "Start team runtime",
@@ -139,7 +145,10 @@
     "membersHelper": "選擇團隊成員並指定一個團隊負責人。每個助手只能加入團隊一次。",
     "materializeHint": "這些助手已經是團隊成員。請選擇團隊負責人和工作空間，然後啟動本地執行環境。",
     "materializeEmpty": "該團隊還沒有本地助手成員。請先在團隊頁面新增助手。",
-    "memberHint": "沒有合適的助手當隊員？建立後可讓 Leader 在對話中建立臨時隊員。"
+    "memberHint": "沒有合適的助手當隊員？建立後可讓 Leader 在對話中建立臨時隊員。",
+    "projectLabel": "Kaneo project",
+    "projectPlaceholder": "Select a project",
+    "selectProject": "Select the Kaneo project this team should collaborate on"
   },
   "removeAgent": {
     "leader": "Choose another team leader before removing the current leader.",
@@ -172,7 +181,8 @@
     "label": "檢視",
     "parallel": "並行",
     "single": "單聊",
-    "board": "看板"
+    "board": "看板",
+    "activity": "Activity"
   },
   "warmup": {
     "title": "正在喚醒團隊…",
@@ -256,5 +266,20 @@
       "idle_notification": "閒置通知",
       "shutdown_request": "關閉請求"
     }
+  },
+  "board": {
+    "retry": "Retry",
+    "selectProject": "Select a project",
+    "selectProjectHint": "This team has several Kaneo projects. Choose the board this runtime should collaborate on.",
+    "noProject": "This team has no Kaneo project yet. Local chat stays available; the board starts after a project is created.",
+    "degraded": "Realtime updates are degraded. The board refreshes on its normal interval.",
+    "conflict": "The board changed while you were editing. Your unsaved task text is kept."
+  },
+  "roster": {
+    "title": "Team roster",
+    "remoteHint": "Remote assistant owned by {{owner}}. Read-only in this client.",
+    "unavailableHint": "This roster agent is bound to a local assistant that is no longer installed.",
+    "unavailable": "{{name}} · unavailable",
+    "join": "Join"
   }
 }

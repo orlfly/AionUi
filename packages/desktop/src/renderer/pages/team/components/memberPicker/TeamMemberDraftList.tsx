@@ -7,6 +7,8 @@ import { AssistantOptionLabel, type TeamAssistantOption } from '../assistantSele
 export type TeamMemberDraft = {
   selectionId: string;
   assistant: TeamAssistantOption;
+  /** Kaneo roster agent id when this member came from an existing team. */
+  kaneoAgentId?: string;
 };
 
 type Props = {

@@ -49,6 +49,8 @@ export type TeamAssistant = {
   status: TeammateStatus;
   cli_path?: string;
   assistant_id?: string;
+  /** Kaneo roster agent id bound to this local slot. */
+  kaneo_agent_id?: string;
   model?: string;
   pending_confirmations?: number;
   context_reset: TeamContextResetCapability;
@@ -69,6 +71,8 @@ export type TTeam = {
   agents?: TeamAssistant[];
   /** Current session permission mode (e.g. 'plan', 'auto'). Persisted so newly spawned assistants inherit it. */
   session_mode?: string;
+  /** Kaneo project this local team runtime collaborates on. */
+  kaneo_project_id?: string;
   created_at: number;
   updated_at: number;
 };

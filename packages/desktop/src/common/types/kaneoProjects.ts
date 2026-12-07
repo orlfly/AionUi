@@ -415,4 +415,5 @@ export type KaneoAgentSession = {
   refreshExpiresAt: number;
   projectId: string;
   agentRole: string;
+  agentId?: string;
 };

@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Button, Input, Message, Spin } from '@arco-design/web-react';
+import { Button, Input, Message, Select, Spin } from '@arco-design/web-react';
 import type { RefInputType } from '@arco-design/web-react/es/Input/interface';
 import { Plus } from '@icon-park/react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,7 @@ import { getConversationCreateErrorMessage } from '@renderer/pages/conversation/
 import { toSessionMcpServer } from '@renderer/hooks/mcp/catalog';
 import { buildKaneoMcpServerForAssistant } from '@renderer/services/kaneo/kaneoSync';
 import { kaneoProjectApi, kaneoErrorMessage } from '@renderer/services/kaneoProject/api';
+import { getTeamProjectSelection } from '@renderer/services/kaneo/kaneoTeamProject';
 import { useTeamAssistantOptions } from '../hooks/useTeamAssistantOptions';
 import type { TeamAssistantOption } from './assistantSelectUtils';
 import { resolveDefaultTeamAgentModel } from './teamCreateModelResolver';
@@ -47,6 +48,8 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
   const [selectedMembers, setSelectedMembers] = useState<TeamMemberDraft[]>([]);
   const [leaderSelectionId, setLeaderSelectionId] = useState<string | undefined>(undefined);
   const [workspace, setWorkspace] = useState('');
+  const [teamProjects, setTeamProjects] = useState<Array<{ id: string; name: string }>>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [rosterLoading, setRosterLoading] = useState(false);
   // 窄屏专用：助手选择器以下拉列表形式，锚在“添加成员”按钮上按需唤出。
@@ -72,6 +75,20 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
     rosterLoadedRef.current = kaneoTeamId;
     let cancelled = false;
     setRosterLoading(true);
+    void kaneoProjectApi.projects
+      .invoke({ teamId: kaneoTeamId })
+      .then((result) => {
+        if (cancelled) return;
+        setTeamProjects(result.projects);
+        const preferred = getTeamProjectSelection(kaneoTeamId);
+        setSelectedProjectId(
+          result.projects.find((project) => project.id === preferred)?.id ??
+            (result.projects.length === 1 ? result.projects[0]?.id : undefined)
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setTeamProjects([]);
+      });
     kaneoProjectApi.teamAgents
       .invoke({ teamId: kaneoTeamId })
       .then((agents) => {
@@ -80,9 +97,11 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
           .filter((agent) => agent.isMine && agent.localAssistantId)
           .map((agent) => {
             const assistant = assistantsRef.current.find((item) => item.id === agent.localAssistantId);
-            return assistant ? { selectionId: `roster-${agent.id}-${assistant.id}`, assistant } : null;
+            return assistant
+              ? { selectionId: `roster-${agent.id}-${assistant.id}`, assistant, kaneoAgentId: agent.id }
+              : null;
           })
-          .filter((draft): draft is TeamMemberDraft => Boolean(draft));
+          .filter((draft): draft is NonNullable<typeof draft> => Boolean(draft));
         setSelectedMembers(drafts);
         setLeaderSelectionId(drafts[0]?.selectionId);
       })
@@ -110,6 +129,8 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
     setSelectedMembers([]);
     setLeaderSelectionId(undefined);
     setWorkspace('');
+    setTeamProjects([]);
+    setSelectedProjectId(undefined);
     setAssistantDropdownOpen(false);
     setRosterLoading(false);
     rosterLoadedRef.current = null;
@@ -154,6 +175,12 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
       Message.warning(t('team.create.selectOneLeader', { defaultValue: 'Select one Team Leader' }));
       return;
     }
+    if (teamProjects.length > 1 && !selectedProjectId) {
+      Message.warning(
+        t('team.create.selectProject', { defaultValue: 'Select the Kaneo project this team should collaborate on' })
+      );
+      return;
+    }
     const user_id = user?.id ?? 'system_default_user';
     setLoading(true);
     try {
@@ -177,14 +204,42 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
       // register every selected assistant on its roster, then materialize the
       // local runtime under the same id.
       const targetTeam = kaneoTeam ?? (await kaneoProjectApi.createTeam.invoke({ name: name.trim() }));
-      // Projects belong to the team, so resolve member MCP servers only after
-      // the team exists. A brand-new team has no project yet, hence null.
+      // Projects belong to the team, so resolve the runtime project before
+      // member MCP servers. A team with several projects waits for the
+      // explicit selector in the team runtime.
+      const projects = (await kaneoProjectApi.projects.invoke({ teamId: targetTeam.id })).projects;
+      const preferredProjectId = getTeamProjectSelection(targetTeam.id);
+      const boundProjectId =
+        projects.find((project) => project.id === selectedProjectId)?.id ??
+        projects.find((project) => project.id === preferredProjectId)?.id ??
+        (projects.length === 1 ? projects[0]?.id : undefined);
+      const existingAgents = kaneoTeam ? await kaneoProjectApi.teamAgents.invoke({ teamId: targetTeam.id }) : [];
+      const rosterAgentByAssistant = new Map(
+        existingAgents
+          .filter((agent) => agent.isMine && agent.localAssistantId)
+          .map((agent) => [agent.localAssistantId!, agent.id])
+      );
+      for (const member of selectedMembers) {
+        if (rosterAgentByAssistant.has(member.assistant.id)) continue;
+        const rosterAgent = await kaneoProjectApi.addTeamAgent.invoke({
+          teamId: targetTeam.id,
+          assistantId: member.assistant.id,
+          assistantName: member.assistant.name,
+        });
+        rosterAgentByAssistant.set(member.assistant.id, rosterAgent.id);
+      }
+
+      // Member MCP servers must point at the same project the runtime watches.
       const resolvedTaskMcp = await Promise.all(
         selectedMembers.map(
           async (member) =>
             [
               member.selectionId,
-              await buildKaneoMcpServerForAssistant(member.assistant, { teamId: targetTeam.id }),
+              await buildKaneoMcpServerForAssistant(member.assistant, {
+                teamId: targetTeam.id,
+                projectId: boundProjectId,
+                agentId: rosterAgentByAssistant.get(member.assistant.id),
+              }),
             ] as const
         )
       );
@@ -195,23 +250,11 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
           role: member.selectionId === leaderSelectionId ? 'leader' : 'teammate',
           assistant_name: member.assistant.name,
           assistant_id: member.assistant.id,
+          kaneo_agent_id: rosterAgentByAssistant.get(member.assistant.id),
           model: modelBySelectionId.get(member.selectionId),
           ...(taskMcp ? { session_mcp_servers: [toSessionMcpServer(taskMcp)] } : {}),
         };
       });
-
-      const existingAgents = kaneoTeam ? await kaneoProjectApi.teamAgents.invoke({ teamId: targetTeam.id }) : [];
-      const registered = new Set(
-        existingAgents.filter((agent) => agent.isMine && agent.localAssistantId).map((agent) => agent.localAssistantId!)
-      );
-      for (const member of selectedMembers) {
-        if (registered.has(member.assistant.id)) continue;
-        await kaneoProjectApi.addTeamAgent.invoke({
-          teamId: targetTeam.id,
-          assistantId: member.assistant.id,
-          assistantName: member.assistant.name,
-        });
-      }
 
       const team = await ipcBridge.team.create.invoke({
         user_id,
@@ -220,6 +263,7 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
         workspace_mode: 'shared',
         agents,
         kaneo_team_id: targetTeam.id,
+        kaneo_project_id: boundProjectId,
       });
 
       // The platform bridge swallows provider errors and returns a sentinel object
@@ -290,6 +334,22 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
           menuTestId='team-create-workspace-menu'
         />
       </div>
+      {teamProjects.length > 1 ? (
+        <>
+          <div className='text-14px font-500 leading-21px text-t-secondary'>
+            {t('team.create.projectLabel', { defaultValue: 'Kaneo project' })}
+            <span className='ms-4px text-danger-6'>*</span>
+          </div>
+          <Select
+            value={selectedProjectId}
+            onChange={(value) => setSelectedProjectId(String(value))}
+            placeholder={t('team.create.projectPlaceholder', { defaultValue: 'Select a project' })}
+            options={teamProjects.map((project) => ({ label: project.name, value: project.id }))}
+            data-testid='team-create-project-select'
+            className='!h-38px !rounded-8px !text-13px'
+          />
+        </>
+      ) : null}
     </div>
   );
 

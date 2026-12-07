@@ -2,9 +2,15 @@
   "directory": {
     "manage": "Team management",
     "title": "Teams",
-    "tab": { "teams": "All teams", "invitations": "Invitations" },
+    "tab": {
+      "teams": "All teams",
+      "invitations": "Invitations"
+    },
     "empty": "No team yet. Create one from the sidebar.",
-    "role": { "owner": "Owner", "member": "Member" },
+    "role": {
+      "owner": "Owner",
+      "member": "Member"
+    },
     "memberCount": "{{count}} assistants",
     "projectCount": "{{count}} projects",
     "materialize": "Start team runtime",
@@ -139,7 +145,10 @@
     "membersHelper": "Ekip üyelerini seçin ve bir Ekip Lideri belirleyin. Her asistan ekibe yalnızca bir kez katılabilir.",
     "materializeHint": "Bu asistanlar zaten ekibe ait. Yerel çalışma ortamını başlatmak için Ekip Liderini ve çalışma alanını seçin.",
     "materializeEmpty": "Bu ekipte henüz yerel asistan üyesi yok. Önce ekip sayfasından bir tane ekleyin.",
-    "memberHint": "No suitable assistant as a member? After creation, let the Leader create temporary team members in chat."
+    "memberHint": "No suitable assistant as a member? After creation, let the Leader create temporary team members in chat.",
+    "projectLabel": "Kaneo project",
+    "projectPlaceholder": "Select a project",
+    "selectProject": "Select the Kaneo project this team should collaborate on"
   },
   "removeAgent": {
     "leader": "Choose another team leader before removing the current leader.",
@@ -172,7 +181,8 @@
     "label": "View",
     "parallel": "Parallel",
     "single": "Single",
-    "board": "Pano"
+    "board": "Pano",
+    "activity": "Activity"
   },
   "warmup": {
     "title": "Waking up the team…",
@@ -256,5 +266,20 @@
       "idle_notification": "Boşta bildirimi",
       "shutdown_request": "Kapatma isteği"
     }
+  },
+  "board": {
+    "retry": "Retry",
+    "selectProject": "Select a project",
+    "selectProjectHint": "This team has several Kaneo projects. Choose the board this runtime should collaborate on.",
+    "noProject": "This team has no Kaneo project yet. Local chat stays available; the board starts after a project is created.",
+    "degraded": "Realtime updates are degraded. The board refreshes on its normal interval.",
+    "conflict": "The board changed while you were editing. Your unsaved task text is kept."
+  },
+  "roster": {
+    "title": "Team roster",
+    "remoteHint": "Remote assistant owned by {{owner}}. Read-only in this client.",
+    "unavailableHint": "This roster agent is bound to a local assistant that is no longer installed.",
+    "unavailable": "{{name}} · unavailable",
+    "join": "Join"
   }
 }

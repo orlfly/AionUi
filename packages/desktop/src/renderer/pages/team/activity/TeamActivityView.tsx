@@ -28,27 +28,37 @@ import { useTeamActivityControls } from '../hooks/useTeamActivityControls';
 
 type Props = {
   team: TTeam;
+  /** Board-bound teams use Kaneo tasks; local task rows must not look shared. */
+  hideLocalTasks?: boolean;
 };
 
 /**
  * Read-only "message & task" board view for a team. Composes the lazy activity
  * feed, the control bar, and the board layout (one column per member lane).
  */
-const TeamActivityView: React.FC<Props> = ({ team }) => {
+const TeamActivityView: React.FC<Props> = ({ team, hideLocalTasks = false }) => {
   const { t } = useTranslation();
   const { assistants, colorOf } = useTeamTabs();
   const validLaneIds = useMemo(() => assistants.map((a) => a.slot_id), [assistants]);
   const [controls, setControls] = useTeamActivityControls(team.id, validLaneIds);
 
   // Content filter uses plural UI values; the feed/backend `kind` is singular.
-  const feedKind =
-    controls.contentFilter === 'messages' ? 'message' : controls.contentFilter === 'tasks' ? 'task' : 'all';
-  const { messages, tasks, isLoading, isLoadingMore, hasMore, loadMore } = useTeamActivityFeed(
-    team.id,
-    true,
-    controls.sortDirection,
-    feedKind
-  );
+  const feedKind = hideLocalTasks
+    ? 'message'
+    : controls.contentFilter === 'messages'
+      ? 'message'
+      : controls.contentFilter === 'tasks'
+        ? 'task'
+        : 'all';
+  const {
+    messages,
+    tasks: localTasks,
+    isLoading,
+    isLoadingMore,
+    hasMore,
+    loadMore,
+  } = useTeamActivityFeed(team.id, true, controls.sortDirection, feedKind);
+  const tasks = hideLocalTasks ? [] : localTasks;
 
   const knownSlots = useMemo(() => new Set(assistants.map((a) => a.slot_id)), [assistants]);
 

@@ -76,6 +76,7 @@ export async function verifyAgentToken(token: string) {
     typeof payload.projectId === "string" ? payload.projectId : "";
   const agentRole =
     typeof payload.agentRole === "string" ? payload.agentRole : "";
+  const agentId = typeof payload.agentId === "string" ? payload.agentId : "";
   if (!userId || !jti) {
     return null;
   }
@@ -89,9 +90,10 @@ export async function verifyAgentToken(token: string) {
     return null;
   }
 
+  let projectTeamId: string | null = null;
   if (projectId) {
     const [project] = await db
-      .select({ id: schema.projectTable.id })
+      .select({ id: schema.projectTable.id, teamId: schema.projectTable.teamId })
       .from(schema.projectTable)
       .where(
         and(
@@ -105,18 +107,58 @@ export async function verifyAgentToken(token: string) {
         message: `Agent token is bound to project ${projectId}, which no longer exists or is archived.`,
       });
     }
+    projectTeamId = project.teamId;
+  }
+
+  if (agentId) {
+    const [agent] = await db
+      .select({ id: schema.agentTable.id, ownerUserId: schema.agentTable.ownerUserId })
+      .from(schema.agentTable)
+      .where(
+        and(
+          eq(schema.agentTable.id, agentId),
+          eq(schema.agentTable.ownerUserId, userId),
+        ),
+      )
+      .limit(1);
+    if (!agent) {
+      throw new HTTPException(403, {
+        message: `Agent token identity ${agentId} is no longer owned by this account.`,
+      });
+    }
+    if (projectTeamId) {
+      const [membership] = await db
+        .select({ id: schema.teamAgentTable.id })
+        .from(schema.teamAgentTable)
+        .where(
+          and(
+            eq(schema.teamAgentTable.agentId, agentId),
+            eq(schema.teamAgentTable.teamId, projectTeamId),
+          ),
+        )
+        .limit(1);
+      if (!membership) {
+        throw new HTTPException(403, {
+          message: `Agent token identity ${agentId} is not on the project team roster.`,
+        });
+      }
+    }
   }
 
   const metadata = {
     source: "aioncore",
     projectId: projectId || null,
     agentRole: agentRole || null,
+    agentId: agentId || null,
+    jwtId: jti,
   };
 
   return {
     valid: true,
     key: {
-      id: jti,
+      // Legacy tokens without `agentId` keep the old JWT-id identity until
+      // they expire. New tokens act as the exact roster agent.
+      id: agentId || jti,
       userId,
       name: "AionCore agent",
       prefix: "aioncore",
