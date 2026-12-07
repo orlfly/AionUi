@@ -23,6 +23,12 @@
 - `tsc --noEmit`
 - `oxlint` (0 errors)
 
+## Packaged verification
+
+- Built `out/AionUi-2.2.2-linux-amd64.deb` (SHA256 `1d218fc9903213f93adad835bec5a893b37fc344ed72f7f92b1ec2160b0b7f2e`).
+- Confirmed the deb carries the new AionCore binary (`2a6f255a...`) and the rebuilt Kaneo API (`52cf153b...`).
+- Launched `out/linux-unpacked/AionUi` with an isolated profile, signed in through the bundled Kaneo login, and reached the main workspace without renderer errors.
+
 ## Not covered yet
 
 - Two-client packaged smoke against one live Kaneo instance (task 7.4-7.6, 8.7).
