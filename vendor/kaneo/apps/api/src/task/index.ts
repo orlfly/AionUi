@@ -914,6 +914,7 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
     } = c.req.valid("json");
 
     const currentUserId = c.get("userId");
+    const apiKey = c.get("apiKey");
 
     const parsedStartDate =
       startDate !== undefined
@@ -939,6 +940,7 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
       userId,
       currentUserId,
       requiredRole,
+      apiKey?.agentRole,
     );
 
     return c.json(task, 200);

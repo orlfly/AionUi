@@ -299,7 +299,8 @@
     "discardTitle": "Discard changes?",
     "discardConfirm": "You have unsaved changes. Discard them?",
     "discard": "Discard",
-    "close": "Close"
+    "close": "Close",
+    "requiredRole": "Required role"
   },
   "calendar": {
     "previous": "Previous month",

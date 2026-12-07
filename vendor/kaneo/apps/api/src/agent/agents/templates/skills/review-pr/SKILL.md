@@ -47,6 +47,16 @@ git diff main...HEAD
 
 ### 3. 检查项清单
 
+先读取任务的 `submittedRole`。如果它是 `product-design`、`architecture-design` 或 `ui-design`，使用下面的**工件评审清单**，不要套用代码检查项。
+
+#### 工件评审清单
+
+- **product-design**：PRD 的背景/目标/用户故事/可测试验收标准；异常与边界场景；低保真原型是否覆盖 default/empty/loading/error。
+- **architecture-design**：ADR 的 Context/Decision/Alternatives/Consequences；服务边界、数据所有权、API 契约、非功能需求、breaking change。
+- **ui-design**：Props 与 default/hover/active/disabled；design tokens 是否变量化；响应式断点；键盘/ARIA/对比度；高保真原型状态覆盖。
+
+#### 代码检查清单
+
 #### 3.1 代码正确性
 
 - 逻辑是否正确，边界情况是否处理
@@ -152,7 +162,7 @@ logger.error({ err, userId }, "login failed");
 
 ### 6. 输出评审报告
 
-评审报告作为 PR 评论提交：
+评审报告写入 Kaneo 任务评论（`create_task_comment`），VCS 可用时同步到 PR/MR 评论：
 
 ```markdown
 ## Code Review
@@ -202,13 +212,16 @@ logger.error({ err, userId }, "login failed");
 
 ## 完成后
 
-1. 将评审报告作为 PR 评论提交（`gh pr review <number> --comment --body-file review.md`）
-2. 通过 `claim-task` 认领任务时，code-review 领到的是 `in-review` 任务（评审锁），**不会**改动 `userId` / `claimedBy`；评审结束要通过变更任务状态来释放评审锁：
-   - **评审通过**：调用 `PUT /api/task/status/{taskId}`，`{"status":"done"}`（任务完成）
+1. 先在 `repo/` 内运行受影响的测试或构建；无法运行时在报告中写明原因和 CI 证据链接
+2. 用 `create_task_comment` 把评审报告写入任务；VCS 可用时同步到 PR/MR
+3. 通过 `claim-task` 认领任务时，code-review 领到的是 `in-review` 任务（评审锁），**不会**改动 `userId` / `claimedBy`；评审结束要通过变更任务状态来释放评审锁：
+   - **评审通过且 `submittedRole` 是文档/设计角色**：调用 `PUT /api/task/status/{taskId}`，`{"status":"in-acceptance"}`，交给工件所有者验收
+   - **评审通过且是代码/测试/运维任务**：调用 `PUT /api/task/status/{taskId}`，`{"status":"in-testing"}`，交给测试门禁
    - **发现必须修复的问题（Blocker / 关键 Major）**：调用 `PUT /api/task/status/{taskId}`，`{"status":"in-progress"}`，让任务回到实现者手中返工，之后原实现 agent 修复并重新提交 `in-review`
    - **评审过程中决定放弃**：`POST /api/task/release/{taskId}`（释放评审锁，任务仍保持 `in-review`，其它评审可接手）
-3. 如果发现需要修复的问题，使用 `claim-task` skill 创建后续任务并设置 `requiredRole: coding`
-4. 如果发现测试不足，使用 `claim-task` skill 创建后续任务并设置 `requiredRole: testing`
-5. 创建后续任务时**必须**在同一次请求里声明关系（`relations`）：与当前任务存在先后关系用 `blocks`，仅相关用 `related`；不要先建任务再补
+4. **不要**把任务直接设为 `done`；`done` 只能由 `in-acceptance` 或 `ready-for-release` 门禁的负责角色设置
+5. 如果发现需要修复的问题，使用 `claim-task` skill 创建后续任务并设置 `requiredRole: coding`
+6. 如果发现测试不足，使用 `claim-task` skill 创建后续任务并设置 `requiredRole: testing`
+7. 创建后续任务时**必须**在同一次请求里声明关系（`relations`）：与当前任务存在先后关系用 `blocks`，仅相关用 `related`；不要先建任务再补
 
-> 不要直接修改代码（仅评审）。评审通过后任务进入 `done`；要求返工时任务回到 `in-progress`，由实现 agent 处理后再提交 `in-review`。
+> 不要直接修改代码（仅评审）。评审通过后代码任务进入 `in-testing`，文档/设计任务进入 `in-acceptance`；要求返工时任务回到 `in-progress`，由实现 agent 处理后再提交 `in-review`。

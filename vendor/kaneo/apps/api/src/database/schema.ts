@@ -174,6 +174,8 @@ export const agentTable = pgTable(
       }),
     localAssistantId: text("local_assistant_id").notNull(),
     name: text("name").notNull(),
+    /** Kaneo execution role used for claim routing and roster coverage. */
+    role: text("role"),
     createdAt: timestamp("created_at", { mode: "date" })
       .defaultNow()
       .notNull(),
@@ -414,6 +416,11 @@ export const taskTable = pgTable(
     claimedBy: text("claimed_by"),
     claimedAt: timestamp("claimed_at", { mode: "date" }),
     requiredRole: text("required_role"),
+    /**
+     * Role that submitted the task for review. Review passes route code work
+     * to testing and document/design work to its owning role for acceptance.
+     */
+    submittedRole: text("submitted_role"),
     // Review lock: which agent key currently owns the code review of this
     // task. Independent of the implementer's claim fields so a reviewer never
     // steals attribution. Null means the review is unclaimed.

@@ -77,10 +77,16 @@
 
 1. 运行测试确认通过
 2. 提交 PR（submit-pr skill）
-3. 调用 `PUT /api/task/:id` 将任务状态更新为 `in-review`
+3. 调用 `PUT /api/task/status/:id` 将任务状态更新为 `in-review`；服务端会自动把 `requiredRole` 设为 `code-review`
 4. 如果发现额外工作需要处理，创建后续任务（claim-task skill）
 5. 创建后续任务**必须**在同一次请求里声明关系（`relations`），不要先建任务再补：
   - 排期（`startDate` / `dueDate`，ISO 8601）：按任务规模和依赖估一个合理日期范围，默认从当天开始。没有排期的任务不会出现在甘特图上
   - 关系类型：`blocks`（新任务阻塞目标）、`subtask`（source 是父任务、target 是新任务）、`related`（双向相关）；`blocks` / `subtask` 的方向由 source/target 决定，不要写反
   - 请求体形如 `"relations": [{"targetTaskId": "<被阻塞或相关的任务 id>", "relationType": "blocks"}]`；任务与关系在同一事务内创建，关系被拒时任务不会落库
   - 被阻塞的子任务 `startDate` 不早于阻塞者的 `dueDate`；先查相关任务的现有排期再排，不要全部堆在同一天
+
+## 交付门禁
+
+- 提交 `in-review` 后不要直接把任务设为 `done`。code review 通过后任务会进入 `in-testing`。
+- 测试失败会回到 `in-progress`，`requiredRole` 回到 `coding`；先认领 rework，修复后重新提交 `in-review`。
+- 只有测试和发布门禁通过后，任务才允许进入 `done`。

@@ -11,12 +11,27 @@ const projectsInvoke = vi.fn();
 const agentsInvoke = vi.fn();
 const kickBoardInvoke = vi.fn();
 const bindProjectInvoke = vi.fn();
+const updateTaskInvoke = vi.fn();
 const boardError = vi.hoisted(() => ({ current: undefined as unknown }));
 const boardVisible = vi.hoisted(() => ({ current: true }));
+const taskRequiredRole = vi.hoisted(() => ({ current: undefined as string | undefined }));
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue || key }),
+  useTranslation: () => ({
+    t: (key: string, options?: { defaultValue?: string; roles?: string; title?: string }) =>
+      (options?.defaultValue || key)
+        .replace('{{roles}}', options?.roles ?? '')
+        .replace('{{title}}', options?.title ?? ''),
+  }),
 }));
+
+vi.mock('@arco-design/web-react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@arco-design/web-react')>();
+  return {
+    ...actual,
+    Message: { ...actual.Message, success: vi.fn(), error: vi.fn() },
+  };
+});
 
 vi.mock('@/common', () => ({
   ipcBridge: {
@@ -33,6 +48,7 @@ vi.mock('@renderer/services/kaneoProject', () => ({
     teamAgents: { invoke: (...args: unknown[]) => agentsInvoke(...args) },
     moveTask: { invoke: vi.fn() },
     createTask: { invoke: vi.fn() },
+    updateTask: { invoke: (...args: unknown[]) => updateTaskInvoke(...args) },
   },
   kaneoErrorMessage: (error: unknown) => String(error),
 }));
@@ -70,6 +86,7 @@ vi.mock('@renderer/pages/projects/hooks/useProjectBoard', () => ({
                 dueDate: null,
                 createdAt: null,
                 description: null,
+                requiredRole: taskRequiredRole.current,
               },
             ],
           },
@@ -131,10 +148,14 @@ beforeEach(() => {
   projectsInvoke.mockReset();
   agentsInvoke.mockReset();
   kickBoardInvoke.mockReset();
+  kickBoardInvoke.mockResolvedValue(undefined);
   bindProjectInvoke.mockReset();
   bindProjectInvoke.mockResolvedValue(undefined);
+  updateTaskInvoke.mockReset();
+  updateTaskInvoke.mockResolvedValue(undefined);
   boardError.current = undefined;
   boardVisible.current = true;
+  taskRequiredRole.current = undefined;
   agentsInvoke.mockResolvedValue([
     {
       id: 'agent-remote',
@@ -144,6 +165,7 @@ beforeEach(() => {
       joinedAt: '2026-01-01T00:00:00Z',
       isMine: false,
       localAssistantId: null,
+      role: 'coding',
     },
   ]);
 });
@@ -201,4 +223,16 @@ test('surfaces a retry when the bound project can no longer be loaded', async ()
 
   await waitFor(() => expect(screen.getByText(/Project not found/)).toBeInTheDocument());
   expect(screen.getByText('Retry')).toBeInTheDocument();
+});
+
+test('warns when no roster agent covers a required role and can hand it to a human', async () => {
+  projectsInvoke.mockResolvedValue({ projects: [{ id: 'p1', name: 'One', slug: 'one', teamId: 't1' }] });
+  taskRequiredRole.current = 'devops';
+
+  render(<TeamBoardPanel team={team('p1', 't5')} />);
+
+  await waitFor(() => expect(screen.getByTestId('team-board-missing-roles')).toBeInTheDocument());
+  expect(screen.getByTestId('team-board-missing-roles')).toHaveTextContent('devops');
+  screen.getByText('Hand “Remote work” to a human').click();
+  await waitFor(() => expect(updateTaskInvoke).toHaveBeenCalledWith({ taskId: 'task-1', requiredRole: 'human' }));
 });

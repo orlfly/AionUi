@@ -299,7 +299,8 @@
     "discardTitle": "Скасувати зміни?",
     "discardConfirm": "Є незбережені зміни. Скасувати їх?",
     "discard": "Скасувати",
-    "close": "Закрити"
+    "close": "Закрити",
+    "requiredRole": "Required role"
   },
   "calendar": {
     "previous": "Попередній місяць",

@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { isAgentRole } from "@kaneo/permissions";
 import { Hono } from "hono";
 import { describeRoute, resolver, validator } from "hono-openapi";
 import * as v from "valibot";
@@ -48,6 +49,7 @@ const teamAgentSchema = v.object({
   joinedAt: v.date(),
   isMine: v.boolean(),
   localAssistantId: v.nullable(v.string()),
+  role: v.nullable(v.string()),
 });
 
 const teamInvitationSchema = v.object({
@@ -69,6 +71,7 @@ const httpError = v.object({ message: v.string() });
 const assistantInput = v.object({
   assistantId: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
   assistantName: v.pipe(v.string(), v.minLength(1), v.maxLength(160)),
+  role: v.optional(v.pipe(v.string(), v.maxLength(64))),
 });
 
 const team = new Hono<{
@@ -554,7 +557,8 @@ const team = new Hono<{
     describeRoute({
       operationId: "addTeamAgent",
       tags: ["Teams"],
-      description: "Add one of the caller's assistants to the roster; owner only",
+      description:
+        "Add one of the caller's assistants to the roster, or update its role when it is already present; owner only",
       responses: {
         200: {
           description: "Roster entry",
@@ -567,7 +571,7 @@ const team = new Hono<{
           content: { "application/json": { schema: resolver(httpError) } },
         },
         409: {
-          description: "Assistant already on the roster",
+          description: "Assistant already on the roster and no role was supplied",
           content: { "application/json": { schema: resolver(httpError) } },
         },
       },
@@ -579,12 +583,16 @@ const team = new Hono<{
     async (c) => {
       const userId = c.get("userId");
       const { teamId } = c.req.valid("param");
-      const { assistantId, assistantName } = c.req.valid("json");
+      const { assistantId, assistantName, role } = c.req.valid("json");
+      if (role !== undefined && !isAgentRole(role)) {
+        return c.json({ message: "Unknown agent role" }, 400);
+      }
       const added = await addTeamAgent(
         teamId,
         userId,
         assistantId,
         assistantName,
+        role,
       );
       publishEvent("team.agent_added", {
         teamId,

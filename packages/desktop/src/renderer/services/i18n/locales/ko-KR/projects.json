@@ -299,7 +299,8 @@
     "discardTitle": "변경 사항을 버릴까요?",
     "discardConfirm": "저장하지 않은 변경 사항이 있습니다. 버릴까요?",
     "discard": "버리기",
-    "close": "닫기"
+    "close": "닫기",
+    "requiredRole": "Required role"
   },
   "calendar": {
     "previous": "이전 달",

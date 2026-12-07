@@ -538,7 +538,7 @@ export function registerMcpTools(
     "update_task",
     {
       description:
-        "Update a task (fetches current task, merges fields, then full update).",
+        "Update task fields (title, description, dates, priority, assignee). Do not use this for status or requiredRole changes: agents must use update_task_status so delivery gates and review locks stay consistent.",
       inputSchema: z.object({
         taskId: nonEmptyString,
         title: optionalNonEmptyString,
@@ -597,7 +597,7 @@ export function registerMcpTools(
     "update_task_status",
     {
       description:
-        "Update only the status (column) of a task. Setting 'paused' requires pausedReason so the paused column stays actionable; prefer pause_task when you also want the task recorded as claimed by you.",
+        "Update only the status (column) of a task. Delivery gates are enforced: code review passes to in-testing (code work) or in-acceptance (document/design work); testing passes to ready-for-release; only in-acceptance or ready-for-release can reach done. Setting 'paused' requires pausedReason so the paused column stays actionable; prefer pause_task when you also want the task recorded as claimed by you.",
       inputSchema: z.object({
         taskId: nonEmptyString,
         status: nonEmptyString,
@@ -627,7 +627,7 @@ export function registerMcpTools(
     "claim_task",
     {
       description:
-        "Atomically claim a task for this agent. Implementation roles claim an unassigned to-do task (sets the assignee and moves it to in-progress); a code-review agent instead takes the review lock on an in-review task without touching the implementer's assignee/claimed_by or the status. Returns 409 if the task is already claimed or already under review by another agent.",
+        "Atomically claim a task for this agent. Implementation roles claim an unassigned to-do task (sets the assignee and moves it to in-progress); testing/devops/artifact roles claim their gate stage (in-testing, ready-for-release, in-acceptance) without changing its status; a code-review agent instead takes the review lock on an in-review task without touching the implementer's assignee/claimed_by or the status. Returns 409 if the task is already claimed or already under review by another agent.",
       inputSchema: z.object({ taskId: nonEmptyString }),
     },
     async (args) =>
@@ -642,7 +642,7 @@ export function registerMcpTools(
     "claim_next_task",
     {
       description:
-        "Find and atomically claim the best available task across the caller's team projects. Tasks blocked by an unfinished `blocks` prerequisite are skipped, so the returned task can always be started; use get_task_relations to see what a task waits on and what it unblocks. Implementation roles claim the best to-do task: the caller's own assignments are prioritized (matched by the caller's agent key, so personas that share one user id do not receive each other's work), then unassigned tasks whose required role matches the caller's role (or is generic). If the best match is the caller's own in-progress task (rework), it is returned with `resumed: true` and no new claim is written. A code-review agent instead claims the best in-review task whose review is not already claimed by another reviewer, and takes the review lock without changing the assignee, claimed_by, or status. Ordering: due date (soonest first), priority (urgent first), creation date (oldest first). Tasks with requiredRole = \"human\" are always excluded for agent callers. If the API key is bound to a project (metadata.projectId), only tasks in that project are considered; one agent session then serves exactly one project. Returns 404 if no matching tasks are available.",
+        "Find and atomically claim the best available task across the caller's team projects. Tasks blocked by an unfinished `blocks` prerequisite are skipped, so the returned task can always be started; use get_task_relations to see what a task waits on and what it unblocks. Implementation roles claim the best to-do task, then their own gate stage (testing -> in-testing, devops -> ready-for-release, artifact roles -> in-acceptance): the caller's own assignments are prioritized (matched by the caller's agent key, so personas that share one user id do not receive each other's work), then unassigned tasks whose required role matches the caller's role (or is generic). If the best match is the caller's own in-progress or gate task, it is returned with `resumed: true` and no new claim is written. A code-review agent instead claims the best in-review task whose review is not already claimed by another reviewer, and takes the review lock without changing the assignee, claimed_by, or status. Ordering: due date (soonest first), priority (urgent first), creation date (oldest first). Tasks with requiredRole = \"human\" are always excluded for agent callers. If the API key is bound to a project (metadata.projectId), only tasks in that project are considered; one agent session then serves exactly one project. Returns 404 if no matching tasks are available.",
       inputSchema: z.object({
         projectId: optionalNonEmptyString,
         priorities: z.array(z.string()).optional(),

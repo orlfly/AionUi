@@ -78,10 +78,17 @@
 ## 完成后
 
 1. 将需求文档提交到仓库（创建 PR 仅包含文档变更与原型静态文件）
-2. 调用 `PUT /api/task/:id` 将任务状态更新为 `in-review`
+2. 调用 `PUT /api/task/status/:id` 将任务状态更新为 `in-review`；服务端会自动把 `requiredRole` 设为 `code-review`
 3. 如果需求拆分为多个开发任务，创建子任务并设置对应的 `requiredRole`
 4. 创建子任务**必须**在同一次请求里声明关系（`relations`），不要先建任务再补：
   - 排期（`startDate` / `dueDate`，ISO 8601）：按任务规模和依赖估一个合理日期范围，默认从当天开始。没有排期的任务不会出现在甘特图上
   - 子任务用 `subtask`（source = 当前需求任务，target = 新子任务）；有先后关系时用 `blocks`，仅相关时用 `related`
   - 请求体形如 `"relations": [{"targetTaskId": "<子任务或相关任务 id>", "relationType": "subtask"}]`；任务与关系在同一事务内创建，关系被拒时任务不会落库
   - 与其它任务有依赖时，`startDate` 不早于依赖任务的 `dueDate`；先查相关任务现有排期再排
+
+## 验收门禁
+
+- 你的文档任务通过 code review 后会进入 `in-acceptance`，`requiredRole` 回到 `product-design`。
+- 先用 `claim_next_task` 或 `claim` 认领该任务，再按 PRD 的验收标准逐条核对交付物。
+- 通过：`PUT /api/task/status/:id` 设为 `done`；不通过：设为 `in-progress`，在任务评论中写明缺失项。
+- 不要在 `in-review` 阶段直接把任务设为 `done`。

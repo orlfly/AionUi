@@ -14,7 +14,7 @@ import { getConversationCreateErrorMessage } from '@renderer/pages/conversation/
 import { toSessionMcpServer } from '@renderer/hooks/mcp/catalog';
 import { buildKaneoMcpServerForAssistant } from '@renderer/services/kaneo/kaneoSync';
 import { kaneoProjectApi, kaneoErrorMessage } from '@renderer/services/kaneoProject/api';
-import { getTeamProjectSelection } from '@renderer/services/kaneo/kaneoTeamProject';
+import { getTeamProjectSelection, resolveAssistantKaneoRole } from '@renderer/services/kaneo/kaneoTeamProject';
 import { useTeamAssistantOptions } from '../hooks/useTeamAssistantOptions';
 import type { TeamAssistantOption } from './assistantSelectUtils';
 import { resolveDefaultTeamAgentModel } from './teamCreateModelResolver';
@@ -225,6 +225,7 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
           teamId: targetTeam.id,
           assistantId: member.assistant.id,
           assistantName: member.assistant.name,
+          role: resolveAssistantKaneoRole(member.assistant),
         });
         rosterAgentByAssistant.set(member.assistant.id, rosterAgent.id);
       }

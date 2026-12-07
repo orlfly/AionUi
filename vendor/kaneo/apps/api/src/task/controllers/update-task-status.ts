@@ -1,10 +1,17 @@
 import type { AgentRole } from "@kaneo/permissions";
+import { isHumanRequiredRole } from "@kaneo/permissions";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { columnTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { assertValidTaskStatus } from "../validate-task-fields";
+import {
+  gateRequiredRole,
+  gateReworkTarget,
+  isGateStatus,
+  reviewPassTarget,
+} from "../task-stage";
 
 async function updateTaskStatus({
   id,
@@ -33,6 +40,19 @@ async function updateTaskStatus({
 
   await assertValidTaskStatus(status, existingTask.projectId);
 
+  // A human handoff reserves the task even from an agent that already holds a
+  // gate claim. Without this guard that stale claim could keep advancing a
+  // task the board just handed to a person.
+  if (
+    agentRole !== undefined &&
+    existingTask.status !== status &&
+    isHumanRequiredRole(existingTask.requiredRole)
+  ) {
+    throw new HTTPException(403, {
+      message: "Task is reserved for human team members",
+    });
+  }
+
   // A paused task without a reason is indistinguishable from an abandoned
   // task, so the generic status endpoint enforces the same rule as
   // `POST /task/pause/:id`. Agents that only know the status tool therefore
@@ -52,8 +72,10 @@ async function updateTaskStatus({
   });
 
   const isReviewer = agentRole === "code-review";
+  const existingStatus = existingTask.status;
+  const submittedRole = existingTask.submittedRole;
   const leavingInReview =
-    existingTask.status === "in-review" && status !== "in-review";
+    existingStatus === "in-review" && status !== "in-review";
   const hasReviewLock =
     existingTask.reviewClaimedBy != null &&
     existingTask.reviewClaimedBy === agentKeyId;
@@ -88,24 +110,100 @@ async function updateTaskStatus({
     });
   }
 
-  // Keep the task's requiredRole aligned with the stage it is entering:
-  //   in-progress -> the agent's own role (except reviewer rework: null, so
-  //     the original implementer can pick it back up)
-  //   in-review   -> code-review (the reviewer)
-  //   done        -> null for every caller (completed, no longer needs a role)
-  // Other statuses leave requiredRole untouched.
-  let nextRequiredRole = existingTask.requiredRole;
-  if (status === "done") {
-    // Completion is final regardless of who moved the task: a done task must
-    // not keep advertising a claim role. Web/human transitions used to skip
-    // this branch and left 61/412 done tasks role-tagged.
-    nextRequiredRole = null;
-  } else if (agentRole !== undefined) {
-    if (status === "in-progress") {
-      nextRequiredRole = isReviewer ? null : agentRole;
-    } else if (status === "in-review") {
-      nextRequiredRole = "code-review";
+  const existingGate = isGateStatus(existingStatus) ? existingStatus : null;
+  const hasStageClaim =
+    existingTask.claimedBy != null && existingTask.claimedBy === agentKeyId;
+  const stageClaimedByOther =
+    existingGate !== null &&
+    existingTask.claimedBy != null &&
+    existingTask.claimedBy !== agentKeyId;
+  const ownsAcceptance =
+    existingGate === "in-acceptance" &&
+    agentRole !== undefined &&
+    agentRole === gateRequiredRole(existingGate, submittedRole);
+
+  // Agents cannot skip a gate. Humans may still override from the web UI.
+  if (agentRole !== undefined && status !== existingStatus) {
+    let allowed = false;
+    let reason = "Task cannot move to this stage from its current stage";
+
+    if (existingGate === "in-testing") {
+      allowed =
+        agentRole === "testing" &&
+        hasStageClaim &&
+        (status === "ready-for-release" || status === "in-progress");
+      reason = stageClaimedByOther
+        ? "Testing gate is claimed by another agent"
+        : "Only the claimed testing agent can finish the testing gate";
+    } else if (existingGate === "in-acceptance") {
+      allowed =
+        ownsAcceptance &&
+        hasStageClaim &&
+        (status === "done" || status === "in-progress");
+      reason = stageClaimedByOther
+        ? "Acceptance gate is claimed by another agent"
+        : "Only the owning artifact role can accept this task";
+    } else if (existingGate === "ready-for-release") {
+      allowed =
+        agentRole === "devops" &&
+        hasStageClaim &&
+        (status === "done" || status === "in-progress");
+      reason = stageClaimedByOther
+        ? "Release gate is claimed by another agent"
+        : "Only the claimed DevOps agent can release this task";
+    } else if (existingStatus === "in-review") {
+      const pass = reviewPassTarget(submittedRole);
+      // A reviewer may pass or rework its own claimed review. The submitter
+      // (or any agent, when no reviewer has engaged) may still withdraw an
+      // unclaimed review back to in-progress; the earlier lock guard rejects
+      // attempts to disrupt a review another reviewer is actively holding.
+      allowed =
+        status === "in-progress" ||
+        (isReviewer &&
+          ((status === "in-testing" && pass.status === "in-testing") ||
+            (status === "in-acceptance" && pass.status === "in-acceptance")));
+      reason =
+        "A reviewer must send code work to testing, artifact work to acceptance, or back for rework";
+    } else if (existingStatus === "in-progress" || existingStatus === "to-do") {
+      allowed = status === "in-progress" || status === "in-review";
+      reason = "Work must be submitted to review before it can pass a gate";
     }
+
+    if (!allowed) {
+      throw new HTTPException(403, { message: reason });
+    }
+  }
+
+  // Keep requiredRole aligned with the stage the task is entering. Gate
+  // stages are claimable only by their owning role; leaving a gate frees the
+  // stage claim so the next role can pick it up.
+  let nextRequiredRole = existingTask.requiredRole;
+  let nextSubmittedRole = existingTask.submittedRole;
+  let clearClaim = false;
+  if (status === "done") {
+    nextRequiredRole = null;
+    clearClaim = true;
+  } else if (status === "in-review") {
+    nextSubmittedRole = agentRole ?? existingTask.submittedRole;
+    nextRequiredRole = "code-review";
+  } else if (status === "in-testing") {
+    nextRequiredRole = "testing";
+    clearClaim = true;
+  } else if (status === "in-acceptance") {
+    nextRequiredRole = gateRequiredRole("in-acceptance", submittedRole);
+    clearClaim = true;
+  } else if (status === "ready-for-release") {
+    nextRequiredRole = "devops";
+    clearClaim = true;
+  } else if (status === "in-progress") {
+    if (existingStatus === "in-review") {
+      nextRequiredRole = submittedRole ?? null;
+    } else if (existingGate) {
+      nextRequiredRole = gateReworkTarget(existingGate, submittedRole).requiredRole;
+    } else {
+      nextRequiredRole = isReviewer ? null : (agentRole ?? nextRequiredRole);
+    }
+    clearClaim = true;
   }
 
   // Leaving in-review releases the review lock. The lock is only meaningful
@@ -118,11 +216,14 @@ async function updateTaskStatus({
       status,
       columnId: column?.id ?? null,
       requiredRole: nextRequiredRole,
+      submittedRole: nextSubmittedRole,
       // Leaving `paused` for any other status clears the stale reason, the
       // same way `resumeTask` does.
       pausedReason: status === "paused" ? pauseReason : null,
       reviewClaimedBy: releaseReviewLock ? null : existingTask.reviewClaimedBy,
       reviewClaimedAt: releaseReviewLock ? null : existingTask.reviewClaimedAt,
+      claimedBy: clearClaim ? null : existingTask.claimedBy,
+      claimedAt: clearClaim ? null : existingTask.claimedAt,
     })
     .where(eq(taskTable.id, id))
     .returning();

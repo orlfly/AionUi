@@ -299,7 +299,8 @@
     "discardTitle": "Değişiklikler atılsın mı?",
     "discardConfirm": "Kaydedilmemiş değişiklikler var. Atılsın mı?",
     "discard": "At",
-    "close": "Kapat"
+    "close": "Kapat",
+    "requiredRole": "Required role"
   },
   "calendar": {
     "previous": "Önceki ay",

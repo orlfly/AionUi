@@ -2654,9 +2654,9 @@ export const kaneoProjects = {
   unarchiveTeam: httpPost<unknown, { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/unarchive`),
   deleteTeam: httpDelete<unknown, { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}`),
   teamAgents: httpGet<KaneoTeamAgent[], { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/agents`),
-  addTeamAgent: httpPost<KaneoTeamAgent, { teamId: string; assistantId: string; assistantName: string }>(
+  addTeamAgent: httpPost<KaneoTeamAgent, { teamId: string; assistantId: string; assistantName: string; role?: string }>(
     (p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/agents`,
-    (p) => ({ assistantId: p.assistantId, assistantName: p.assistantName })
+    (p) => ({ assistantId: p.assistantId, assistantName: p.assistantName, role: p.role })
   ),
   removeTeamAgent: httpDelete<unknown, { teamId: string; agentId: string }>(
     (p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/agents/${kaneoId(p.agentId)}`

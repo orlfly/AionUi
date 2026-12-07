@@ -44,6 +44,8 @@ export type KaneoTeamAgent = {
   isMine: boolean;
   /** Only populated for the caller's own assistants. */
   localAssistantId: string | null;
+  /** Kaneo execution role used for gate routing and coverage. */
+  role: string | null;
 };
 
 export type KaneoTeamInvitationStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'expired';
@@ -92,6 +94,19 @@ export type KaneoProjectList = {
 
 export type KaneoPriority = 'no-priority' | 'low' | 'medium' | 'high' | 'urgent';
 
+/** Execution roles used by Kaneo claim routing and delivery gates. */
+export const KANEO_AGENT_ROLES = [
+  'coding',
+  'product-design',
+  'architecture-design',
+  'devops',
+  'ui-design',
+  'testing',
+  'code-review',
+] as const;
+
+export type KaneoAgentRole = (typeof KANEO_AGENT_ROLES)[number];
+
 /** Board task shape returned by Kaneo. */
 export type KaneoTask = {
   id: string;
@@ -111,6 +126,7 @@ export type KaneoTask = {
   dueDate: string | null;
   createdAt: string | null;
   requiredRole?: string | null;
+  submittedRole?: string | null;
   labels?: KaneoLabel[];
   externalLinks?: unknown[];
 };
@@ -320,6 +336,7 @@ export type KaneoUpdateTaskInput = {
   startDate?: string | null;
   dueDate?: string | null;
   userId?: string | null;
+  requiredRole?: string | null;
 };
 
 /** Operations accepted by Kaneo's single-request bulk task endpoint. */

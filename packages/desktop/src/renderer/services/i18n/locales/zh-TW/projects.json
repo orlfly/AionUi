@@ -299,7 +299,8 @@
     "discardTitle": "放棄變更？",
     "discardConfirm": "有尚未儲存的變更，確定要放棄嗎？",
     "discard": "放棄",
-    "close": "關閉"
+    "close": "關閉",
+    "requiredRole": "Required role"
   },
   "calendar": {
     "previous": "上個月",

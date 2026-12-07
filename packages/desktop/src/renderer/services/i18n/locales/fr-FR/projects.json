@@ -299,7 +299,8 @@
     "discardTitle": "Abandonner les modifications ?",
     "discardConfirm": "Des modifications ne sont pas enregistrées. Les abandonner ?",
     "discard": "Abandonner",
-    "close": "Fermer"
+    "close": "Fermer",
+    "requiredRole": "Required role"
   },
   "calendar": {
     "previous": "Mois précédent",

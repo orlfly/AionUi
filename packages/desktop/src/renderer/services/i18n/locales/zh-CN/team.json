@@ -2,9 +2,15 @@
   "directory": {
     "manage": "团队管理",
     "title": "团队",
-    "tab": { "teams": "全部团队", "invitations": "邀请" },
+    "tab": {
+      "teams": "全部团队",
+      "invitations": "邀请"
+    },
     "empty": "暂无团队，请从侧边栏创建。",
-    "role": { "owner": "创建者", "member": "成员" },
+    "role": {
+      "owner": "创建者",
+      "member": "成员"
+    },
     "memberCount": "{{count}} 个助手",
     "projectCount": "{{count}} 个项目",
     "materialize": "启动团队运行时",
@@ -191,7 +197,10 @@
     "selectProjectHint": "该团队有多个 Kaneo 项目。请选择此运行时协作的项目看板。",
     "noProject": "该团队还没有 Kaneo 项目。本地聊天仍可用；创建项目后即可启用看板。",
     "degraded": "实时更新已降级，看板会按正常间隔刷新。",
-    "conflict": "编辑期间看板已更新，未保存的任务文本会保留。"
+    "conflict": "编辑期间看板已更新，未保存的任务文本会保留。",
+    "missingRoles": "当前没有在线助手覆盖这些所需角色：{{roles}}",
+    "handToHuman": "将“{{title}}”交给人工",
+    "handToHumanDone": "任务已交给人工"
   },
   "warmup": {
     "title": "正在唤醒团队…",
@@ -275,5 +284,15 @@
       "idle_notification": "空闲通知",
       "shutdown_request": "关闭请求"
     }
+  },
+  "role": {
+    "coding": "编码",
+    "product-design": "产品设计",
+    "architecture-design": "架构设计",
+    "devops": "运维",
+    "ui-design": "界面设计",
+    "testing": "测试",
+    "code-review": "代码评审",
+    "human": "人工"
   }
 }

@@ -78,10 +78,17 @@
 
 1. 运行完整测试套件确认通过
 2. 提交 PR（submit-pr skill），PR 描述包含测试报告
-3. 调用 `PUT /api/task/:id` 将任务状态更新为 `in-review`
+3. 调用 `PUT /api/task/status/:id` 将任务状态更新为 `in-review`；服务端会自动把 `requiredRole` 设为 `code-review`
 4. 如果测试发现 bug，创建后续任务并设置 `requiredRole: coding`
 5. 创建后续任务**必须**在同一次请求里声明关系（`relations`），不要先建任务再补：
   - 排期（`startDate` / `dueDate`，ISO 8601）：按任务规模和依赖估一个合理日期范围，默认从当天开始。没有排期的任务不会出现在甘特图上
   - 修复任务与当前任务存在先后关系时用 `blocks`，仅相关时用 `related`；拆分同类工作时用 `subtask`
   - 请求体形如 `"relations": [{"targetTaskId": "<相关任务 id>", "relationType": "related"}]`；任务与关系在同一事务内创建，关系被拒时任务不会落库
   - 与其它任务有依赖时，`startDate` 不早于依赖任务的 `dueDate`；先查相关任务现有排期再排
+
+## 测试门禁
+
+- code review 通过后，实现任务会进入 `in-testing`，`requiredRole` 为 `testing`。
+- 先认领该任务，运行受影响测试和验收场景，把测试报告写入任务评论。
+- 通过：`PUT /api/task/status/:id` 设为 `ready-for-release`；不通过：设为 `in-progress` 并写明复现步骤。
+- 不要跳过 `in-testing` 直接把任务设为 `done`。

@@ -77,10 +77,17 @@
 
 1. 验证配置语法（docker build / helm lint / kubectl dry-run）
 2. 提交 PR（submit-pr skill）
-3. 调用 `PUT /api/task/:id` 将任务状态更新为 `in-review`
+3. 调用 `PUT /api/task/status/:id` 将任务状态更新为 `in-review`；服务端会自动把 `requiredRole` 设为 `code-review`
 4. 如果发现额外工作需要处理，创建后续任务（claim-task skill）
 5. 创建后续任务**必须**在同一次请求里声明关系（`relations`），不要先建任务再补：
   - 排期（`startDate` / `dueDate`，ISO 8601）：按任务规模和依赖估一个合理日期范围，默认从当天开始。没有排期的任务不会出现在甘特图上
   - 关系类型：`blocks`（新任务阻塞目标）、`subtask`（source 是父任务、target 是新任务）、`related`（双向相关）；方向由 source/target 决定，不要写反
   - 请求体形如 `"relations": [{"targetTaskId": "<被阻塞或相关的任务 id>", "relationType": "blocks"}]`；任务与关系在同一事务内创建，关系被拒时任务不会落库
   - 被阻塞的子任务 `startDate` 不早于阻塞者的 `dueDate`；先查相关任务现有排期再排，不要全部堆在同一天
+
+## 发布门禁
+
+- 测试通过后任务会进入 `ready-for-release`，`requiredRole` 为 `devops`。
+- 先认领该任务，完成部署 dry-run、回滚方案和发布检查清单，并把结果写入任务评论。
+- 通过：设为 `done`；失败：设为 `in-progress` 并写明阻塞原因。
+- 生产发布需要人工审批时，保持任务在 `ready-for-release` 并 @ 人类负责人，不要自行绕过审批。

@@ -299,7 +299,8 @@
     "discardTitle": "Änderungen verwerfen?",
     "discardConfirm": "Es gibt ungespeicherte Änderungen. Verwerfen?",
     "discard": "Verwerfen",
-    "close": "Schließen"
+    "close": "Schließen",
+    "requiredRole": "Required role"
   },
   "calendar": {
     "previous": "Vorheriger Monat",

@@ -299,7 +299,8 @@
     "discardTitle": "Отменить изменения?",
     "discardConfirm": "Есть несохранённые изменения. Отменить их?",
     "discard": "Отменить",
-    "close": "Закрыть"
+    "close": "Закрыть",
+    "requiredRole": "Required role"
   },
   "calendar": {
     "previous": "Предыдущий месяц",

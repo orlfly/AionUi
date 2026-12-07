@@ -6,6 +6,7 @@ import db, { schema } from "../../database";
 import { agentTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { listOpenBlockers } from "../../task-relation/blockers";
+import { gateStatusForRole } from "../task-stage";
 
 type ClaimResult = {
   taskId: string;
@@ -47,7 +48,7 @@ export async function claimTask({
   const now = new Date();
 
   const isCodeReview = agentRole === "code-review";
-  const claimableStatus = isCodeReview ? "in-review" : "to-do";
+  const gateStatus = gateStatusForRole(agentRole);
 
   // Verify the task is claimable by this agent before locking on it.
   const [candidate] = await db
@@ -86,12 +87,16 @@ export async function claimTask({
     : candidate.assigneeOwnerId === userId;
   const isMineInProgress =
     !isCodeReview && candidate.status === "in-progress" && ownedByCaller;
+  const isGateCandidate =
+    !isCodeReview && gateStatus !== null && candidate.status === gateStatus;
   const statusAllowed = isCodeReview
     ? candidate.status === "in-review"
-    : candidate.status === "to-do" || isMineInProgress;
+    : candidate.status === "to-do" || isMineInProgress || isGateCandidate;
   if (!statusAllowed) {
     throw new HTTPException(409, {
-      message: `Task is not available for claiming (already assigned or not in ${claimableStatus} status)`,
+      message: isCodeReview
+        ? "Task is not available for claiming (not in in-review status)"
+        : "Task is not available for claiming (already assigned or not in an actionable stage)",
     });
   }
 
@@ -149,13 +154,17 @@ export async function claimTask({
   // keep the original assignee bypass. code-review claims are exempt from the
   // implementer rules: they match any unlocked in-review task (the review mutex
   // above already rejected another reviewer).
-  const implementationAllowed = hasAgentKey
+  const implementationAllowed = isGateCandidate
     ? !claimedByAnotherPersona &&
       roleAllows &&
-      (candidate.claimedBy === agentKeyId ||
-        (candidate.claimedBy === null &&
-          (candidate.userId === null || assignedToMe)))
-    : assignedToMe || (candidate.userId === null && roleAllows);
+      (candidate.claimedBy === null || candidate.claimedBy === agentKeyId)
+    : hasAgentKey
+      ? !claimedByAnotherPersona &&
+        roleAllows &&
+        (candidate.claimedBy === agentKeyId ||
+          (candidate.claimedBy === null &&
+            (candidate.userId === null || assignedToMe)))
+      : assignedToMe || (candidate.userId === null && roleAllows);
   const claimAllowed = isCodeReview
     ? candidate.status === "in-review"
     : implementationAllowed;
@@ -173,6 +182,15 @@ export async function claimTask({
       taskId: candidate.id,
       title: candidate.title ?? "",
       status: "in-progress",
+      claimed: true,
+      resumed: true,
+    };
+  }
+  if (isGateCandidate && candidate.claimedBy === agentKeyId) {
+    return {
+      taskId: candidate.id,
+      title: candidate.title ?? "",
+      status: gateStatus,
       claimed: true,
       resumed: true,
     };
@@ -197,9 +215,18 @@ export async function claimTask({
   // Re-check under the row lock
   const whereClauses = [
     eq(schema.taskTable.id, taskId),
-    eq(schema.taskTable.status, claimableStatus),
+    eq(schema.taskTable.status, isGateCandidate ? gateStatus : isCodeReview ? "in-review" : "to-do"),
   ];
-  if (assignedToMe) {
+  if (isGateCandidate) {
+    whereClauses.push(
+      sql<boolean>`(${schema.taskTable.claimedBy} IS NULL OR ${schema.taskTable.claimedBy} = ${agentKeyId ?? ""})`,
+    );
+    if (agentRole !== undefined) {
+      whereClauses.push(
+        sql<boolean>`(${schema.taskTable.requiredRole} IS NULL OR ${schema.taskTable.requiredRole} = ${agentRole})`,
+      );
+    }
+  } else if (assignedToMe) {
     whereClauses.push(
       sql`EXISTS (
         SELECT 1 FROM "agent" a
@@ -238,6 +265,11 @@ export async function claimTask({
             reviewClaimedBy: agentKeyId ?? null,
             reviewClaimedAt: now,
           }
+        : isGateCandidate
+          ? {
+              claimedBy: agentKeyId ?? null,
+              claimedAt: now,
+            }
         : {
             claimedBy: agentKeyId ?? null,
             claimedAt: now,
@@ -279,7 +311,7 @@ export async function claimTask({
   // Implementation claims move the task to in-progress and therefore change
   // its status; review claims keep it in-review, so only emit status_changed
   // for the former.
-  if (!isCodeReview) {
+  if (!isCodeReview && !isGateCandidate) {
     await publishEvent("task.status_changed", {
       taskId: claimed.id,
       projectId: claimed.projectId,

@@ -14,6 +14,7 @@ import type { KaneoTeamAgent } from '@/common/types/kaneoProjects';
 import { kaneoProjectApi } from '@renderer/services/kaneoProject';
 import { useTeamAssistantOptions } from '../hooks/useTeamAssistantOptions';
 import { useTeamTabs } from '../hooks/TeamTabsContext';
+import type { TeamAssistantOption } from './assistantSelectUtils';
 
 type Props = {
   team: TTeam;
@@ -33,11 +34,12 @@ const TeamRosterStrip: React.FC<Props> = ({ team, onChanged }) => {
   const { assistants: localSlots, addAssistant, removeAssistant, membershipMutationBusy } = useTeamTabs();
   const { assistants: localAssistants } = useTeamAssistantOptions(i18n?.language ?? 'en-US');
   const [joining, setJoining] = useState<string>();
-  const { data: rosterData } = useSWR(team.id ? `kaneo/team-roster-strip/${team.id}` : null, () =>
+  const { data: rosterData, mutate: mutateRoster } = useSWR(team.id ? `kaneo/team-roster/${team.id}` : null, () =>
     kaneoProjectApi.teamAgents.invoke({ teamId: team.id }).catch((): KaneoTeamAgent[] => [])
   );
   const roster = rosterData ?? [];
   const reconciledRef = useRef<string | undefined>(undefined);
+  const backfilledRef = useRef<string | undefined>(undefined);
 
   // A roster refresh is authoritative: an owned slot whose roster agent is gone
   // must stop locally instead of receiving board work for a removed identity.
@@ -68,6 +70,47 @@ const TeamRosterStrip: React.FC<Props> = ({ team, onChanged }) => {
     [localAssistants]
   );
 
+  // Roster agents created before role tracking have a null role. The owning
+  // client knows the local assistant template, so it backfills the role once
+  // and shares it with every other client through the team runtime.
+  useEffect(() => {
+    if (!rosterData || membershipMutationBusy) return;
+    const pending: Array<{ agent: KaneoTeamAgent; assistant: TeamAssistantOption }> = [];
+    for (const agent of rosterData) {
+      if (!agent.isMine || agent.role || !agent.localAssistantId) continue;
+      const assistant = localAssistantById.get(agent.localAssistantId);
+      if (assistant) pending.push({ agent, assistant });
+    }
+    if (pending.length === 0) return;
+    const signature = pending
+      .map((entry) => `${entry.agent.id}:${entry.assistant.agent_role}`)
+      .toSorted()
+      .join(',');
+    if (backfilledRef.current === signature) return;
+    backfilledRef.current = signature;
+    void (async () => {
+      let changed = false;
+      for (const entry of pending) {
+        try {
+          await kaneoProjectApi.addTeamAgent.invoke({
+            teamId: team.id,
+            assistantId: entry.assistant.id,
+            assistantName: entry.assistant.name,
+            role: entry.assistant.agent_role,
+          });
+          changed = true;
+        } catch {
+          // A failed backfill only leaves the roster role unknown; the board
+          // still surfaces the missing role and offers a human handoff.
+        }
+      }
+      if (changed) {
+        await mutateRoster();
+        onChanged?.();
+      }
+    })();
+  }, [rosterData, membershipMutationBusy, localAssistantById, mutateRoster, onChanged, team.id]);
+
   if (roster.length === 0) return null;
 
   const join = async (agent: KaneoTeamAgent) => {
@@ -80,6 +123,7 @@ const TeamRosterStrip: React.FC<Props> = ({ team, onChanged }) => {
         assistant_name: assistant.name,
         assistant_id: assistant.id,
         kaneo_agent_id: agent.id,
+        kaneo_role: agent.role ?? assistant.agent_role,
       });
       onChanged?.();
     } catch (error) {
@@ -101,9 +145,12 @@ const TeamRosterStrip: React.FC<Props> = ({ team, onChanged }) => {
         const hasSlot = slotByAgent.has(agent.id);
         if (hasSlot) {
           return (
-            <Tag key={agent.id} size='small' color='green' data-testid={`team-roster-member-${agent.id}`}>
-              {agent.name}
-            </Tag>
+            <span key={agent.id} className='inline-flex items-center gap-4px'>
+              <Tag size='small' color='green' data-testid={`team-roster-member-${agent.id}`}>
+                {agent.name}
+              </Tag>
+              {agent.role && <Tag size='small'>{t(`team.role.${agent.role}`, { defaultValue: agent.role })}</Tag>}
+            </span>
           );
         }
         if (!agent.isMine) {
@@ -115,9 +162,12 @@ const TeamRosterStrip: React.FC<Props> = ({ team, onChanged }) => {
                 owner: agent.ownerName,
               })}
             >
-              <Tag key={agent.id} size='small' data-testid={`team-roster-remote-${agent.id}`}>
-                {`${agent.name} · ${agent.ownerName}`}
-              </Tag>
+              <span className='inline-flex items-center gap-4px'>
+                <Tag key={agent.id} size='small' data-testid={`team-roster-remote-${agent.id}`}>
+                  {`${agent.name} · ${agent.ownerName}`}
+                </Tag>
+                {agent.role && <Tag size='small'>{t(`team.role.${agent.role}`, { defaultValue: agent.role })}</Tag>}
+              </span>
             </Tooltip>
           );
         }

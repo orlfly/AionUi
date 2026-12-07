@@ -32,3 +32,13 @@
 ## Not covered yet
 
 - Two-client packaged smoke against one live Kaneo instance (task 7.4-7.6, 8.7).
+
+## Delivery governance follow-up (7 roles kept)
+
+- Added `in-testing`, `in-acceptance`, and `ready-for-release` gate columns. Code work goes review -> testing -> release; artifact work (`product-design`, `architecture-design`, `ui-design`) goes review -> acceptance. Only the gate's owning role can finish it, and rejecting returns the task to `in-progress` with the rework role.
+- `code-review` records `submittedRole` on submit, may run tests/builds in the attached `repo/`, and never sets `done`. Agents cannot change `status` or `requiredRole` through `PUT /api/task/{id}`; humans can.
+- `requiredRole = human` reserves a task even from an agent that already holds a gate claim. A human handoff can finish the task from the web UI.
+- Team roster agents persist `role`; known roles are validated at the API boundary. Roster agents created before role tracking are backfilled from the owning client's local assistant template, and the API treats a re-add with an explicit role as an idempotent role update.
+- The board warns when no roster role covers a task's `requiredRole` and offers a per-task handoff to a human. `TaskDetailPanel` exposes a `Required role` selector.
+- Verification: `task-stage` (5), `delivery-gates.integration` (2), `role-definitions` (3), `team-lifecycle.integration` (3), AionCore `service_proxy` (4), `aionui-api-types` (536), team/projects renderer suites (197), `tsc --noEmit`, i18n validation.
+- Packaged verification (`out/AionUi-2.2.2-linux-amd64.deb`, SHA256 `ef671fd14cfee540e2457cf9ecf1bb6ec217680b7e2364f16ee158e29aa7c029`): the board renders To Do / In Progress / In Review / In Testing / In Acceptance / Ready for Release / Done; the roster shows `coding`, `code-review`, `testing`, `devops`, and backfills a cleared role from the owning client; a task with `requiredRole = architecture-design` raises the missing-role warning, and `Hand to a human` writes `requiredRole = human` through AionCore and clears the warning.

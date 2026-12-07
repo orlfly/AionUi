@@ -12,7 +12,10 @@ const DEFAULT_COLUMNS = [
   { name: "To Do", slug: "to-do", position: 0, isFinal: false },
   { name: "In Progress", slug: "in-progress", position: 1, isFinal: false },
   { name: "In Review", slug: "in-review", position: 2, isFinal: false },
-  { name: "Done", slug: "done", position: 3, isFinal: true },
+  { name: "In Testing", slug: "in-testing", position: 3, isFinal: false },
+  { name: "In Acceptance", slug: "in-acceptance", position: 4, isFinal: false },
+  { name: "Ready for Release", slug: "ready-for-release", position: 5, isFinal: false },
+  { name: "Done", slug: "done", position: 6, isFinal: true },
 ];
 
 const EVENT_MAPPING: Record<string, string> = {

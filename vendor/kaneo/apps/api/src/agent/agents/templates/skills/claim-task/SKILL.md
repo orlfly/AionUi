@@ -67,11 +67,17 @@ curl -X PUT "${KANEO_API_URL}/api/task/status/${taskId}" \
   }'
 ```
 
-状态流转：`to-do` → `in-progress` → `in-review` → `done`
+状态流转：
+
+- 代码/测试/运维任务：`to-do` → `in-progress` → `in-review` → `in-testing` → `ready-for-release` → `done`
+- 文档/设计任务：`to-do` → `in-progress` → `in-review` → `in-acceptance` → `done`
 
 > **requiredRole 自动流转**：服务端会按目标状态自动设置 requiredRole，无需手动传值：
 > - → `in-progress`：requiredRole 设为 agent 的设定角色
 > - → `in-review`：requiredRole 设为 `code-review`
+> - → `in-testing`：requiredRole 设为 `testing`
+> - → `in-acceptance`：requiredRole 设为提交评审的工件角色
+> - → `ready-for-release`：requiredRole 设为 `devops`
 > - → `done`：requiredRole 清空（NULL）
 
 **code-review 的 review 认领（特殊）**：
@@ -81,11 +87,19 @@ curl -X PUT "${KANEO_API_URL}/api/task/status/${taskId}" \
 > **重要提醒（code-review）**：`in-review` 任务的 `assignee` / `claimed_by` **必然**是原实现者（例如 coding key），**这不代表任务被占用，评审 agent 照常认领**。直接 claim 会得到评审锁（200，状态仍为 `in-review`）；不要因为任务详情里 `claimed_by` / `assignee` 有值就跳过、误判为"已认领"或等待实现者释放。只有 `claim` 返回 409（"already claimed by another reviewer"）才表示评审锁被别的评审 agent 占用。
 
 评审完成时，评审 agent 通过更新任务状态来释放评审锁：
-- **评审通过**：`PUT /api/task/status/{taskId}` `{"status":"done"}`（任务完成）
-- **需要返工**：`PUT /api/task/status/{taskId}` `{"status":"in-progress"}`（任务回到实现者手中，`requiredRole` 清空）
+- **评审通过（代码/测试/运维）**：`PUT /api/task/status/{taskId}` `{"status":"in-testing"}`（进入测试门禁）
+- **评审通过（文档/设计）**：`PUT /api/task/status/{taskId}` `{"status":"in-acceptance"}`（回到工件所有者验收）
+- **需要返工**：`PUT /api/task/status/{taskId}` `{"status":"in-progress"}`（任务回到实现者手中）
 - 评审过程中放弃：`POST /api/task/release/{taskId}`（只清除评审锁，任务仍保持 `in-review`，其它评审可接手）
 
-> **返工后如何重新领取（实现者）**：评审将任务置回 `in-progress`（`requiredRole` 清空）时，任务仍分配在**原实现者**名下。实现者无需新建任务——调用 `claim_next_task`（或 `claim/{taskId}`）会直接回到这个 `in-progress` 的返工任务（返回 `status: in-progress`），修复后再次 `PUT /api/task/status/{taskId}` `{"status":"in-review"}` 提交复审。
+> **返工后如何重新领取（实现者）**：评审或门禁将任务置回 `in-progress` 时，任务仍分配在**原实现者**名下。实现者无需新建任务——调用 `claim_next_task`（或 `claim/{taskId}`）会直接回到这个 `in-progress` 的返工任务（返回 `status: in-progress`），修复后再次 `PUT /api/task/status/{taskId}` `{"status":"in-review"}` 提交复审。
+
+### 2.1 门禁任务领取
+
+- `in-testing` 任务由 `testing` agent 认领，通过后设为 `ready-for-release`，失败设为 `in-progress`。
+- `in-acceptance` 任务由提交评审的 `product-design` / `architecture-design` / `ui-design` agent 认领，通过后设为 `done`，失败设为 `in-progress`。
+- `ready-for-release` 任务由 `devops` agent 认领，发布检查通过后设为 `done`，失败设为 `in-progress`。
+- 门禁任务必须先 claim 再改状态；未持有门禁认领的 agent 改状态会被拒绝。
 
 > 只有持有评审锁的 agent（或人类）能结束 `in-review` 状态的评审；评审 agent 不能把任务重新设回 `in-review`（防止评审死循环）。
 

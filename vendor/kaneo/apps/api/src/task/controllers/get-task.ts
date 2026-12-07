@@ -27,6 +27,7 @@ async function getTask(taskId: string) {
       assigneeId: agentTable.id,
       projectId: taskTable.projectId,
       requiredRole: taskTable.requiredRole,
+      submittedRole: taskTable.submittedRole,
     })
     .from(taskTable)
     .leftJoin(agentTable, eq(taskTable.userId, agentTable.id))

@@ -17,6 +17,7 @@ import { projectTable, taskTable } from "../../database/schema";
 import { hasOpenBlocker } from "../../task-relation/blockers";
 import { listAccessibleTeamIds } from "../../utils/team-role";
 import { claimTask } from "./claim-task";
+import { gateStatusForRole } from "../task-stage";
 
 /**
  * Find the best unclaimed to-do task across the caller's team projects and
@@ -82,10 +83,15 @@ export async function claimNextTask({
   //    - implementation roles: to-do tasks with requiredRole null or my role
   //    - human callers: to-do tasks with requiredRole null or "human"
   const isCodeReview = agentRole === "code-review";
+  const gateStatus = gateStatusForRole(agentRole);
   // Implementation roles resume their own in-progress work (e.g. a task sent
   // back for rework) before taking new to-do work, so "mine" spans both.
-  const mineStatuses = isCodeReview ? ["in-review"] : ["to-do", "in-progress"];
-  const freeStatuses = isCodeReview ? ["in-review"] : ["to-do"];
+  const mineStatuses = isCodeReview
+    ? ["in-review"]
+    : ["to-do", "in-progress", ...(gateStatus ? [gateStatus] : [])];
+  const freeStatuses = isCodeReview
+    ? ["in-review"]
+    : ["to-do", ...(gateStatus ? [gateStatus] : [])];
 
   // Persona attribution (Kaneo #57): several API keys may share one `userId`
   // (the human team member) while the persona lives in `metadata.agentRole`.
@@ -106,7 +112,9 @@ export async function claimNextTask({
       : assignedToMyAgent;
   const freeCondition: SQL = isCodeReview
     ? isNull(taskTable.reviewClaimedBy)
-    : isNull(taskTable.userId);
+    : gateStatus
+      ? sql<boolean>`((${taskTable.status} = ${gateStatus} AND ${taskTable.claimedBy} IS NULL) OR (${taskTable.status} <> ${gateStatus} AND ${taskTable.userId} IS NULL))`
+      : isNull(taskTable.userId);
 
   const baseMineConditions: SQL[] = [
     inArray(taskTable.projectId, projectIds),
@@ -179,6 +187,7 @@ export async function claimNextTask({
       id: taskTable.id,
       status: taskTable.status,
       title: taskTable.title,
+      claimedBy: taskTable.claimedBy,
     })
     .from(taskTable)
     .where(and(...baseMineConditions))
@@ -192,6 +201,7 @@ export async function claimNextTask({
         id: taskTable.id,
         status: taskTable.status,
         title: taskTable.title,
+        claimedBy: taskTable.claimedBy,
       })
       .from(taskTable)
       .where(and(...baseFreeConditions))
@@ -219,6 +229,19 @@ export async function claimNextTask({
       taskId: bestTaskId,
       title: candidates[0]?.title ?? "",
       status: "in-progress",
+      claimed: true,
+      resumed: true,
+    };
+  }
+  if (
+    gateStatus &&
+    candidates[0]?.status === gateStatus &&
+    candidates[0]?.claimedBy === (agentKeyId ?? "")
+  ) {
+    return {
+      taskId: bestTaskId,
+      title: candidates[0]?.title ?? "",
+      status: gateStatus,
       claimed: true,
       resumed: true,
     };

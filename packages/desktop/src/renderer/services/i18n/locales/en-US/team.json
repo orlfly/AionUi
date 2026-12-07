@@ -2,9 +2,15 @@
   "directory": {
     "manage": "Team management",
     "title": "Teams",
-    "tab": { "teams": "All teams", "invitations": "Invitations" },
+    "tab": {
+      "teams": "All teams",
+      "invitations": "Invitations"
+    },
     "empty": "No team yet. Create one from the sidebar.",
-    "role": { "owner": "Owner", "member": "Member" },
+    "role": {
+      "owner": "Owner",
+      "member": "Member"
+    },
     "memberCount": "{{count}} assistants",
     "projectCount": "{{count}} projects",
     "materialize": "Start team runtime",
@@ -191,7 +197,10 @@
     "selectProjectHint": "This team has several Kaneo projects. Choose the board this runtime should collaborate on.",
     "noProject": "This team has no Kaneo project yet. Local chat stays available; the board starts after a project is created.",
     "degraded": "Realtime updates are degraded. The board refreshes on its normal interval.",
-    "conflict": "The board changed while you were editing. Your unsaved task text is kept."
+    "conflict": "The board changed while you were editing. Your unsaved task text is kept.",
+    "missingRoles": "No online assistant covers these required roles: {{roles}}",
+    "handToHuman": "Hand “{{title}}” to a human",
+    "handToHumanDone": "Task handed to a human"
   },
   "warmup": {
     "title": "Waking up the team…",
@@ -275,5 +284,15 @@
       "idle_notification": "Idle notice",
       "shutdown_request": "Shutdown request"
     }
+  },
+  "role": {
+    "coding": "Coding",
+    "product-design": "Product design",
+    "architecture-design": "Architecture design",
+    "devops": "DevOps",
+    "ui-design": "UI design",
+    "testing": "Testing",
+    "code-review": "Code review",
+    "human": "Human"
   }
 }

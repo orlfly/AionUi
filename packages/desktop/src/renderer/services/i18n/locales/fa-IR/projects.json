@@ -299,7 +299,8 @@
     "discardTitle": "تغییرات کنار گذاشته شود؟",
     "discardConfirm": "تغییرات ذخیره‌نشده‌ای وجود دارد. کنار گذاشته شوند؟",
     "discard": "کنار گذاشتن",
-    "close": "بستن"
+    "close": "بستن",
+    "requiredRole": "Required role"
   },
   "calendar": {
     "previous": "ماه قبل",

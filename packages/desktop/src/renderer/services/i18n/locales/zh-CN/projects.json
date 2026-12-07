@@ -299,7 +299,8 @@
     "discardTitle": "放弃修改？",
     "discardConfirm": "有未保存的修改，确定放弃吗？",
     "discard": "放弃",
-    "close": "关闭"
+    "close": "关闭",
+    "requiredRole": "所需角色"
   },
   "calendar": {
     "previous": "上个月",

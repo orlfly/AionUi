@@ -27,6 +27,8 @@ export type TeamAssistantInput = Pick<
   TeamAssistant,
   'role' | 'assistant_name' | 'assistant_id' | 'model' | 'kaneo_agent_id'
 > & {
+  /** Resolved Kaneo execution role used for roster and gate routing. */
+  kaneo_role?: string;
   /** Builtin session MCP servers resolved for this member (e.g. Kaneo tasks). */
   session_mcp_servers?: ISessionMcpServer[];
   /** Non-builtin MCP row ids resolved for this member. */

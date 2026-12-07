@@ -4,6 +4,7 @@ import { resolveAssistantAvatar } from '@renderer/utils/model/assistantAvatar';
 import ThemedLogo from '@/renderer/components/agent/ThemedLogo';
 import { resolveAssistantName } from '@renderer/utils/model/assistantDisplay';
 import { assistantRuntimeKey, type Assistant } from '@/common/types/agent/assistantTypes';
+import { resolveAssistantKaneoRole } from '@renderer/services/kaneo/kaneoTeamProject';
 
 /** Team leader selector entry derived from the unified assistant catalog. */
 export type TeamAssistantOption = {
@@ -17,6 +18,8 @@ export type TeamAssistantOption = {
   team_selectable?: boolean;
   /** Why this assistant cannot currently be used in team mode. */
   team_block_reason?: string;
+  /** Resolved Kaneo execution role used for roster and gate routing. */
+  agent_role: string;
 };
 
 export function assistantToOption(assistant: Assistant, localeKey = 'en-US'): TeamAssistantOption {
@@ -27,6 +30,7 @@ export function assistantToOption(assistant: Assistant, localeKey = 'en-US'): Te
     icon: assistant.avatar,
     team_selectable: assistant.team_selectable,
     team_block_reason: assistant.team_block_reason,
+    agent_role: resolveAssistantKaneoRole(assistant),
   };
 }
 

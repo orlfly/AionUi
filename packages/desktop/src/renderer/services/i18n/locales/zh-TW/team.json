@@ -273,7 +273,10 @@
     "selectProjectHint": "This team has several Kaneo projects. Choose the board this runtime should collaborate on.",
     "noProject": "This team has no Kaneo project yet. Local chat stays available; the board starts after a project is created.",
     "degraded": "Realtime updates are degraded. The board refreshes on its normal interval.",
-    "conflict": "The board changed while you were editing. Your unsaved task text is kept."
+    "conflict": "The board changed while you were editing. Your unsaved task text is kept.",
+    "missingRoles": "No online assistant covers these required roles: {{roles}}",
+    "handToHuman": "Hand “{{title}}” to a human",
+    "handToHumanDone": "Task handed to a human"
   },
   "roster": {
     "title": "Team roster",
@@ -281,5 +284,15 @@
     "unavailableHint": "This roster agent is bound to a local assistant that is no longer installed.",
     "unavailable": "{{name}} · unavailable",
     "join": "Join"
+  },
+  "role": {
+    "coding": "Coding",
+    "product-design": "Product design",
+    "architecture-design": "Architecture design",
+    "devops": "DevOps",
+    "ui-design": "UI design",
+    "testing": "Testing",
+    "code-review": "Code review",
+    "human": "Human"
   }
 }

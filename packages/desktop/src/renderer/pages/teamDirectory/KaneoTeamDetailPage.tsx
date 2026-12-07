@@ -73,6 +73,7 @@ const KaneoTeamDetailPage: React.FC = () => {
         teamId: team.id,
         assistantId: assistant.id,
         assistantName: assistant.name,
+        role: assistant.agent_role,
       });
       setAssistantId(undefined);
       await refresh();

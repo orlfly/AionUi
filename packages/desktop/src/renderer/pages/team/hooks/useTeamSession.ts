@@ -139,6 +139,7 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
         teamId: team.id,
         assistantId: assistant.assistant_id,
         assistantName: assistant.assistant_name,
+        role: assistant.kaneo_role,
       });
       const taskMcp = await buildKaneoMcpServerForAssistant(assistant.assistant_id, {
         teamId: team.id,

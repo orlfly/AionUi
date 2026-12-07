@@ -299,7 +299,8 @@
     "discardTitle": "Descartar alterações?",
     "discardConfirm": "Há alterações não salvas. Descartá-las?",
     "discard": "Descartar",
-    "close": "Fechar"
+    "close": "Fechar",
+    "requiredRole": "Required role"
   },
   "calendar": {
     "previous": "Mês anterior",

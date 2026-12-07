@@ -35,6 +35,7 @@ export type TeamAgentSummary = {
   joinedAt: Date;
   isMine: boolean;
   localAssistantId: string | null;
+  role: string | null;
 };
 
 export type TeamInvitationSummary = {
@@ -259,6 +260,7 @@ export async function listTeamAgents(
       ownerUserId: agentTable.ownerUserId,
       ownerName: userTable.name,
       localAssistantId: agentTable.localAssistantId,
+      role: agentTable.role,
       joinedAt: teamAgentTable.joinedAt,
     })
     .from(teamAgentTable)
@@ -277,6 +279,7 @@ export async function listTeamAgents(
       joinedAt: row.joinedAt,
       isMine,
       localAssistantId: isMine ? row.localAssistantId : null,
+      role: row.role,
     };
   });
 }
@@ -286,6 +289,7 @@ async function findOrCreateAgent(
   ownerUserId: string,
   assistantId: string,
   assistantName: string,
+  role?: string,
 ): Promise<string> {
   const [existing] = await tx
     .select({ id: agentTable.id })
@@ -301,7 +305,7 @@ async function findOrCreateAgent(
   if (existing) {
     await tx
       .update(agentTable)
-      .set({ name: assistantName })
+      .set({ name: assistantName, ...(role ? { role } : {}) })
       .where(eq(agentTable.id, existing.id));
     return existing.id;
   }
@@ -312,6 +316,7 @@ async function findOrCreateAgent(
       ownerUserId,
       localAssistantId: assistantId,
       name: assistantName,
+      role: role ?? null,
     })
     .returning({ id: agentTable.id });
 
@@ -343,6 +348,7 @@ export async function addTeamAgent(
   ownerUserId: string,
   assistantIdInput: string,
   assistantNameInput: string,
+  assistantRole?: string,
 ): Promise<TeamAgentSummary> {
   const { assistantId, assistantName } = normalizeAssistantInput(
     assistantIdInput,
@@ -355,6 +361,7 @@ export async function addTeamAgent(
       ownerUserId,
       assistantId,
       assistantName,
+      assistantRole,
     );
 
     const [duplicate] = await tx
@@ -366,9 +373,19 @@ export async function addTeamAgent(
       .limit(1);
 
     if (duplicate) {
-      throw new HTTPException(409, {
-        message: "Assistant is already a member of this team",
-      });
+      // Re-adding an existing member with an explicit role is how clients
+      // backfill roles for roster agents created before role tracking existed.
+      // Without a role this stays a user-facing duplicate error.
+      if (!assistantRole) {
+        throw new HTTPException(409, {
+          message: "Assistant is already a member of this team",
+        });
+      }
+      await tx
+        .update(agentTable)
+        .set({ role: assistantRole })
+        .where(eq(agentTable.id, id));
+      return id;
     }
 
     await tx.insert(teamAgentTable).values({

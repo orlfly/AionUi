@@ -107,6 +107,18 @@ describe.skipIf(!enabled)('Kaneo team lifecycle', () => {
     });
     expect(duplicate.status).toBe(409);
 
+    const roleBackfill = await request(`/api/team/${team.id}/agents`, {
+      method: 'POST',
+      body: {
+        assistantId: `assistant-${suffix}`,
+        assistantName: `Owner Assistant ${suffix}`,
+        role: 'testing',
+      },
+      cookie: admin,
+    });
+    expect(roleBackfill.status, JSON.stringify(roleBackfill.body)).toBe(200);
+    expect((roleBackfill.body as { role: string }).role).toBe('testing');
+
     const username = `invitee_${suffix}`;
     const email = `${username}@example.com`;
     const password = 'IntegrationPass123!';

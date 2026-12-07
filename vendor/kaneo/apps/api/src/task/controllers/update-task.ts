@@ -1,4 +1,5 @@
 import { and, eq, getTableColumns, sql } from "drizzle-orm";
+import type { AgentRole } from "@kaneo/permissions";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { columnTable, taskTable } from "../../database/schema";
@@ -31,6 +32,7 @@ async function updateTask(
   userId?: string,
   currentUserId?: string,
   requiredRole?: string | null,
+  agentRole?: AgentRole,
 ) {
   assertTaskPosition(position);
 
@@ -53,6 +55,18 @@ async function updateTask(
     });
   }
 
+  // Agents must use the dedicated status endpoint so gate ownership, review
+  // locks, and requiredRole transitions stay consistent. The generic endpoint
+  // remains available to the web UI and to human edits.
+  const roleChanged =
+    requiredRole !== undefined && requiredRole !== existingTask.requiredRole;
+  if (agentRole !== undefined && (status !== existingTask.status || roleChanged)) {
+    throw new HTTPException(403, {
+      message:
+        "Agents must change stage or required role through the task status endpoint",
+    });
+  }
+
   if (projectId !== existingTask.projectId) {
     throw new HTTPException(400, {
       message: "Use the task move endpoint to move tasks between projects",
@@ -66,8 +80,11 @@ async function updateTask(
   // runtime, so we allow the status/assignee/priority to keep moving while
   // the role remains pinned.
   const nextRequiredRole = requiredRole ?? null;
-  const roleChanged = nextRequiredRole !== existingTask.requiredRole;
-  if (roleChanged && LOCKED_STATUSES.has(existingTask.status)) {
+  if (
+    nextRequiredRole !== existingTask.requiredRole &&
+    LOCKED_STATUSES.has(existingTask.status) &&
+    agentRole !== undefined
+  ) {
     throw new HTTPException(409, {
       message:
         "Cannot change requiredRole while the task is in-progress or in-review",

@@ -299,7 +299,8 @@
     "discardTitle": "変更を破棄しますか？",
     "discardConfirm": "保存されていない変更があります。破棄しますか？",
     "discard": "破棄",
-    "close": "閉じる"
+    "close": "閉じる",
+    "requiredRole": "Required role"
   },
   "calendar": {
     "previous": "前月",

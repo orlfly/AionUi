@@ -48,6 +48,7 @@ function rosterToMember(agent: KaneoTeamAgent): KaneoMember {
     ownerName: agent.ownerName,
     isMine: agent.isMine,
     localAssistantId: agent.localAssistantId,
+    role: agent.role ?? undefined,
     joinedAt: agent.joinedAt,
   };
 }
@@ -91,6 +92,10 @@ const TeamBoardPanel: React.FC<Props> = ({ team, onTeamChanged }) => {
   const rosterAgents = roster.data ?? [];
   const members = useMemo(() => rosterAgents.map(rosterToMember), [rosterAgents]);
   const memberByAgent = useMemo(() => new Map(rosterAgents.map((agent) => [agent.id, agent])), [rosterAgents]);
+  const rosterRoles = useMemo(
+    () => new Set(rosterAgents.map((agent) => agent.role).filter((role): role is string => Boolean(role))),
+    [rosterAgents]
+  );
 
   const bindProject = async (nextProjectId: string) => {
     if (!nextProjectId || nextProjectId === projectId) return;
@@ -140,6 +145,30 @@ const TeamBoardPanel: React.FC<Props> = ({ team, onTeamChanged }) => {
       })),
     };
   }, [board, memberByAgent, optimisticBoard]);
+
+  const missingRoleTasks = useMemo(() => {
+    if (!displayBoard) return [];
+    return displayBoard.columns
+      .flatMap((column) => column.tasks)
+      .filter(
+        (task) => Boolean(task.requiredRole) && task.requiredRole !== 'human' && !rosterRoles.has(task.requiredRole!)
+      );
+  }, [displayBoard, rosterRoles]);
+  const missingRoles = useMemo(
+    () => [...new Set(missingRoleTasks.map((task) => task.requiredRole!))],
+    [missingRoleTasks]
+  );
+
+  const handToHuman = async (taskId: string) => {
+    try {
+      await kaneoProjectApi.updateTask.invoke({ taskId, requiredRole: 'human' });
+      await refresh();
+      refreshAfterChange();
+      Message.success(t('team.board.handToHumanDone', { defaultValue: 'Task handed to a human' }));
+    } catch (err) {
+      Message.error(kaneoErrorMessage(err));
+    }
+  };
 
   useEffect(() => {
     if (selectedTaskId && previousBoardRef.current && previousBoardRef.current !== board) {
@@ -280,6 +309,30 @@ const TeamBoardPanel: React.FC<Props> = ({ team, onTeamChanged }) => {
 
   return (
     <div className='flex h-full min-h-0 flex-col' data-testid='team-board-panel'>
+      {missingRoleTasks.length > 0 && (
+        <Alert
+          type='warning'
+          data-testid='team-board-missing-roles'
+          content={
+            <div className='flex flex-wrap items-center gap-6px'>
+              <span>
+                {t('team.board.missingRoles', {
+                  defaultValue: 'No online assistant covers these required roles: {{roles}}',
+                  roles: missingRoles.map((role) => t(`team.role.${role}`, { defaultValue: role })).join(', '),
+                })}
+              </span>
+              {missingRoleTasks.map((task) => (
+                <Button key={task.id} size='mini' onClick={() => void handToHuman(task.id)}>
+                  {t('team.board.handToHuman', {
+                    defaultValue: 'Hand “{{title}}” to a human',
+                    title: task.title,
+                  })}
+                </Button>
+              ))}
+            </div>
+          }
+        />
+      )}
       {realtime.degraded && (
         <Alert
           type='warning'

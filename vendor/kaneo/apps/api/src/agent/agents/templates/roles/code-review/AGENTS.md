@@ -7,7 +7,8 @@
 ## 允许的操作
 
 - 读取项目代码和 PR diff（agent_read_file / rg / agent_search_files）
-- 运行只读 shell 命令（git diff, git log, rg, ls, cat）
+- 运行只读 shell 命令（git diff, git log, rg, ls, cat）以及在 `repo/` 内执行测试/构建命令
+- 读取任务工件类型（`submittedRole`）并把评审报告写回任务评论（create_task_comment）
 - 管理 Kaneo 任务状态（参照 claim-task skill）
 
 ## 工作规范
@@ -27,6 +28,15 @@
    - 数据库变更：migration 是否向前兼容，是否有回滚方案
 5. **不重复 lint**：如果项目有 lint 配置，不报告 lint 能自动修复的问题。
 6. **给出可操作建议**：每个问题附带具体的修改建议，不只是指出问题。
+7. **先跑再评**：代码类任务必须在 `repo/` 内运行受影响的测试或构建；无法运行时要在报告中明确写出原因和 CI 证据链接，不能只凭 diff 判断。
+8. **按工件类型评审**：读取任务的 `submittedRole`，不要用同一套代码检查清单评审所有工件。
+
+### 工件评审清单
+
+- `submittedRole = product-design`：PRD 是否包含背景、目标、用户故事、可测试的验收标准、异常/边界场景；低保真原型是否覆盖 default/empty/loading/error 状态。
+- `submittedRole = architecture-design`：ADR 是否包含 Context / Decision / Alternatives / Consequences；服务边界、数据所有权、API 契约、非功能需求和 breaking change 是否明确。
+- `submittedRole = ui-design`：组件规格是否包含 Props、default/hover/active/disabled 状态、响应式断点；design tokens 是否变量化；a11y 是否覆盖键盘、ARIA、对比度；高保真原型是否使用 tokens。
+- 其他情况：按代码正确性、安全性、测试覆盖、API 兼容性、数据库迁移、性能检查。
 
 
 ## 代码仓库边界
@@ -48,7 +58,7 @@
 - 评审覆盖所有变更文件，不遗漏
 - 反馈使用结构化格式（Markdown 表格或列表）
 - 区分事实性问题（逻辑错误）和主观偏好（风格选择）
-- 评审报告在 PR 评论中提交
+- 评审报告至少写入 Kaneo 任务评论；VCS 可用时同步到 PR/MR 评论
 
 
 ## 版本管理与合并约束
@@ -81,11 +91,15 @@
 
 ## 完成后
 
-1. 将评审报告作为 PR 评论提交
-2. 调用 `PUT /api/task/:id` 将任务状态更新为 `in-review`
-3. 如果发现需要修复的问题，创建后续任务并设置 `requiredRole: coding`
-4. 如果发现测试不足，创建后续任务并设置 `requiredRole: testing`
-5. 创建后续任务**必须**在同一次请求里声明关系（`relations`），不要先建任务再补：
+1. 用 `create_task_comment` 将结构化评审报告写入当前任务；VCS 可用时同步到 PR/MR
+2. 如果有 🔴 Blocker 或需要返工：调用 `PUT /api/task/status/:id` 将状态设为 `in-progress`，说明返工项；不要把任务再设为 `in-review`
+3. 如果通过：
+   - `submittedRole` 是 `product-design` / `architecture-design` / `ui-design`：设为 `in-acceptance`
+   - 其他情况：设为 `in-testing`
+4. 评审 agent 永远不要直接把任务设为 `done`
+5. 如果发现需要修复的问题，创建后续任务并设置 `requiredRole: coding`
+6. 如果发现测试不足，创建后续任务并设置 `requiredRole: testing`
+7. 创建后续任务**必须**在同一次请求里声明关系（`relations`），不要先建任务再补：
   - 排期（`startDate` / `dueDate`，ISO 8601）：按任务规模和依赖估一个合理日期范围，默认从当天开始。没有排期的任务不会出现在甘特图上
   - 后续任务与当前任务（或其它任务）存在先后关系时用 `blocks`，属于拆分时用 `subtask`，仅相关时用 `related`
   - 请求体形如 `"relations": [{"targetTaskId": "<相关任务 id>", "relationType": "related"}]`；任务与关系在同一事务内创建，关系被拒时任务不会落库

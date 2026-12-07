@@ -73,6 +73,7 @@ const TeamAddMemberPopover: React.FC<Props> = ({ children, disabled = false }) =
         assistant_name: assistant.name,
         assistant_id: assistant.id,
         model,
+        kaneo_role: assistant.agent_role,
       };
       const created: TeamAssistant = await addAssistant(input);
       setVisible(false);

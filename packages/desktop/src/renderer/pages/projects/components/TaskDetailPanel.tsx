@@ -31,6 +31,7 @@ import type {
   KaneoTimeEntry,
   KaneoUpdateTaskInput,
 } from '@/common/types/kaneoProjects';
+import { KANEO_AGENT_ROLES } from '@/common/types/kaneoProjects';
 import { isKaneoForbidden, kaneoErrorMessage, kaneoProjectApi } from '@renderer/services/kaneoProject';
 import { useTaskDetail } from '../hooks/useTaskDetail';
 import { useKaneoTeamLabels } from '../hooks/useKaneoProjects';
@@ -53,6 +54,7 @@ type Draft = {
   startDate: string;
   dueDate: string;
   userId: string;
+  requiredRole: string;
 };
 
 const toDraft = (task: KaneoTaskDetail): Draft => ({
@@ -63,6 +65,7 @@ const toDraft = (task: KaneoTaskDetail): Draft => ({
   startDate: toDateInputValue(task.startDate),
   dueDate: toDateInputValue(task.dueDate),
   userId: task.assigneeId || task.userId || '',
+  requiredRole: task.requiredRole ?? '',
 });
 
 const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, members, onClose, onChanged }) => {
@@ -134,6 +137,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
     if (draft.startDate !== original.startDate) patch.startDate = toKaneoDate(draft.startDate) ?? null;
     if (draft.dueDate !== original.dueDate) patch.dueDate = toKaneoDate(draft.dueDate) ?? null;
     if (draft.userId !== original.userId) patch.userId = draft.userId || null;
+    if (draft.requiredRole !== original.requiredRole) patch.requiredRole = draft.requiredRole || null;
     if (Object.keys(patch).length === 1) return;
     setSaving(true);
     try {
@@ -399,6 +403,22 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, board, member
                     {member.name}
                   </Select.Option>
                 ))}
+              </Select>
+            </label>
+            <label className='flex flex-col gap-4px text-11px text-t-secondary'>
+              {t('projects.task.requiredRole', { defaultValue: 'Required role' })}
+              <Select
+                size='small'
+                value={draft.requiredRole}
+                onChange={(value) => setDraft({ ...draft, requiredRole: value })}
+                allowClear
+              >
+                {KANEO_AGENT_ROLES.map((role) => (
+                  <Select.Option key={role} value={role}>
+                    {t(`team.role.${role}`, { defaultValue: role })}
+                  </Select.Option>
+                ))}
+                <Select.Option value='human'>{t('team.role.human', { defaultValue: 'Human' })}</Select.Option>
               </Select>
             </label>
             <div className='flex flex-col gap-4px text-11px text-t-secondary'>

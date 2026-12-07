@@ -1,5 +1,5 @@
 ---
-for_roles: [coding, testing]
+for_roles: [coding, testing, code-review]
 description: 检测测试框架、运行测试并解读结果
 ---
 
