@@ -2,11 +2,11 @@
 
 ### Requirement: Session-level Kaneo MCP injection
 
-When a conversation is created from a Kaneo assistant bound to a project, the session configuration SHALL include a session MCP server entry for the official Kaneo MCP (stdio), resolved without requiring global installation, and SHALL supply a short-lived project-scoped access token plus the AionCore refresh channel. The configuration MUST NOT contain a Kaneo API key or a user-supplied Kaneo base URL.
+When a conversation is created from an assistant whose team resolves to a project, the session configuration SHALL include a session MCP server entry for the official Kaneo MCP (stdio), resolved without requiring global installation, and SHALL supply a short-lived project-scoped access token plus the AionCore refresh channel. The configuration MUST NOT contain a Kaneo API key or a user-supplied Kaneo base URL.
 
 #### Scenario: Session started with a valid login session
 
-- **WHEN** the user starts a conversation from a project-bound Kaneo assistant while signed in
+- **WHEN** the user starts a conversation from an assistant whose team owns exactly one project while signed in
 - **THEN** the session's MCP set includes the kaneo server, the spawn environment contains a short-lived access token and refresh endpoint, and claim/status/comment/VCS tools are callable
 
 #### Scenario: MCP server fails to resolve
@@ -38,14 +38,14 @@ At import time, Kaneo SKILL.md content SHALL be adapted before staging: a preced
 - **WHEN** an imported skill references `KANEO_API_KEY`
 - **THEN** the adaptation replaces the reference with host-managed authentication guidance
 
-### Requirement: Config contexts and Guide filtering
+### Requirement: Config contexts and Guide project resolution
 
-Kaneo contexts SHALL be stored as a list (`kaneo.contexts`) with an `activeContextId` pointer, scoped to the signed-in AionUi user. A context SHALL identify only the project, role, instance label, and workspace; it MUST NOT contain a base URL, API key, or credential reference. The Guide SHALL, for the active context, hide Kaneo assistants of other roles within the same project while keeping Kaneo assistants of other projects and all non-Kaneo assistants visible.
+Kaneo contexts SHALL be stored as a list (`kaneo.contexts`) with an `activeContextId` pointer, scoped to the signed-in AionUi user. A context SHALL identify only the project, role, instance label, and workspace; it MUST NOT contain an `assistantId` field, API key, or credential reference. The Guide SHALL resolve each assistant's project from its Kaneo team roster and that team's projects. When the team owns one project it SHALL be selected automatically; when it owns several the Guide SHALL require an explicit choice and remember it per team. Assistants SHALL NOT be hidden based on a project context.
 
 #### Scenario: Multiple projects
 
-- **WHEN** two project contexts exist and context A is active
-- **THEN** the Guide shows A's bound-role assistant and hides A's other-role assistants, while B's assistants remain visible
+- **WHEN** the selected assistant's team owns two projects and no project was chosen yet
+- **THEN** the Guide shows a project selector and does not mint a Kaneo token until a project is selected
 
 #### Scenario: Legacy context reset
 

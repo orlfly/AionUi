@@ -127,9 +127,18 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
     const selectedSessionMcpServers = availableMcpServers
       .filter((server) => selectedMcpServerIdSet.has(server.id) && server.builtin === true)
       .map((server) => toSessionMcpServer(server));
-    // Kaneo project-scoped env: when the selected assistant matches a Kaneo
-    // context, mint a short-lived agent token and append the session MCP server.
-    const kaneoBuiltServer = kaneoContext ? await buildKaneoMcpServer(kaneoContext) : null;
+    // Kaneo project-scoped env: the project was resolved from the assistant's
+    // team roster. Mint a short-lived token and append the session MCP server.
+    let kaneoBuiltServer: Awaited<ReturnType<typeof buildKaneoMcpServer>> = null;
+    if (kaneoContext) {
+      try {
+        kaneoBuiltServer = await buildKaneoMcpServer(kaneoContext);
+      } catch (error) {
+        // A failed token mint must not block the user's prompt. The assistant
+        // simply runs without Kaneo task tools for this turn.
+        console.warn('[kaneo] failed to prepare task tools for this message', error);
+      }
+    }
     const kaneoSessionServer = kaneoBuiltServer ? toSessionMcpServer(kaneoBuiltServer) : null;
     const defaultSelectedMcpServerIds = assistantDefaultMcpIds;
     const defaultSelectedUserMcpServerIds = availableMcpServers

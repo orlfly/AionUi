@@ -330,8 +330,12 @@ export function useKaneoCreateTab(options: {
   const existingInstances: KaneoInstanceOption[] = useMemo(() => {
     const project = projects.find((p) => p.id === selectedProjectId);
     return pairContexts.map((context) => {
-      const assistant = context.assistantId
-        ? existing.find((candidate) => candidate.id === context.assistantId)
+      const assistant = project
+        ? existing.find(
+            (candidate) =>
+              candidate.name ===
+              kaneoProjectAssistantName(project.name, context.agentRole, context.instanceLabel ?? undefined)
+          )
         : undefined;
       return {
         contextId: context.id,

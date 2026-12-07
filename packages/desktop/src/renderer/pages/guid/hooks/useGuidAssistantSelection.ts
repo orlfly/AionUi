@@ -20,8 +20,7 @@ import type { SlashCommandItem } from '@/common/chat/slash/types';
 import { useManagedAgentRuntimeCatalog } from '@/renderer/hooks/agent/useManagedAgents';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useCustomAgentsLoader } from './useCustomAgentsLoader';
-import { filterAssistantsForKaneoContext } from '@/renderer/services/kaneo/kaneoSync';
-import { getActiveKaneoContext, migrateKaneoContexts } from '@/renderer/services/kaneo/kaneoContexts';
+import { migrateKaneoContexts } from '@/renderer/services/kaneo/kaneoContexts';
 
 export {
   buildAgentRuntimeModeState,
@@ -130,18 +129,13 @@ export const useGuidAssistantSelection = ({
   const { assistants: allAssistants } = useCustomAgentsLoader();
   const managedAgentRuntimeCatalog = useManagedAgentRuntimeCatalog();
 
-  // When a Kaneo context is active (project-bound import), the Guide stays
-  // scoped to that project's bound role: hide the same project's other-role
-  // Kaneo assistants; other projects' Kaneo assistants and non-Kaneo ones stay
-  // visible. Legacy installs are migrated to a context on first Guide mount.
+  // Legacy installs (project/role import without a context) are migrated on
+  // first Guide mount. Assistants are never filtered by project: an assistant
+  // belongs to a team, and the team owns the projects.
   useEffect(() => {
     void migrateKaneoContexts().catch(() => {});
   }, []);
-  const activeKaneoContext = getActiveKaneoContext();
-  const assistants = useMemo(
-    () => filterAssistantsForKaneoContext(allAssistants, activeKaneoContext),
-    [activeKaneoContext, allAssistants]
-  );
+  const assistants = allAssistants;
 
   const setSelectedMode = useCallback(
     (mode: React.SetStateAction<string>, _options?: { persistPreference?: boolean }) => {

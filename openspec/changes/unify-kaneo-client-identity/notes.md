@@ -71,3 +71,15 @@ serves the current agent templates and config-package shapes.
 - Packaged Linux smoke: local runtime started, administrator login reached the main UI,
   empty team create/delete worked, and quitting released ports 1337 and 55432 with no
   leftover AionCore/PostgreSQL/Kaneo processes. Windows and macOS installers were not built.
+
+## Assistant project resolution (2026-12-07)
+
+- Removed the deprecated `assistantId -> projectId` marker from `KaneoContext`. Reads
+  strip it defensively and renderer bootstrap rewrites persisted rows without it.
+- Guide and team MCP setup resolve a project as
+  `assistant -> team_agent roster -> project.team_id -> selected project`. A team with
+  one project resolves automatically; a team with several shows a selector and stores
+  the choice under `kaneo.teamProjectSelections[teamId]`.
+- Assistants are no longer filtered or hidden by an active Kaneo project context.
+- Token minting is skipped when the team has no project, the project choice is missing,
+  or the Kaneo session is unlinked; a failed mint no longer blocks sending a prompt.

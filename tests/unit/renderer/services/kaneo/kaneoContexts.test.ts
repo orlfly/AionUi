@@ -3,10 +3,8 @@
  * Copyright 2025 AionUi (aionui.com)
  * SPDX-License-Identifier: Apache-2.0
  *
- * Unit tests for the Kaneo context store (services/kaneo/kaneoContexts.ts)
- * and the context-based assistant filter (kaneoSync.ts): one-time legacy
- * migration, upsert keyed by (baseUrl, projectId, role), and multi-project
- * Guide filtering.
+ * Unit tests for the Kaneo context store (services/kaneo/kaneoContexts.ts):
+ * one-time legacy migration and upsert keyed by (baseUrl, projectId, role).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -46,17 +44,13 @@ import {
   getActiveKaneoContextId,
   getKaneoContexts,
   migrateKaneoContexts,
+  purgeLegacyAssistantBindings,
   removeKaneoContext,
   setActiveKaneoContextId,
   setKaneoContexts,
   upsertKaneoContext,
   updateKaneoContext,
 } from '@/renderer/services/kaneo/kaneoContexts';
-import {
-  filterAssistantsForKaneoContext,
-  kaneoAssistantName,
-  kaneoProjectAssistantName,
-} from '@/renderer/services/kaneo/kaneoSync';
 import type { KaneoEnvironmentManifest } from '@/renderer/services/kaneo/kaneoManifest';
 
 const MANIFEST: KaneoEnvironmentManifest = {
@@ -71,8 +65,6 @@ const MANIFEST: KaneoEnvironmentManifest = {
   repositories: [],
   workflow: { statuses: [] },
 };
-
-const mkAssistant = (id: string, name: string): { id: string; name: string } => ({ id, name });
 
 beforeEach(() => {
   store.values.clear();
@@ -103,6 +95,15 @@ describe('legacy migration', () => {
     await migrateKaneoContexts();
     expect(store.values.get('kaneo.contexts')).toEqual(existing);
   });
+
+  it('purges the deprecated assistantId project binding on migration', async () => {
+    store.values.set('kaneo.contexts', [{ id: 'kctx-a', agentRole: 'coding', assistantId: 'ast-1' }]);
+    expect(await purgeLegacyAssistantBindings()).toBe(true);
+    expect(store.values.get('kaneo.contexts')).toEqual([
+      { id: 'kctx-a', agentRole: 'coding', instanceId: null, instanceLabel: null },
+    ]);
+    expect(await purgeLegacyAssistantBindings()).toBe(false);
+  });
 });
 
 describe('upsert and context bookkeeping', () => {
@@ -119,9 +120,9 @@ describe('upsert and context bookkeeping', () => {
     });
   });
 
-  it('upsert matches on (baseUrl, projectId, role) and preserves id and assistantId', async () => {
+  it('upsert matches on (baseUrl, projectId, role) and preserves id', async () => {
     const first = contextFromManifest(MANIFEST, 'http://kaneo');
-    const { context: created, created: wasCreated } = await upsertKaneoContext({ ...first, assistantId: 'a1' });
+    const { context: created, created: wasCreated } = await upsertKaneoContext(first);
     expect(wasCreated).toBe(true);
 
     // Reconnect with a new envHash: same binding, updated summary.
@@ -149,7 +150,7 @@ describe('upsert and context bookkeeping', () => {
 
   it('keeps parallel instances of the same (baseUrl, projectId, role) apart', async () => {
     const primary = contextFromManifest(MANIFEST, 'http://kaneo');
-    await upsertKaneoContext({ ...primary, assistantId: 'a1' });
+    await upsertKaneoContext(primary);
     const extra = {
       ...contextFromManifest(MANIFEST, 'http://kaneo'),
       instanceId: 'inst-2',
@@ -182,9 +183,9 @@ describe('upsert and context bookkeeping', () => {
   it('updateKaneoContext patches only the target context', async () => {
     const a = contextFromManifest(MANIFEST, 'http://kaneo');
     await upsertKaneoContext(a);
-    await updateKaneoContext(a.id, { workspace: '/tmp/ws', assistantId: 'a9' });
+    await updateKaneoContext(a.id, { workspace: '/tmp/ws' });
     const contexts = await getKaneoContexts();
-    expect(contexts[0]).toMatchObject({ workspace: '/tmp/ws', assistantId: 'a9' });
+    expect(contexts[0]).toMatchObject({ workspace: '/tmp/ws' });
   });
 
   it('setActiveKaneoContextId(null) removes the pointer', async () => {
@@ -192,60 +193,5 @@ describe('upsert and context bookkeeping', () => {
     expect(getActiveKaneoContextId()).toBe('kctx-x');
     await setActiveKaneoContextId(null);
     expect(getActiveKaneoContextId()).toBeUndefined();
-  });
-});
-
-describe('filterAssistantsForKaneoContext', () => {
-  const assistants = [
-    mkAssistant('a1', kaneoProjectAssistantName('Aion UI', 'coding')),
-    mkAssistant('a2', kaneoProjectAssistantName('Aion UI', 'testing')),
-    mkAssistant('a3', kaneoProjectAssistantName('Other Project', 'coding')),
-    mkAssistant('a4', kaneoAssistantName('coding')),
-    mkAssistant('a5', 'My plain assistant'),
-  ];
-
-  it('hides other Kaneo assistants in the same project, keeps everything else', () => {
-    const filtered = filterAssistantsForKaneoContext(assistants, { projectName: 'Aion UI', agentRole: 'coding' });
-    const ids = filtered.map((a) => a.id);
-    expect(ids).toContain('a1'); // the bound role
-    expect(ids).toContain('a3'); // other project's Kaneo assistant
-    expect(ids).toContain('a4'); // legacy Kaneo assistant
-    expect(ids).toContain('a5'); // non-Kaneo assistant
-    expect(ids).not.toContain('a2'); // other role, same project
-  });
-
-  it('keeps every parallel instance of the bound role visible', () => {
-    const withParallel = [
-      ...assistants,
-      mkAssistant('a6', kaneoProjectAssistantName('Aion UI', 'coding', 'Instance 2')),
-    ];
-    const filtered = filterAssistantsForKaneoContext(withParallel, { projectName: 'Aion UI', agentRole: 'coding' });
-    const ids = filtered.map((a) => a.id);
-    expect(ids).toContain('a1');
-    expect(ids).toContain('a6');
-    expect(ids).not.toContain('a2');
-  });
-
-  it('applies the legacy role filter when the active context has no project', () => {
-    // Migrated project-less context keeps the legacy role-filter behavior:
-    // hide every other Kaneo assistant, keep non-Kaneo ones.
-    const filtered = filterAssistantsForKaneoContext(assistants, { projectName: null, agentRole: 'coding' });
-    const ids = filtered.map((a) => a.id);
-    expect(ids).toContain('a4'); // the bound legacy role
-    expect(ids).toContain('a5'); // non-Kaneo assistant stays
-    expect(ids).not.toContain('a1'); // project-bound Kaneo assistant hidden by the legacy rule
-    expect(ids).not.toContain('a2');
-    expect(ids).not.toContain('a3');
-  });
-
-  it('returns the full list when there is no active context', () => {
-    expect(filterAssistantsForKaneoContext(assistants, undefined)).toEqual(assistants);
-  });
-
-  it('returns the full list when the bound assistant does not exist yet (first sync)', () => {
-    const withoutTarget = assistants.filter((a) => a.id !== 'a1');
-    expect(filterAssistantsForKaneoContext(withoutTarget, { projectName: 'Aion UI', agentRole: 'coding' })).toEqual(
-      withoutTarget
-    );
   });
 });

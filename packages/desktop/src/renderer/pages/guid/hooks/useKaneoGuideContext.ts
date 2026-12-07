@@ -4,12 +4,21 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Kaneo Guide integration hook: resolves the context matching the selected
-// assistant, auto-preselects its workspace, and derives badge/expiry state.
+// Kaneo Guide integration hook.
+//
+// An assistant does not own a project. The project is derived at prompt time:
+// assistant -> Kaneo team roster -> team projects -> selected project. The
+// resolved context is only a (project, role) execution configuration.
 
 import { configService } from '@/common/config/configService';
+import type { KaneoProject, KaneoTeam } from '@/common/types/kaneoProjects';
+import {
+  resolveAssistantProjectContext,
+  setTeamProjectSelection,
+  type KaneoAssistantProjectResolution,
+} from '@/renderer/services/kaneo/kaneoTeamProject';
 import { getKaneoContexts, updateKaneoContext, type KaneoContext } from '@/renderer/services/kaneo/kaneoContexts';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 /** Re-render trigger for context config changes. */
 let contextsVersion = 0;
@@ -20,8 +29,20 @@ export function bumpKaneoContextsVersion(): void {
 export const KANEO_EXPIRY_WARN_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type KaneoGuideContextState = {
-  /** The context bound to the selected assistant (undefined when none). */
+  /** Resolved project context for the selected assistant (undefined when none). */
   context: KaneoContext | undefined;
+  /** The assistant's Kaneo team, when one was found. */
+  team: KaneoTeam | null;
+  /** Projects owned by that team. */
+  projects: KaneoProject[];
+  /** Selected project, or null when the team has none or needs a choice. */
+  project: KaneoProject | null;
+  /** Why a project is unavailable. */
+  status: KaneoAssistantProjectResolution['status'];
+  /** Persist a project choice for this team and re-resolve. */
+  selectProject: (projectId: string) => Promise<void>;
+  /** True while the roster/project lookup is in flight. */
+  loading: boolean;
   /** True when the active context (not necessarily the matched one) is degraded. */
   activeContextDegraded: boolean;
   /** Expiry within the 7-day warning window. */
@@ -30,25 +51,31 @@ export type KaneoGuideContextState = {
   expired: boolean;
 };
 
-function readContexts(): KaneoContext[] {
-  const contexts = configService.get('kaneo.contexts');
-  return Array.isArray(contexts) ? contexts : [];
-}
+export type KaneoGuideAssistantHint = {
+  id: string;
+  name?: string;
+  template_id?: string;
+  context?: string;
+};
 
 /**
- * Resolve the Kaneo context for the selected assistant and the Guide-facing
- * badge state. Also preselects the workspace: when the selected assistant is
- * the matched context's assistant, the workspace dir defaults to the context
- * workspace unless the user has already picked a different one this session.
+ * Resolve the selected assistant's team project and the Guide-facing badge
+ * state. Also preselects the project workspace unless the user already chose a
+ * different directory this session.
  */
 export function useKaneoGuideContext(options: {
-  selectedAssistantId: string | null;
+  selectedAssistant: KaneoGuideAssistantHint | null;
   /** Current workspace dir value + setter from useGuidInput. */
   dir: string;
   setDir: (dir: string) => void;
 }): KaneoGuideContextState {
-  const { selectedAssistantId, dir, setDir } = options;
+  const { selectedAssistant, dir, setDir } = options;
+  const selectedAssistantId = selectedAssistant?.id ?? null;
   const [version, setVersion] = useState(contextsVersion);
+  const [lookupVersion, setLookupVersion] = useState(0);
+  const [resolution, setResolution] = useState<KaneoAssistantProjectResolution | null>(null);
+  const [loading, setLoading] = useState(false);
+
   useEffect(() => {
     // Poll-free refresh: contexts change on import/sync; a storage-event style
     // signal is not available for config, so subscribe if exposed later.
@@ -58,26 +85,71 @@ export function useKaneoGuideContext(options: {
     return () => clearInterval(timer);
   }, [version]);
 
-  const contexts = useMemo(() => readContexts(), [version]);
+  const templateId = selectedAssistant?.template_id;
+  const presetContext = selectedAssistant?.context;
+  const assistantName = selectedAssistant?.name;
 
-  const context = useMemo(
-    () => (selectedAssistantId ? contexts.find((c) => c.assistantId === selectedAssistantId) : undefined),
-    [contexts, selectedAssistantId]
-  );
+  useEffect(() => {
+    if (!selectedAssistantId) {
+      setResolution(null);
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    void resolveAssistantProjectContext(selectedAssistantId, {
+      name: assistantName,
+      template_id: templateId,
+      context: presetContext,
+    })
+      .then((next) => {
+        if (!cancelled) setResolution(next);
+      })
+      .catch((error) => {
+        console.warn('[kaneo] failed to resolve assistant team project', error);
+        if (!cancelled) {
+          setResolution({ status: 'no-team', team: null, projects: [], project: null, context: null });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedAssistantId, assistantName, templateId, presetContext, lookupVersion]);
 
-  // Workspace preselection (D3): when the selected assistant belongs to a
-  // Kaneo context, default the workspace to the context's workspace. Never
-  // overrides an explicit user choice: only applied when the dir is empty or
-  // still equals another Kaneo context workspace (auto value).
+  const contexts = useMemo(() => {
+    void version;
+    return getKaneoContexts();
+  }, [version, lookupVersion]);
+
+  const context = resolution?.context ?? undefined;
+  const team = resolution?.team ?? null;
+  const projects = resolution?.projects ?? [];
+  const project = resolution?.project ?? null;
+  const status = resolution?.status ?? 'no-team';
+
+  // Workspace preselection: default to the resolved project workspace, but
+  // never override a directory the user picked outside the managed root.
   const kaneoWorkspaces = useMemo(
     () => new Set(contexts.map((c) => c.workspace).filter((w): w is string => Boolean(w))),
     [contexts]
   );
   useEffect(() => {
     if (!context?.workspace) return;
-    if (dir && !kaneoWorkspaces.has(dir)) return; // user override preserved
+    if (dir && !kaneoWorkspaces.has(dir)) return;
     setDir(context.workspace);
   }, [context?.workspace, dir, kaneoWorkspaces, setDir]);
+
+  const selectProject = useCallback(
+    async (projectId: string) => {
+      if (!team) return;
+      await setTeamProjectSelection(team.id, projectId);
+      setLookupVersion((value) => value + 1);
+    },
+    [team]
+  );
 
   const activeContextId = configService.get('kaneo.activeContextId');
   const activeContext = useMemo(() => contexts.find((c) => c.id === activeContextId), [activeContextId, contexts]);
@@ -94,6 +166,12 @@ export function useKaneoGuideContext(options: {
 
   return {
     context,
+    team,
+    projects,
+    project,
+    status,
+    selectProject,
+    loading,
     activeContextDegraded: Boolean(activeContext?.degraded),
     expiringSoon: expiry.expiringSoon,
     expired: expiry.expired,
@@ -108,10 +186,4 @@ export function useKaneoGuideContext(options: {
 export async function markKaneoContextDegraded(contextId: string, reason: string): Promise<void> {
   await updateKaneoContext(contextId, { degraded: true, degradedReason: reason });
   bumpKaneoContextsVersion();
-}
-
-/** Context lookup by assistant id for error handling paths. */
-export function findKaneoContextByAssistant(assistantId: string | null): KaneoContext | undefined {
-  if (!assistantId) return undefined;
-  return getKaneoContexts().find((c) => c.assistantId === assistantId);
 }

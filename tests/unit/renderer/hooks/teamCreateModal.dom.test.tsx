@@ -296,7 +296,9 @@ describe('TeamCreateModal', () => {
 
     await waitFor(() => expect(createTeamInvokeMock).toHaveBeenCalledTimes(1));
 
-    expect(buildKaneoMcpServerForAssistantMock).toHaveBeenCalledWith('bare-aionrs');
+    expect(buildKaneoMcpServerForAssistantMock).toHaveBeenCalledWith(expect.objectContaining({ id: 'bare-aionrs' }), {
+      teamId: 'kaneo-team-1',
+    });
     const payload = createTeamInvokeMock.mock.calls[0][0];
     expect(payload.agents[0].session_mcp_servers).toEqual([
       {

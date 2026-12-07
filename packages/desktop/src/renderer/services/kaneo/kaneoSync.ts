@@ -29,6 +29,11 @@ import { getBaseUrl } from '@/common/adapter/httpBridge';
 import type { Assistant } from '@/common/types/agent/assistantTypes';
 import { kaneoProjectApi } from '@/renderer/services/kaneoProject';
 import {
+  resolveAssistantProjectContext,
+  resolveTeamProjectContext,
+  type KaneoAssistantRoleHint,
+} from './kaneoTeamProject';
+import {
   type KaneoConfigPackage,
   type KaneoTemplates,
   type KaneoProjectRepo,
@@ -147,20 +152,31 @@ export async function buildKaneoMcpServer(context: KaneoContext): Promise<IMcpSe
 }
 
 /**
- * Build the project-scoped Kaneo task MCP server for a Kaneo-bound assistant.
+ * Build the project-scoped Kaneo task MCP server for a team assistant.
  *
  * Team members are created by AionCore rather than the Guid send path, so the
- * renderer must resolve this server up front and pass it in the team request.
- * Missing context or a failed token mint is non-fatal: the member simply keeps
- * the assistant's regular MCP set, and a later re-add can retry.
+ * renderer resolves the project up front: assistant -> Kaneo team roster ->
+ * team projects -> selected project. There is no assistant-owned project.
+ * Missing team/project or a failed token mint is non-fatal: the member keeps
+ * only its regular MCP set.
  */
-export async function buildKaneoMcpServerForAssistant(assistantId?: string | null): Promise<IMcpServer | null> {
-  const id = assistantId?.trim();
-  if (!id) return null;
-  const context = getKaneoContexts().find((candidate) => candidate.assistantId === id && candidate.projectId);
-  if (!context) return null;
+export async function buildKaneoMcpServerForAssistant(
+  assistant: (KaneoAssistantRoleHint & { id: string }) | string | null | undefined,
+  options?: { teamId?: string; projectId?: string | null }
+): Promise<IMcpServer | null> {
+  const hint = typeof assistant === 'string' ? null : assistant;
+  const assistantId = typeof assistant === 'string' ? assistant.trim() : assistant?.id?.trim();
+  if (!assistantId) return null;
   try {
-    return await buildKaneoMcpServer(context);
+    const resolution = options?.teamId
+      ? await (async () => {
+          const teams = await kaneoProjectApi.teams.invoke();
+          const team = teams.find((candidate) => candidate.id === options.teamId);
+          return team ? resolveTeamProjectContext(team, hint, options.projectId) : null;
+        })()
+      : await resolveAssistantProjectContext(assistantId, hint, options?.projectId);
+    if (!resolution || resolution.status !== 'resolved') return null;
+    return await buildKaneoMcpServer(resolution.context);
   } catch (error) {
     console.warn('[kaneo] failed to prepare team task MCP server', error);
     return null;
@@ -323,40 +339,6 @@ export type KaneoSyncResult = {
 export function findKaneoAssistant(assistants: Assistant[], role: string): Assistant | undefined {
   const target = kaneoAssistantName(role);
   return assistants.find((a) => a.name === target);
-}
-
-/**
- * Filter the assistant list for the active Kaneo context.
- *
- * Project-bound context: hide every other `Kaneo · <project> · *` assistant of
- * the same project (the key only authorizes one role there) while keeping
- * Kaneo assistants from other projects and all non-Kaneo assistants visible.
- * Every parallel instance sharing the project+role stays visible (their names
- * are `<base>` or `<base> · <label>`). Project-less (legacy) context: fall
- * back to the legacy role filter. In both cases the full list is returned
- * when the bound assistant does not exist yet.
- */
-export function filterAssistantsForKaneoContext<T extends { name: string }>(
-  assistants: T[],
-  context: { projectName: string | null; agentRole: string } | undefined
-): T[] {
-  if (!context) return assistants;
-  if (!context.projectName) {
-    // Legacy role filter (migrated unbound context).
-    const roleName = kaneoAssistantName(context.agentRole);
-    const isTarget = (name: string): boolean => name === roleName || name.startsWith(`${roleName} · `);
-    const hasTarget = assistants.some((assistant) => isTarget(assistant.name));
-    if (!hasTarget) return assistants;
-    return assistants.filter(
-      (assistant) => !assistant.name.startsWith(KANEO_ASSISTANT_NAME_PREFIX) || isTarget(assistant.name)
-    );
-  }
-  const roleName = kaneoProjectAssistantName(context.projectName, context.agentRole);
-  const isTarget = (name: string): boolean => name === roleName || name.startsWith(`${roleName} · `);
-  const hasTarget = assistants.some((assistant) => isTarget(assistant.name));
-  if (!hasTarget) return assistants;
-  const projectPrefix = kaneoProjectAssistantName(context.projectName, '');
-  return assistants.filter((assistant) => !assistant.name.startsWith(projectPrefix) || isTarget(assistant.name));
 }
 
 /**
@@ -774,11 +756,14 @@ export async function syncKaneoAssistantsFromManifest(options: {
     defaultAgentId = undefined;
   }
 
-  // Project rename: match by context assistantId first (stable across renames),
-  // then by name (fresh import), never creating a duplicate.
+  // Project rename: match the current name first, then the previous context's
+  // project name (stable across renames). Never match by assistant id: the
+  // assistant is not the owner of the project.
   const existingAssistant =
-    (previous?.assistantId && existing.find((a) => a.id === previous.assistantId)) ||
-    existing.find((a) => a.name === name);
+    existing.find((a) => a.name === name) ??
+    (previous?.projectName
+      ? existing.find((a) => a.name === kaneoProjectAssistantName(previous.projectName!, role))
+      : undefined);
 
   const createAssistant = async () => {
     const created = await ipcBridge.assistants.create.invoke({
@@ -822,11 +807,11 @@ export async function syncKaneoAssistantsFromManifest(options: {
     status = 'created';
   }
 
-  // Upsert the context (preserves id/credential on reconnect) and record
-  // workspace + assistant id + the new manifest fingerprint.
+  // Upsert the context (preserves id/credential on reconnect) and record the
+  // workspace + new manifest fingerprint.
   const base = contextFromManifest(manifest, baseUrl);
-  const { context } = await upsertKaneoContext({ ...base, assistantId, workspace });
-  await updateKaneoContext(context.id, { assistantId, workspace });
+  const { context } = await upsertKaneoContext({ ...base, workspace });
+  await updateKaneoContext(context.id, { workspace });
 
   return {
     results: [{ role, status }],
@@ -988,8 +973,9 @@ export async function syncKaneoAssistantForBinding(
     }
   }
 
-  // Match a previous instance first by its stored context, then by name so a
-  // fresh import cannot collide with an old naming.
+  // Match the previous instance by name so a fresh import cannot collide with
+  // an old naming. Context is keyed by (baseUrl, project, role, instance) and
+  // never by assistant id: an assistant does not own a project.
   const previousContext = getKaneoContexts().find(
     (c) =>
       c.baseUrl === trimmedBase &&
@@ -997,9 +983,7 @@ export async function syncKaneoAssistantForBinding(
       c.agentRole === role &&
       (c.instanceId ?? null) === instanceId
   );
-  const existingAssistant =
-    (previousContext?.assistantId && existing.find((a) => a.id === previousContext.assistantId)) ||
-    existing.find((a) => a.name === name);
+  const existingAssistant = existing.find((a) => a.name === name);
 
   const createAssistant = async () => {
     const created = await ipcBridge.assistants.create.invoke({
@@ -1075,7 +1059,6 @@ export async function syncKaneoAssistantForBinding(
     projectName: project.name,
     projectSlug: project.slug,
     workspace: null,
-    assistantId: null,
     manifestSummary: null,
     repositories: null,
     repoIntegration: null,
@@ -1088,11 +1071,10 @@ export async function syncKaneoAssistantForBinding(
     manifestSummary,
     repositories,
     repoIntegration: contextRepoIntegration,
-    assistantId,
     workspace,
   });
-  if (createdContext || context.assistantId !== assistantId) {
-    await updateKaneoContext(context.id, { assistantId, workspace });
+  if (createdContext || context.workspace !== workspace) {
+    await updateKaneoContext(context.id, { workspace });
   }
 
   return {

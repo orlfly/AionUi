@@ -318,7 +318,7 @@ describe('syncKaneoAssistantsFromManifest', () => {
     expect(calls.rules[0]['content']).toContain('CODING-AGENTS-MD');
     expect(calls.rules[0]['content']).toContain(KANEO_ENV_SEGMENT_START);
     expect(calls.rules[0]['content']).toContain('Kaneo project: Aion UI (aion-ui)');
-    // Context persisted with manifest fingerprint and assistant binding.
+    // Context persisted with the manifest fingerprint (no assistant binding).
     const contexts = await getKaneoContexts();
     expect(contexts).toHaveLength(1);
     expect(contexts[0]).toMatchObject({
@@ -326,30 +326,27 @@ describe('syncKaneoAssistantsFromManifest', () => {
       projectName: 'Aion UI',
       projectSlug: 'aion-ui',
       agentRole: 'coding',
-      assistantId: expect.any(String),
       manifestSummary: { envHash: 'h1', manifestVersion: 1 },
     });
   });
 
   it('updates in place on reconnect and reports no drift for an unchanged envHash', async () => {
-    await syncKaneoAssistantsFromManifest(BASE_OPTIONS());
+    const firstSync = await syncKaneoAssistantsFromManifest(BASE_OPTIONS());
     calls.created.length = 0; // ignore the initial-import create
-    const first = await getKaneoContexts();
 
-    const existing = [mkAssistant(first[0].assistantId!, 'Kaneo · Aion UI · coding')];
+    const existing = [mkAssistant(firstSync.assistantId, 'Kaneo · Aion UI · coding')];
     const result = await syncKaneoAssistantsFromManifest({ ...BASE_OPTIONS(), existing });
 
     expect(result.results[0]).toEqual({ role: 'coding', status: 'updated' });
     expect(result.envDrift).toBe(false);
     expect(calls.created).toHaveLength(0);
-    expect(calls.updated[0]).toMatchObject({ id: first[0].assistantId });
+    expect(calls.updated[0]).toMatchObject({ id: firstSync.assistantId });
     // Context count unchanged (upsert, not duplicate).
     expect(await getKaneoContexts()).toHaveLength(1);
   });
 
   it('detects envHash drift on reconnect and re-renders the rules segment', async () => {
-    await syncKaneoAssistantsFromManifest(BASE_OPTIONS());
-    const first = await getKaneoContexts();
+    const firstSync = await syncKaneoAssistantsFromManifest(BASE_OPTIONS());
     calls.rules.length = 0;
 
     const drifted = {
@@ -357,7 +354,7 @@ describe('syncKaneoAssistantsFromManifest', () => {
       envHash: 'h2',
       repositories: [{ ...MANIFEST.repositories[0], defaultBranch: 'main' }],
     };
-    const existing = [mkAssistant(first[0].assistantId!, 'Kaneo · Aion UI · coding')];
+    const existing = [mkAssistant(firstSync.assistantId, 'Kaneo · Aion UI · coding')];
     const result = await syncKaneoAssistantsFromManifest({ ...BASE_OPTIONS(), manifest: drifted, existing });
 
     expect(result.envDrift).toBe(true);
@@ -369,22 +366,21 @@ describe('syncKaneoAssistantsFromManifest', () => {
     expect(contexts[0].manifestSummary?.envHash).toBe('h2');
   });
 
-  it('renames the assistant when the project is renamed, matching by context assistantId', async () => {
-    await syncKaneoAssistantsFromManifest(BASE_OPTIONS());
-    const first = await getKaneoContexts();
+  it('renames the assistant when the project is renamed, matching by the previous project name', async () => {
+    const firstSync = await syncKaneoAssistantsFromManifest(BASE_OPTIONS());
     calls.created.length = 0;
 
     const renamed = {
       ...MANIFEST,
       identity: { ...MANIFEST.identity, project: { ...MANIFEST.identity.project!, name: 'Aion UI v2' } },
     };
-    const existing = [mkAssistant(first[0].assistantId!, 'Kaneo · Aion UI · coding')];
+    const existing = [mkAssistant(firstSync.assistantId, 'Kaneo · Aion UI · coding')];
     const result = await syncKaneoAssistantsFromManifest({ ...BASE_OPTIONS(), manifest: renamed, existing });
 
     expect(result.results[0]).toEqual({ role: 'coding', status: 'updated' });
     expect(calls.created).toHaveLength(0);
     // Rename travels through the update.
-    expect(calls.updated[0]).toMatchObject({ id: first[0].assistantId, name: 'Kaneo · Aion UI v2 · coding' });
+    expect(calls.updated[0]).toMatchObject({ id: firstSync.assistantId, name: 'Kaneo · Aion UI v2 · coding' });
     const contexts = await getKaneoContexts();
     expect(contexts[0].projectName).toBe('Aion UI v2');
   });
@@ -485,7 +481,6 @@ describe('kaneo session MCP server (token broker)', () => {
     projectName: 'Proj',
     projectSlug: 'proj',
     workspace: '/w',
-    assistantId: null,
     manifestSummary: null,
     keyExpiresAt: null,
     degraded: false,

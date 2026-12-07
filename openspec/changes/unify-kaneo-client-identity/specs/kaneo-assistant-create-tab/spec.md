@@ -21,7 +21,7 @@ The assistants home page SHALL expose a dedicated **Kaneo** tab alongside the en
 
 ### Requirement: Role listing from Kaneo
 
-The tab SHALL fetch agent roles and projects from the AionCore Kaneo session, without accepting a user-supplied base URL or key, and SHALL present roles as selectable cards grouped by the project they can be bound to.
+The tab SHALL fetch agent roles and projects from the AionCore Kaneo session, without accepting a user-supplied base URL or key, and SHALL present roles as selectable cards grouped by the project that provisions their workspace.
 
 #### Scenario: Roles listed after login
 
@@ -38,28 +38,29 @@ The tab SHALL fetch agent roles and projects from the AionCore Kaneo session, wi
 - **WHEN** the session is rejected while loading roles or projects
 - **THEN** the tab stops loading, shows `KANEO_NEEDS_LOGIN`, and routes the user to the login screen
 
-### Requirement: Role bound to a specific project
+### Requirement: Role provisioning does not bind a project
 
-For the selected role, the user SHALL explicitly bind it to a **specific Kaneo project** before creating the assistant. The available projects SHALL come from the active AionCore session. Binding determines the assistant's project context, the per-project workspace, and the session token scope used by `kaneo-agent-token-broker`.
+The user SHALL choose a role before creating a Kaneo assistant. Any project chosen in this tab SHALL provision only the initial workspace and environment context; it MUST NOT be stored as an `assistantId -> projectId` binding. The assistant's actual project SHALL be resolved at conversation or team-runtime start from its Kaneo team roster and that team's projects. The available projects SHALL come from the active AionCore session.
 
 #### Scenario: Project selection required
 
 - **WHEN** the user selects role `coordinator` but no project
-- **THEN** the Create action stays disabled with an explicit prompt to choose a project
+- **THEN** the Create action stays disabled because the legacy workspace-provisioning flow needs a project, and the prompt explains that the project only provisions a workspace
 
-#### Scenario: Binding recorded
+#### Scenario: Context recorded without an assistant binding
 
 - **WHEN** the user binds role `coordinator` to project `aionui` and creates the assistant
-- **THEN** an assistant context exists with `{ agentRole: 'coordinator', projectId: 'aionui', workspace: '<userData>/kaneo-workspaces/aionui/coordinator/' }` and no base URL or credential reference
+- **THEN** an assistant context exists with `{ agentRole: 'coordinator', projectId: 'aionui', workspace: '<userData>/kaneo-workspaces/aionui/coordinator/' }`, no `assistantId` field, and no API key or credential reference
+- **AND** the assistant's runtime project comes from its team roster, not from that context
 
 ### Requirement: Multiple parallel instances per project per role
 
-Each (role, project) pair SHALL support one primary assistant instance plus any number of additional parallel instances. Every instance SHALL have its own assistant, project context, and managed workspace so multiple assistants for the same role can work in parallel without sharing a checkout. The tab SHALL let the user either create a new parallel instance or explicitly select an existing instance to update in place.
+Each (role, project) pair SHALL support one primary assistant instance plus any number of additional parallel instances. Every instance SHALL have its own assistant, role context, and managed workspace so multiple assistants for the same role can work in parallel without sharing a checkout. The tab SHALL let the user either create a new parallel instance or explicitly select an existing instance to update in place.
 
 #### Scenario: Distinct instances per project
 
 - **WHEN** role `coding` is bound to project `aionui` and later to project `kaneo`
-- **THEN** two assistant instances exist, each carrying its own project binding and workspace
+- **THEN** two assistant instances exist, each carrying its own role context and workspace
 
 #### Scenario: Parallel instances for one role and project
 

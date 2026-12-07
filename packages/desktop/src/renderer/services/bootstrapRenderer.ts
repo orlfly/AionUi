@@ -16,4 +16,11 @@ export async function bootstrapRendererConfig(logError: BootstrapLogger = consol
   await configService.initialize().catch((err) => {
     logError('Failed to initialize config:', err);
   });
+  // Drop the deprecated assistantId -> projectId binding from persisted Kaneo
+  // contexts. Dynamic import keeps this off the critical-path bundle.
+  await import('./kaneo/kaneoContexts')
+    .then(({ migrateKaneoContexts }) => migrateKaneoContexts())
+    .catch((err) => {
+      logError('Failed to migrate Kaneo contexts:', err);
+    });
 }

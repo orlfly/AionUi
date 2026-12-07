@@ -28,8 +28,12 @@ export type ConfigKeyMap = {
    * Legacy: migrated once into `kaneo.contexts` by migrateKaneoContexts; kept
    * in the type map during the dual-read window, then removed. */
   'kaneo.activeRole': string | undefined;
-  /** Imported Kaneo contexts (project/role bindings, no key material). */
+  /** Imported Kaneo contexts (project/role configuration, no key material).
+   * A context is NOT an assistant project binding; assistant projects are
+   * derived from the Kaneo team roster and that team's projects. */
   'kaneo.contexts': KaneoContext[] | undefined;
+  /** Last project selected per Kaneo team id; conversation/team scope only. */
+  'kaneo.teamProjectSelections': Record<string, string> | undefined;
   /** Which Kaneo context is currently active in the Guide. */
   'kaneo.activeContextId': string | undefined;
   /** Last Kaneo base URL used in the assistant-create Kaneo tab. */

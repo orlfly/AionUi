@@ -6,11 +6,12 @@
 
 // Kaneo context store.
 //
-// A "context" is one imported Kaneo binding: (baseUrl, projectId, role,
-// instance). The renderer persists contexts (no key material — keys live
-// encrypted in the main process, addressed by contextId) and an
-// activeContextId pointer the Guide uses to scope the assistant list and
-// workspace preselection.
+// A "context" is one Kaneo execution configuration: (baseUrl, projectId, role,
+// instance). It is not an assistant-owned project binding: the assistant's
+// project is derived from its team roster. The renderer persists contexts (no
+// key material — keys live encrypted in the main process, addressed by
+// contextId) and an activeContextId pointer used for credential/workspace
+// management, never for assistant filtering.
 //
 // Multiple parallel instances may share the same (baseUrl, projectId, role):
 // e.g. two `coding` assistants for one project working in separate clone
@@ -20,8 +21,8 @@
 // Migration: installs upgraded from the single-role model carry
 // `kaneo.activeRole` and no contexts; migrateKaneoContexts runs once (guarded
 // by a contexts read — presence of the key itself is the done flag) and turns
-// the legacy role into a project-less context, preserving role-based
-// filtering. The legacy key is removed only after the context exists.
+// the legacy role into a project-less context. The legacy key is removed only
+// after the context exists.
 
 import { configService } from '@/common/config/configService';
 import type { KaneoEnvironmentManifest, KaneoManifestRepository } from './kaneoManifest';
@@ -62,8 +63,6 @@ export type KaneoContext = {
   projectSlug: string | null;
   /** Absolute workspace dir for project-bound contexts; null when unbound. */
   workspace: string | null;
-  /** Assistant id this context last synced (rename/upsert stability). */
-  assistantId: string | null;
   manifestSummary: {
     envHash: string;
     manifestVersion: number;
@@ -126,7 +125,6 @@ export function contextFromManifest(manifest: KaneoEnvironmentManifest, baseUrl:
     projectName: project?.name ?? null,
     projectSlug: project?.slug ?? null,
     workspace: null,
-    assistantId: null,
     manifestSummary: { envHash: manifest.envHash, manifestVersion: manifest.manifestVersion },
     repositories: manifest.repositories.length > 0 ? [...manifest.repositories] : [],
     repoIntegration: null,
@@ -136,16 +134,24 @@ export function contextFromManifest(manifest: KaneoEnvironmentManifest, baseUrl:
   };
 }
 
-/** Read all contexts (empty array when none). */
+/**
+ * Read all contexts (empty array when none).
+ *
+ * `assistantId` was the legacy "this assistant owns this project" marker. It
+ * is stripped on read so old persisted rows cannot resurrect the binding.
+ */
 export function getKaneoContexts(): KaneoContext[] {
   const contexts = configService.get('kaneo.contexts');
   if (!Array.isArray(contexts)) return [];
   // Normalize contexts persisted before multi-instance support.
-  return contexts.map((context) => ({
-    ...context,
-    instanceId: context.instanceId ?? null,
-    instanceLabel: context.instanceLabel ?? null,
-  }));
+  return contexts.map((context) => {
+    const { assistantId: _legacyAssistantId, ...rest } = context as KaneoContext & { assistantId?: unknown };
+    return {
+      ...rest,
+      instanceId: rest.instanceId ?? null,
+      instanceLabel: rest.instanceLabel ?? null,
+    };
+  });
 }
 
 /** Write contexts back. */
@@ -176,8 +182,8 @@ export function getActiveKaneoContext(): KaneoContext | undefined {
 
 /**
  * Upsert a context by (baseUrl, projectId, role, instanceId). When an existing
- * context matches, it is updated in place (preserving id, assistantId,
- * workspace and credential binding) so rotation/reconnect never duplicates.
+ * context matches, it is updated in place (preserving id, workspace and
+ * credential binding) so rotation/reconnect never duplicates.
  * Different instance ids create distinct contexts for the same role/project.
  */
 export async function upsertKaneoContext(context: KaneoContext): Promise<{ context: KaneoContext; created: boolean }> {
@@ -216,7 +222,7 @@ export async function upsertKaneoContext(context: KaneoContext): Promise<{ conte
   return { context, created: true };
 }
 
-/** Persist a context update (workspace, assistantId, degraded state...). */
+/** Persist a context update (workspace, degraded state...). */
 export async function updateKaneoContext(contextId: string, patch: Partial<KaneoContext>): Promise<void> {
   const contexts = getKaneoContexts();
   const index = contexts.findIndex((c) => c.id === contextId);
@@ -236,16 +242,39 @@ export async function removeKaneoContext(contextId: string): Promise<void> {
 }
 
 /**
+ * Delete the deprecated `assistantId` project-binding marker from persisted
+ * contexts. Reads strip it defensively, but the stored rows must not keep it:
+ * an assistant's project is derived from the Kaneo team roster.
+ *
+ * Returns true when a row was rewritten.
+ */
+export async function purgeLegacyAssistantBindings(): Promise<boolean> {
+  const raw = configService.get('kaneo.contexts');
+  if (!Array.isArray(raw)) return false;
+  const hasLegacyMarker = raw.some(
+    (context) => typeof context === 'object' && context !== null && 'assistantId' in context
+  );
+  if (!hasLegacyMarker) return false;
+  await setKaneoContexts(getKaneoContexts());
+  return true;
+}
+
+/**
  * One-time migration from the legacy single-role model.
  *
  * When `kaneo.activeRole` exists and no contexts list does, create a
- * project-less context preserving the role (so role-based Guide filtering
- * keeps working), point activeContextId at it, and drop the legacy key.
+ * project-less context preserving the role, point activeContextId at it, and
+ * drop the legacy key.
  * Idempotent: a second run is a no-op.
  */
 export async function migrateKaneoContexts(): Promise<void> {
   const existing = configService.get('kaneo.contexts');
-  if (Array.isArray(existing)) return; // already migrated (or empty on purpose)
+  if (Array.isArray(existing)) {
+    // Already migrated (or empty on purpose), but still purge the deprecated
+    // assistant-owned project marker from rows written by older builds.
+    await purgeLegacyAssistantBindings();
+    return;
+  }
   const legacyRole = configService.get('kaneo.activeRole');
   if (!legacyRole || typeof legacyRole !== 'string') {
     // Nothing to migrate; write the empty list so this only runs once.
@@ -262,7 +291,6 @@ export async function migrateKaneoContexts(): Promise<void> {
     projectName: null,
     projectSlug: null,
     workspace: null,
-    assistantId: null,
     manifestSummary: null,
     repositories: null,
     repoIntegration: null,

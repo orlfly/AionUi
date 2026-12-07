@@ -146,7 +146,7 @@ describe('syncKaneoAssistantForBinding', () => {
     expect(calls.workspaces).toEqual([{ project_slug: 'aionui', role: 'coding' }]);
     // Role AGENTS.md written as assistant rules, no plaintext key anywhere.
     expect(calls.rules).toEqual([{ assistant_id: result.assistantId, content: 'CODING-AGENTS-MD-BODY' }]);
-    // Context recorded with the binding identity.
+    // Context recorded with the project/role identity (not an assistant id).
     const contexts = getKaneoContexts();
     expect(contexts).toHaveLength(1);
     expect(contexts[0]).toMatchObject({
@@ -154,7 +154,6 @@ describe('syncKaneoAssistantForBinding', () => {
       agentRole: 'coding',
       projectId: 'proj-1',
       projectName: 'AionUi',
-      assistantId: result.assistantId,
     });
   });
 
@@ -220,7 +219,7 @@ describe('syncKaneoAssistantForBinding', () => {
     expect(contexts).toHaveLength(2);
     expect(contexts.map((c) => c.instanceId ?? null).toSorted()).toEqual([null, instanceId].toSorted());
     const createdContext = contexts.find((c) => c.instanceId === instanceId);
-    expect(createdContext).toMatchObject({ instanceLabel, assistantId: second.assistantId });
+    expect(createdContext).toMatchObject({ instanceLabel });
     expect(createdContext?.workspace).not.toBe(getKaneoContexts()[0]?.workspace);
 
     // Re-creating the same instance id updates it rather than adding a third.

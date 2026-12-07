@@ -36,7 +36,7 @@ import { useOpenFileSelector } from '@/renderer/hooks/file/useOpenFileSelector';
 import { appendSpeechTranscript } from '@/renderer/hooks/system/useSpeechInput';
 import { useLiveTranscriptInsertion } from '@/renderer/hooks/system/useLiveTranscriptInsertion';
 import { ArrowRightUp } from '@icon-park/react';
-import { Button, ConfigProvider, Tag } from '@arco-design/web-react';
+import { Button, ConfigProvider, Select, Tag } from '@arco-design/web-react';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -149,7 +149,7 @@ const GuidPage: React.FC = () => {
   });
   // Kaneo context binding (group 4): workspace preselection + badge state.
   const kaneoGuide = useKaneoGuideContext({
-    selectedAssistantId: agentSelection.selectedAssistantId,
+    selectedAssistant: agentSelection.selectedAssistant ?? null,
     dir: guidInput.dir,
     setDir: guidInput.setDir,
   });
@@ -740,6 +740,20 @@ const GuidPage: React.FC = () => {
               {(kaneoGuide.activeContextDegraded || kaneoGuide.expired) && (
                 <span className='ms-6px text-12px text-t-tertiary'>{t('guid.kaneoReconnectHint')}</span>
               )}
+            </div>
+          ) : null}
+          {kaneoGuide.status === 'needs-selection' ? (
+            <div className='mt-10px flex w-full items-center gap-8px ps-20px text-start animate-fade-in'>
+              <span className='text-12px text-t-tertiary'>{t('projects:title')}</span>
+              <Select
+                size='small'
+                className='min-w-160px'
+                placeholder={t('projects:title')}
+                value={kaneoGuide.project?.id}
+                onChange={(value) => void kaneoGuide.selectProject(String(value))}
+                options={kaneoGuide.projects.map((project) => ({ label: project.name, value: project.id }))}
+                data-testid='guid-kaneo-project-select'
+              />
             </div>
           ) : null}
 

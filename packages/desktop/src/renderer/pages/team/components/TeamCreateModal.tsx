@@ -173,9 +173,19 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
         })
       );
       const modelBySelectionId = new Map(resolvedModels);
+      // Kaneo is the authoritative team directory: create the team first and
+      // register every selected assistant on its roster, then materialize the
+      // local runtime under the same id.
+      const targetTeam = kaneoTeam ?? (await kaneoProjectApi.createTeam.invoke({ name: name.trim() }));
+      // Projects belong to the team, so resolve member MCP servers only after
+      // the team exists. A brand-new team has no project yet, hence null.
       const resolvedTaskMcp = await Promise.all(
         selectedMembers.map(
-          async (member) => [member.selectionId, await buildKaneoMcpServerForAssistant(member.assistant.id)] as const
+          async (member) =>
+            [
+              member.selectionId,
+              await buildKaneoMcpServerForAssistant(member.assistant, { teamId: targetTeam.id }),
+            ] as const
         )
       );
       const taskMcpBySelectionId = new Map(resolvedTaskMcp);
@@ -190,10 +200,6 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
         };
       });
 
-      // Kaneo is the authoritative team directory: create the team first and
-      // register every selected assistant on its roster, then materialize the
-      // local runtime under the same id.
-      const targetTeam = kaneoTeam ?? (await kaneoProjectApi.createTeam.invoke({ name: name.trim() }));
       const existingAgents = kaneoTeam ? await kaneoProjectApi.teamAgents.invoke({ teamId: targetTeam.id }) : [];
       const registered = new Set(
         existingAgents.filter((agent) => agent.isMine && agent.localAssistantId).map((agent) => agent.localAssistantId!)

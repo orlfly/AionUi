@@ -8,7 +8,7 @@ AionUi and Kaneo currently have separate identities and credential paths.
 - The managed Kaneo service is development-only. Packaged builds use an external provider that can only adopt an already-running instance.
 - The vendored Kaneo API still enables the better-auth API-key plugin and requires PostgreSQL.
 
-The requested end state is one product: a login screen backed by Kaneo, a client-supervised local API, assistants bound only to project and role, short-lived AionCore-issued tokens for agents, and an API-only Kaneo server.
+The requested end state is one product: a login screen backed by Kaneo, a client-supervised local API, assistants that belong to a Kaneo team and resolve that team's projects at runtime, short-lived AionCore-issued tokens for agents, and an API-only Kaneo server.
 
 ## Goals / Non-Goals
 
@@ -152,7 +152,15 @@ Local mode calls an Electron IPC method that starts the runtime and returns the 
 
 The selected mode and external URL persist in AionCore login preferences for pre-filling, but the password is never stored.
 
-### Decision 7: Assistants bind to project and role only
+### Decision 7: Assistants resolve projects from their Kaneo team
+
+An assistant never owns a project. The authoritative chain is:
+
+1. `team_agent.localAssistantId` finds the assistant on a Kaneo team roster.
+2. `project.team_id` lists that team's projects.
+3. The conversation or team runtime selects one project (automatically when the team has one, otherwise from a persisted per-team selection).
+
+`assistantId` is not stored on a Kaneo context: an old `assistantId -> projectId` row must be purged, not read. A context remains the `(projectId, agentRole, instanceId)` execution configuration and workspace cache.
 
 The Kaneo assistant tab calls AionCore endpoints backed by the active session:
 
@@ -161,7 +169,7 @@ The Kaneo assistant tab calls AionCore endpoints backed by the active session:
 - `GET /api/kaneo/agent/bootstrap?projectId=...` for the manifest.
 - `POST /api/kaneo/agent/sessions` to mint the token and refresh credential for a conversation.
 
-Contexts store `{ projectId, projectName, projectSlug, agentRole, instanceLabel, workspace, envHash }`. They store no base URL, API key, or credential reference. Workspace allocation remains `<userData>/kaneo-workspaces/<projectSlug>/<role>/` with parallel-instance suffixes.
+Contexts store `{ projectId, projectName, projectSlug, agentRole, instanceLabel, workspace, envHash }`. They store no API key or credential reference; the base URL is derived from the active session. Workspace allocation remains `<userData>/kaneo-workspaces/<projectSlug>/<role>/` with parallel-instance suffixes.
 
 At conversation start AionCore mints the access token, writes the refresh credential to the conversation runtime, and injects:
 
