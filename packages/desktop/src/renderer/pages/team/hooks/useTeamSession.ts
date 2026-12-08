@@ -18,7 +18,7 @@ import type {
   TTeam,
 } from '@/common/types/team/teamTypes';
 import { useCallback, useEffect, useState } from 'react';
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import { revalidateAcpConfigOptions } from '@/renderer/hooks/agent/useAcpConfigOptions';
 import { getConversationOrNull } from '@/renderer/pages/conversation/utils/conversationCache';
 import { toSessionMcpServer } from '@/renderer/hooks/mcp/catalog';
@@ -41,6 +41,7 @@ type AgentStatusInfo = {
 
 export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
   const { t } = useTranslation();
+  const { mutate: globalMutate } = useSWRConfig();
   const { mutate: mutateTeam } = useSWR(team.id ? `team/${team.id}` : null, () =>
     ipcBridge.team.get.invoke({ id: team.id })
   );
@@ -135,29 +136,38 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
 
   const addAssistant = useCallback(
     async (assistant: TeamAssistantInput): Promise<TeamAssistant> => {
-      const rosterAgent = await kaneoProjectApi.addTeamAgent.invoke({
-        teamId: team.id,
-        assistantId: assistant.assistant_id,
-        assistantName: assistant.assistant_name,
-        role: assistant.kaneo_role,
-      });
+      // A caller that already resolved the roster identity (roster sync, manual
+      // Join) must not register the assistant a second time. Only a brand-new
+      // member from the picker has to create the roster row first.
+      const requestedAgentId = assistant.kaneo_agent_id?.trim();
+      const rosterAgentId =
+        requestedAgentId ||
+        (
+          await kaneoProjectApi.addTeamAgent.invoke({
+            teamId: team.id,
+            assistantId: assistant.assistant_id,
+            assistantName: assistant.assistant_name,
+            role: assistant.kaneo_role,
+          })
+        ).id;
       const taskMcp = await buildKaneoMcpServerForAssistant(assistant.assistant_id, {
         teamId: team.id,
         projectId: team.kaneo_project_id,
-        agentId: rosterAgent.id,
+        agentId: rosterAgentId,
       });
       const payload = {
         ...assistant,
-        kaneo_agent_id: rosterAgent.id,
+        kaneo_agent_id: rosterAgentId,
         ...(taskMcp ? { session_mcp_servers: [toSessionMcpServer(taskMcp)] } : {}),
       };
       const created = taskMcp
         ? await ipcBridge.team.addAgentWithMcp.invoke({ team_id: team.id, assistant: payload })
         : await ipcBridge.team.addAgent.invoke({ team_id: team.id, assistant: payload });
       await mutateTeam();
+      await globalMutate(`kaneo/team-agents/${team.id}`);
       return created;
     },
-    [team.id, mutateTeam]
+    [team.id, mutateTeam, globalMutate]
   );
 
   const renameAssistant = useCallback(
@@ -186,8 +196,16 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
       const slot = team.assistants.find((assistant) => assistant.slot_id === slot_id);
       if (slot?.assistant_id) {
         const roster = await kaneoProjectApi.teamAgents.invoke({ teamId: team.id });
-        const identity = roster.find((agent) => agent.isMine && agent.localAssistantId === slot.assistant_id);
-        if (identity) {
+        // A legacy team can hold more than one roster row for the same local
+        // assistant. Removing only one of them would leave the roster claiming
+        // the member is still here, so the membership reconciler would rejoin it.
+        const identities = roster.filter(
+          (agent) =>
+            agent.isMine &&
+            (agent.id === slot.kaneo_agent_id ||
+              Boolean(slot.assistant_id && agent.localAssistantId === slot.assistant_id))
+        );
+        for (const identity of identities) {
           await kaneoProjectApi.removeTeamAgent.invoke({ teamId: team.id, agentId: identity.id });
         }
       }
@@ -199,8 +217,9 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
         removeAgent: (params) => ipcBridge.team.removeAgent.invoke(params),
       });
       await mutateTeam();
+      await globalMutate(`kaneo/team-agents/${team.id}`);
     },
-    [team, mutateTeam]
+    [team, mutateTeam, globalMutate]
   );
 
   return { statusMap, membershipMutationBusy, addAssistant, renameAssistant, removeAssistant, mutateTeam };

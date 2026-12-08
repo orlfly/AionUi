@@ -18,7 +18,7 @@ vi.mock('@/renderer/pages/team/components/memberPicker/TeamAddMemberPopover', ()
 }));
 
 import TeamTabs from '@/renderer/pages/team/components/TeamTabs';
-import { TeamTabsProvider } from '@/renderer/pages/team/hooks/TeamTabsContext';
+import { dedupeTeamAssistants, TeamTabsProvider } from '@/renderer/pages/team/hooks/TeamTabsContext';
 
 const renameAssistantMock = vi.fn();
 
@@ -101,5 +101,53 @@ describe('TeamTabs', () => {
 
     expect(screen.getByTestId('team-tab-lead-slot')).toHaveAttribute('data-active', 'true');
     expect(screen.getByTestId('team-tab-worker-slot')).toHaveAttribute('data-active', 'false');
+  });
+});
+
+describe('dedupeTeamAssistants', () => {
+  const slot = (overrides: Partial<TeamAssistant>): TeamAssistant => ({
+    slot_id: 'slot',
+    conversation_id: 'conv',
+    role: 'teammate',
+    assistant_backend: 'claude',
+    assistant_name: 'Agent',
+    status: 'idle',
+    ...overrides,
+  });
+
+  it('drops a legacy unbound slot for an assistant that is already roster-bound', () => {
+    const kept = dedupeTeamAssistants([
+      slot({ slot_id: 'bound', assistant_id: 'assistant-a', kaneo_agent_id: 'agent-a' }),
+      slot({ slot_id: 'legacy', assistant_id: 'assistant-a' }),
+    ]);
+
+    expect(kept.map((item) => item.slot_id)).toEqual(['bound']);
+  });
+
+  it('never drops the leader slot', () => {
+    const kept = dedupeTeamAssistants([
+      slot({ slot_id: 'leader', assistant_id: 'assistant-a', role: 'leader' }),
+      slot({ slot_id: 'copy', assistant_id: 'assistant-a', kaneo_agent_id: 'agent-a' }),
+    ]);
+
+    expect(kept.map((item) => item.slot_id)).toEqual(['leader']);
+  });
+
+  it('keeps separate members that share an assistant but carry different roster ids', () => {
+    const kept = dedupeTeamAssistants([
+      slot({ slot_id: 'one', assistant_id: 'assistant-a', kaneo_agent_id: 'agent-one' }),
+      slot({ slot_id: 'two', assistant_id: 'assistant-a', kaneo_agent_id: 'agent-two' }),
+    ]);
+
+    expect(kept.map((item) => item.slot_id)).toEqual(['one', 'two']);
+  });
+
+  it('keeps one unbound slot when the assistant has no roster binding at all', () => {
+    const kept = dedupeTeamAssistants([
+      slot({ slot_id: 'first', assistant_id: 'assistant-a' }),
+      slot({ slot_id: 'second', assistant_id: 'assistant-a' }),
+    ]);
+
+    expect(kept.map((item) => item.slot_id)).toEqual(['first']);
   });
 });

@@ -1094,7 +1094,10 @@ const TeamPage: React.FC<Props> = ({ team }) => {
         onRetryWarmup={retryWarmup}
         onTeamChanged={() => {
           void mutateTeam();
-          void globalMutate((key) => typeof key === 'string' && key.startsWith('kaneo/team-roster-strip/'));
+          // Roster and team list are read by the roster strip, the team detail
+          // page and other clients; membership changes must invalidate them.
+          void globalMutate(`kaneo/team-agents/${team.id}`);
+          void globalMutate(`teams/${user?.id ?? 'system_default_user'}`);
         }}
       />
     </TeamTabsProvider>

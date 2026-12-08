@@ -36,13 +36,65 @@ const TEAM_ASSISTANT_ORDER_STORAGE_PREFIX = 'team-assistant-order-';
 
 const getTeamAssistantOrderStorageKey = (team_id: string): string => `${TEAM_ASSISTANT_ORDER_STORAGE_PREFIX}${team_id}`;
 
+/**
+ * Collapse duplicate tabs for the same local assistant.
+ *
+ * Slots bound to *distinct* roster agents are genuine separate members and are
+ * all kept. Duplicates come from legacy joins that created a second slot for an
+ * assistant that already had one: those slots are unbound or share a roster id,
+ * so the leader wins (removing it would leave the runtime leaderless), then one
+ * slot per roster id, then a single unbound slot.
+ */
+export const dedupeTeamAssistants = (assistants: TeamAssistant[]): TeamAssistant[] => {
+  const groups = new Map<string, TeamAssistant[]>();
+  for (const assistant of assistants) {
+    const key = assistant.assistant_id?.trim() || assistant.slot_id;
+    const group = groups.get(key);
+    if (group) group.push(assistant);
+    else groups.set(key, [assistant]);
+  }
+  const dropped = new Set<string>();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const leader = group.find((assistant) => assistant.role === 'leader');
+    // The leader is the same local assistant, so every other slot in its group
+    // is a duplicate of the leader's own membership.
+    if (leader) {
+      for (const assistant of group) {
+        if (assistant.slot_id !== leader.slot_id) dropped.add(assistant.slot_id);
+      }
+      continue;
+    }
+    const keptRosterIds = new Set<string>();
+    for (const assistant of group) {
+      const rosterId = assistant.kaneo_agent_id?.trim();
+      if (!rosterId) continue;
+      if (keptRosterIds.has(rosterId)) {
+        dropped.add(assistant.slot_id);
+        continue;
+      }
+      keptRosterIds.add(rosterId);
+    }
+    const unbound = group.filter((assistant) => !assistant.kaneo_agent_id?.trim());
+    // An unbound slot is a stale duplicate whenever the assistant is already
+    // represented by a roster-bound slot.
+    const keepFirstUnbound = keptRosterIds.size === 0;
+    for (const [index, assistant] of unbound.entries()) {
+      if (keepFirstUnbound && index === 0) continue;
+      dropped.add(assistant.slot_id);
+    }
+  }
+  return dropped.size === 0 ? assistants : assistants.filter((assistant) => !dropped.has(assistant.slot_id));
+};
+
 const sortTeamAssistants = (
   assistants: TeamAssistant[],
   team_id: string,
   fallbackOrder?: string[]
 ): TeamAssistant[] => {
-  const leadAssistant = assistants.find((assistant) => assistant.role === 'leader');
-  const teammateAssistants = assistants.filter((assistant) => assistant.role !== 'leader');
+  const unique = dedupeTeamAssistants(assistants);
+  const leadAssistant = unique.find((assistant) => assistant.role === 'leader');
+  const teammateAssistants = unique.filter((assistant) => assistant.role !== 'leader');
   const storedOrder = fallbackOrder ?? readStoredSiderOrder(getTeamAssistantOrderStorageKey(team_id));
   const orderedTeammates = sortSiderItemsByStoredOrder({
     items: teammateAssistants,

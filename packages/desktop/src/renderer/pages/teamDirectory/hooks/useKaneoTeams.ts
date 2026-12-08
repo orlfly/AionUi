@@ -33,7 +33,9 @@ export function useKaneoTeamAgents(teamId: string | undefined) {
     () => kaneoProjectApi.teamAgents.invoke({ teamId: teamId! }),
     { revalidateOnFocus: false }
   );
-  return { agents: data ?? [], isLoading, mutate };
+  // `data` stays undefined until the first fetch resolves; callers that treat
+  // the roster as authoritative must not read that as "empty roster".
+  return { agents: data ?? [], data, isLoading, mutate };
 }
 
 /** Invitations sent from a single team (owner only). */

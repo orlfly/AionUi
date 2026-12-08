@@ -4,15 +4,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button, Message, Tag, Tooltip } from '@arco-design/web-react';
 import { useTranslation } from 'react-i18next';
 import useSWR from 'swr';
-import { ipcBridge } from '@/common';
 import type { TTeam } from '@/common/types/team/teamTypes';
 import type { KaneoTeamAgent } from '@/common/types/kaneoProjects';
 import { kaneoProjectApi } from '@renderer/services/kaneoProject';
 import { useTeamAssistantOptions } from '../hooks/useTeamAssistantOptions';
+import { useTeamRosterSync } from '../hooks/useTeamRosterSync';
 import { useTeamTabs } from '../hooks/TeamTabsContext';
 import type { TeamAssistantOption } from './assistantSelectUtils';
 
@@ -26,38 +26,25 @@ type Props = {
  *
  * Local tabs only contain this client's owned assistants. Remote roster agents
  * are shown here with their owner and never get send, attach, warmup, leader,
- * rename, or delete controls. An owned roster agent whose local slot is missing
- * is joined automatically, with an explicit Join fallback if materialization
- * fails.
+ * rename, or delete controls. Membership itself is reconciled by
+ * `useTeamRosterSync`, which binds roster agents to existing unbound slots,
+ * joins missing ones, and drops duplicate or stale slots.
  */
 const TeamRosterStrip: React.FC<Props> = ({ team, onChanged }) => {
   const { t, i18n } = useTranslation();
-  const { assistants: localSlots, addAssistant, removeAssistant, membershipMutationBusy } = useTeamTabs();
+  const { addAssistant, membershipMutationBusy } = useTeamTabs();
+  // Project membership from the raw slot list: the tab list is deduplicated for
+  // display, which would hide a duplicate slot's roster binding and make this
+  // strip offer a "Join" for a member that is in fact already joined.
+  const localSlots = team.assistants ?? [];
   const { assistants: localAssistants } = useTeamAssistantOptions(i18n?.language ?? 'en-US');
   const [joining, setJoining] = useState<string>();
   const { data: rosterData, mutate: mutateRoster } = useSWR(team.id ? `kaneo/team-agents/${team.id}` : null, () =>
     kaneoProjectApi.teamAgents.invoke({ teamId: team.id }).catch((): KaneoTeamAgent[] => [])
   );
   const roster = rosterData ?? [];
-  const reconciledRef = useRef<string | undefined>(undefined);
-  const backfilledRef = useRef<string | undefined>(undefined);
-  const autoJoinedRef = useRef<string | undefined>(undefined);
 
-  // A roster refresh is authoritative: an owned slot whose roster agent is gone
-  // must stop locally instead of receiving board work for a removed identity.
-  useEffect(() => {
-    if (!rosterData || membershipMutationBusy || !removeAssistant) return;
-    const rosterIds = new Set(rosterData.map((agent) => agent.id));
-    const stale = localSlots.filter((slot) => slot.kaneo_agent_id && !rosterIds.has(slot.kaneo_agent_id));
-    if (stale.length === 0) return;
-    const signature = stale
-      .map((slot) => slot.slot_id)
-      .sort()
-      .join(',');
-    if (reconciledRef.current === signature) return;
-    reconciledRef.current = signature;
-    for (const slot of stale) removeAssistant(slot.slot_id);
-  }, [localSlots, membershipMutationBusy, removeAssistant, rosterData]);
+  useTeamRosterSync({ team, roster: rosterData, enabled: !membershipMutationBusy });
 
   const slotByAgent = useMemo(() => {
     const map = new Map<string, string>();
@@ -67,97 +54,18 @@ const TeamRosterStrip: React.FC<Props> = ({ team, onChanged }) => {
     return map;
   }, [localSlots]);
 
+  const slotByAssistant = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const slot of localSlots) {
+      if (slot.assistant_id) map.set(slot.assistant_id, slot.slot_id);
+    }
+    return map;
+  }, [localSlots]);
+
   const localAssistantById = useMemo(
     () => new Map(localAssistants.map((assistant) => [assistant.id, assistant])),
     [localAssistants]
   );
-
-  // Adding an assistant to the Kaneo roster is a team-membership change. When
-  // this client owns that assistant and the runtime is already running, join
-  // it here so the new member appears without a second manual step.
-  useEffect(() => {
-    if (!rosterData || membershipMutationBusy || !addAssistant) return;
-    const pending: Array<{ agent: KaneoTeamAgent; assistant: TeamAssistantOption }> = [];
-    for (const agent of rosterData) {
-      if (!agent.isMine || !agent.localAssistantId || slotByAgent.has(agent.id)) continue;
-      const assistant = localAssistantById.get(agent.localAssistantId);
-      if (assistant) pending.push({ agent, assistant });
-    }
-    if (pending.length === 0) return;
-    const signature = pending
-      .map((entry) => `${entry.agent.id}:${entry.agent.role ?? entry.assistant.agent_role}`)
-      .toSorted()
-      .join(',');
-    if (autoJoinedRef.current === signature) return;
-    autoJoinedRef.current = signature;
-    void (async () => {
-      for (const entry of pending) {
-        try {
-          await addAssistant({
-            role: 'teammate',
-            assistant_name: entry.assistant.name,
-            assistant_id: entry.assistant.id,
-            kaneo_agent_id: entry.agent.id,
-            kaneo_role: entry.agent.role ?? entry.assistant.agent_role,
-          });
-        } catch {
-          // Keep the manual Join action available when materialization fails.
-        }
-      }
-      await mutateRoster();
-      onChanged?.();
-    })();
-  }, [
-    rosterData,
-    membershipMutationBusy,
-    slotByAgent,
-    localAssistantById,
-    addAssistant,
-    mutateRoster,
-    onChanged,
-    team.id,
-  ]);
-
-  // Roster agents created before role tracking have a null role. The owning
-  // client knows the local assistant template, so it backfills the role once
-  // and shares it with every other client through the team runtime.
-  useEffect(() => {
-    if (!rosterData || membershipMutationBusy) return;
-    const pending: Array<{ agent: KaneoTeamAgent; assistant: TeamAssistantOption }> = [];
-    for (const agent of rosterData) {
-      if (!agent.isMine || agent.role || !agent.localAssistantId) continue;
-      const assistant = localAssistantById.get(agent.localAssistantId);
-      if (assistant) pending.push({ agent, assistant });
-    }
-    if (pending.length === 0) return;
-    const signature = pending
-      .map((entry) => `${entry.agent.id}:${entry.assistant.agent_role}`)
-      .toSorted()
-      .join(',');
-    if (backfilledRef.current === signature) return;
-    backfilledRef.current = signature;
-    void (async () => {
-      let changed = false;
-      for (const entry of pending) {
-        try {
-          await kaneoProjectApi.addTeamAgent.invoke({
-            teamId: team.id,
-            assistantId: entry.assistant.id,
-            assistantName: entry.assistant.name,
-            role: entry.assistant.agent_role,
-          });
-          changed = true;
-        } catch {
-          // A failed backfill only leaves the roster role unknown; the board
-          // still surfaces the missing role and offers a human handoff.
-        }
-      }
-      if (changed) {
-        await mutateRoster();
-        onChanged?.();
-      }
-    })();
-  }, [rosterData, membershipMutationBusy, localAssistantById, mutateRoster, onChanged, team.id]);
 
   if (roster.length === 0) return null;
 
@@ -173,6 +81,7 @@ const TeamRosterStrip: React.FC<Props> = ({ team, onChanged }) => {
         kaneo_agent_id: agent.id,
         kaneo_role: agent.role ?? assistant.agent_role,
       });
+      await mutateRoster();
       onChanged?.();
     } catch (error) {
       Message.error(error instanceof Error ? error.message : String(error));
@@ -190,7 +99,11 @@ const TeamRosterStrip: React.FC<Props> = ({ team, onChanged }) => {
         {t('team.roster.title', { defaultValue: 'Team roster' })}
       </span>
       {roster.map((agent) => {
-        const hasSlot = slotByAgent.has(agent.id);
+        // A slot can match either by roster id (normal join) or by local
+        // assistant (legacy unbound slot being bound); both mean "already a
+        // member here", so never show a second control for the same assistant.
+        const hasSlot =
+          slotByAgent.has(agent.id) || Boolean(agent.localAssistantId && slotByAssistant.has(agent.localAssistantId));
         if (hasSlot) {
           return (
             <span key={agent.id} className='inline-flex items-center gap-4px'>

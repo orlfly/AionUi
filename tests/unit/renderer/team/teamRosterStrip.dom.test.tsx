@@ -9,7 +9,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 const rosterInvoke = vi.fn();
 const addAssistant = vi.fn();
-const addTeamAgentInvoke = vi.fn();
+const rosterSync = vi.fn();
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -24,19 +24,29 @@ vi.mock('react-i18next', () => ({
 vi.mock('@renderer/services/kaneoProject', () => ({
   kaneoProjectApi: {
     teamAgents: { invoke: (...args: unknown[]) => rosterInvoke(...args) },
-    addTeamAgent: { invoke: (...args: unknown[]) => addTeamAgentInvoke(...args) },
   },
 }));
 
 vi.mock('@renderer/pages/team/hooks/useTeamAssistantOptions', () => ({
   useTeamAssistantOptions: () => ({
-    assistants: [{ id: 'assistant-local', name: 'Local', agent_role: 'coding' }],
+    assistants: [
+      { id: 'assistant-local', name: 'Local', agent_role: 'coding' },
+      { id: 'assistant-legacy', name: 'Legacy', agent_role: 'testing' },
+      { id: 'assistant-new', name: 'New', agent_role: 'ui-design' },
+    ],
   }),
+}));
+
+vi.mock('@/renderer/pages/team/hooks/useTeamRosterSync', () => ({
+  useTeamRosterSync: (...args: unknown[]) => rosterSync(...args),
 }));
 
 vi.mock('@renderer/pages/team/hooks/TeamTabsContext', () => ({
   useTeamTabs: () => ({
-    assistants: [{ slot_id: 'slot-1', kaneo_agent_id: 'agent-local' }],
+    assistants: [
+      { slot_id: 'slot-1', assistant_id: 'assistant-local', kaneo_agent_id: 'agent-local' },
+      { slot_id: 'slot-2', assistant_id: 'assistant-legacy' },
+    ],
     addAssistant,
     membershipMutationBusy: false,
   }),
@@ -45,26 +55,49 @@ vi.mock('@renderer/pages/team/hooks/TeamTabsContext', () => ({
 import TeamRosterStrip from '@/renderer/pages/team/components/TeamRosterStrip';
 import type { TTeam } from '@/common/types/team/teamTypes';
 
-const team: TTeam = {
-  id: 't1',
+const makeTeam = (id: string, assistants: TTeam['assistants'] = []): TTeam => ({
+  id,
   user_id: 'u1',
   name: 'Team',
   workspace: '/tmp/team',
   workspace_mode: 'shared',
   leader_assistant_id: 'slot-1',
-  assistants: [],
+  assistants,
   created_at: 1,
   updated_at: 1,
-};
+});
+
+const localSlots: TTeam['assistants'] = [
+  {
+    slot_id: 'slot-1',
+    conversation_id: 'conv-1',
+    assistant_id: 'assistant-local',
+    kaneo_agent_id: 'agent-local',
+    role: 'leader',
+    assistant_backend: 'claude',
+    assistant_name: 'Local',
+    status: 'idle',
+    context_reset: { supported: false, availability: 'ready' },
+  },
+  {
+    slot_id: 'slot-2',
+    conversation_id: 'conv-2',
+    assistant_id: 'assistant-legacy',
+    role: 'teammate',
+    assistant_backend: 'claude',
+    assistant_name: 'Legacy',
+    status: 'idle',
+    context_reset: { supported: false, availability: 'ready' },
+  },
+];
 
 beforeEach(() => {
   rosterInvoke.mockReset();
   addAssistant.mockReset();
-  addTeamAgentInvoke.mockReset();
-  addTeamAgentInvoke.mockResolvedValue({});
+  rosterSync.mockReset();
 });
 
-test('renders roster members and auto-joins an owned assistant missing from the runtime', async () => {
+test('projects the roster and hands it to the membership reconciler', async () => {
   rosterInvoke.mockResolvedValue([
     {
       id: 'agent-local',
@@ -91,35 +124,45 @@ test('renders roster members and auto-joins an owned assistant missing from the 
       ownerUserId: 'u1',
       ownerName: 'Me',
       isMine: true,
-      localAssistantId: 'assistant-local',
+      localAssistantId: 'assistant-new',
+      role: 'ui-design',
     },
   ]);
 
-  render(<TeamRosterStrip team={team} />);
+  render(<TeamRosterStrip team={makeTeam('t1', localSlots)} />);
 
   await waitFor(() =>
     expect(screen.getByTestId('team-roster-remote-agent-remote')).toHaveTextContent('Remote · Other')
   );
   expect(screen.getByTestId('team-roster-unavailable-agent-gone')).toHaveTextContent('Gone · unavailable');
   expect(screen.getByText('coding')).toBeInTheDocument();
-  expect(screen.getByText('ui-design')).toBeInTheDocument();
   expect(screen.getByTestId('team-roster-join-agent-join')).toHaveTextContent('Join');
   expect(screen.queryByTestId('team-roster-join-agent-remote')).not.toBeInTheDocument();
-  await waitFor(() =>
-    expect(addTeamAgentInvoke).toHaveBeenCalledWith({
-      teamId: 't1',
-      assistantId: 'assistant-local',
-      assistantName: 'Local',
-      role: 'coding',
-    })
-  );
-  await waitFor(() =>
-    expect(addAssistant).toHaveBeenCalledWith({
-      role: 'teammate',
-      assistant_name: 'Local',
-      assistant_id: 'assistant-local',
-      kaneo_agent_id: 'agent-join',
-      kaneo_role: 'coding',
-    })
-  );
+  await waitFor(() => expect(rosterSync).toHaveBeenCalled());
+  // The hook is called on every render, including the first one before the
+  // roster request resolves, so assert on the last converged call.
+  expect(rosterSync.mock.calls.at(-1)?.[0]).toMatchObject({
+    team: expect.objectContaining({ id: 't1' }),
+    roster: expect.arrayContaining([expect.objectContaining({ id: 'agent-local' })]),
+  });
+});
+
+test('treats a legacy unbound slot as an existing member', async () => {
+  rosterInvoke.mockResolvedValue([
+    {
+      id: 'agent-legacy',
+      name: 'Legacy',
+      ownerUserId: 'u1',
+      ownerName: 'Me',
+      isMine: true,
+      localAssistantId: 'assistant-legacy',
+      role: 'testing',
+    },
+  ]);
+
+  // A distinct team id keeps SWR from serving the previous test's cached roster.
+  render(<TeamRosterStrip team={makeTeam('t2', localSlots)} />);
+
+  await waitFor(() => expect(screen.getByTestId('team-roster-member-agent-legacy')).toHaveTextContent('Legacy'));
+  expect(screen.queryByTestId('team-roster-join-agent-legacy')).not.toBeInTheDocument();
 });

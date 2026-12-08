@@ -12,6 +12,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import type { KaneoTeamAgent } from '@/common/types/kaneoProjects';
 import { useTeamList } from '@renderer/pages/team/hooks/useTeamList';
 import { useTeamAssistantOptions } from '@renderer/pages/team/hooks/useTeamAssistantOptions';
+import { useTeamRosterSync } from '@renderer/pages/team/hooks/useTeamRosterSync';
 import TeamCreateModal from '@renderer/pages/team/components/TeamCreateModal';
 import { kaneoProjectApi, kaneoErrorMessage } from '@renderer/services/kaneoProject/api';
 import { useKaneoTeamAgents, useKaneoTeamInvitations, useKaneoTeams } from './hooks/useKaneoTeams';
@@ -30,7 +31,7 @@ const KaneoTeamDetailPage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { teams, isLoading: teamsLoading, error: teamsError, mutate: mutateTeams } = useKaneoTeams();
-  const { agents, isLoading, mutate: mutateAgents } = useKaneoTeamAgents(id);
+  const { agents, data: rosterData, isLoading, mutate: mutateAgents } = useKaneoTeamAgents(id);
   const { teams: localTeams, mutate: mutateLocalTeams } = useTeamList();
   const { assistants } = useTeamAssistantOptions(i18n.language);
   const [assistantId, setAssistantId] = useState<string | undefined>();
@@ -43,6 +44,10 @@ const KaneoTeamDetailPage: React.FC = () => {
   const localTeam = useMemo(() => localTeams.find((item) => item.id === id), [localTeams, id]);
   const isOwner = team?.role === 'owner';
   const hasOwnedAgent = agents.some((agent) => agent.isMine);
+  // The Kaneo roster is authoritative for membership. Reconcile the local
+  // runtime here as well so adding or removing a member on this page has the
+  // same effect as doing it from the team runtime tabs.
+  useTeamRosterSync({ team: localTeam, roster: rosterData });
   const { invitations, mutate: mutateInvitations } = useKaneoTeamInvitations(isOwner ? id : undefined);
   const availableAssistants = useMemo(
     () =>
@@ -87,6 +92,15 @@ const KaneoTeamDetailPage: React.FC = () => {
 
   const handleRemove = async (agent: KaneoTeamAgent) => {
     if (!team) return;
+    const localLeader = localTeam?.assistants.find((slot) => slot.role === 'leader');
+    const removesLeader =
+      Boolean(localLeader) &&
+      (localLeader?.kaneo_agent_id === agent.id ||
+        Boolean(localLeader?.assistant_id && localLeader.assistant_id === agent.localAssistantId));
+    if (removesLeader) {
+      Message.warning(t('team.removeAgent.leader'));
+      return;
+    }
     setBusy(true);
     try {
       await kaneoProjectApi.removeTeamAgent.invoke({ teamId: team.id, agentId: agent.id });
