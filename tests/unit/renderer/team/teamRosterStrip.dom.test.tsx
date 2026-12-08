@@ -64,7 +64,7 @@ beforeEach(() => {
   addTeamAgentInvoke.mockResolvedValue({});
 });
 
-test('renders owned, remote, and unavailable roster members with one join action', async () => {
+test('renders roster members and auto-joins an owned assistant missing from the runtime', async () => {
   rosterInvoke.mockResolvedValue([
     {
       id: 'agent-local',
@@ -111,6 +111,15 @@ test('renders owned, remote, and unavailable roster members with one join action
       assistantId: 'assistant-local',
       assistantName: 'Local',
       role: 'coding',
+    })
+  );
+  await waitFor(() =>
+    expect(addAssistant).toHaveBeenCalledWith({
+      role: 'teammate',
+      assistant_name: 'Local',
+      assistant_id: 'assistant-local',
+      kaneo_agent_id: 'agent-join',
+      kaneo_role: 'coding',
     })
   );
 });

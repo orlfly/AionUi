@@ -76,7 +76,7 @@ const TeamBoardPanel: React.FC<Props> = ({ team, onTeamChanged }) => {
   const projects = useSWR(team.id ? `kaneo/team-projects/${team.id}` : null, () =>
     kaneoProjectApi.projects.invoke({ teamId: team.id })
   );
-  const roster = useSWR(team.id ? `kaneo/team-roster/${team.id}` : null, () =>
+  const roster = useSWR(team.id ? `kaneo/team-agents/${team.id}` : null, () =>
     kaneoProjectApi.teamAgents.invoke({ teamId: team.id }).catch((): KaneoTeamAgent[] => [])
   );
 

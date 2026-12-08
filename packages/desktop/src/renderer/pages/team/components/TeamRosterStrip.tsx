@@ -27,19 +27,21 @@ type Props = {
  * Local tabs only contain this client's owned assistants. Remote roster agents
  * are shown here with their owner and never get send, attach, warmup, leader,
  * rename, or delete controls. An owned roster agent whose local slot is missing
- * gets an explicit join action instead of being materialized implicitly.
+ * is joined automatically, with an explicit Join fallback if materialization
+ * fails.
  */
 const TeamRosterStrip: React.FC<Props> = ({ team, onChanged }) => {
   const { t, i18n } = useTranslation();
   const { assistants: localSlots, addAssistant, removeAssistant, membershipMutationBusy } = useTeamTabs();
   const { assistants: localAssistants } = useTeamAssistantOptions(i18n?.language ?? 'en-US');
   const [joining, setJoining] = useState<string>();
-  const { data: rosterData, mutate: mutateRoster } = useSWR(team.id ? `kaneo/team-roster/${team.id}` : null, () =>
+  const { data: rosterData, mutate: mutateRoster } = useSWR(team.id ? `kaneo/team-agents/${team.id}` : null, () =>
     kaneoProjectApi.teamAgents.invoke({ teamId: team.id }).catch((): KaneoTeamAgent[] => [])
   );
   const roster = rosterData ?? [];
   const reconciledRef = useRef<string | undefined>(undefined);
   const backfilledRef = useRef<string | undefined>(undefined);
+  const autoJoinedRef = useRef<string | undefined>(undefined);
 
   // A roster refresh is authoritative: an owned slot whose roster agent is gone
   // must stop locally instead of receiving board work for a removed identity.
@@ -69,6 +71,52 @@ const TeamRosterStrip: React.FC<Props> = ({ team, onChanged }) => {
     () => new Map(localAssistants.map((assistant) => [assistant.id, assistant])),
     [localAssistants]
   );
+
+  // Adding an assistant to the Kaneo roster is a team-membership change. When
+  // this client owns that assistant and the runtime is already running, join
+  // it here so the new member appears without a second manual step.
+  useEffect(() => {
+    if (!rosterData || membershipMutationBusy || !addAssistant) return;
+    const pending: Array<{ agent: KaneoTeamAgent; assistant: TeamAssistantOption }> = [];
+    for (const agent of rosterData) {
+      if (!agent.isMine || !agent.localAssistantId || slotByAgent.has(agent.id)) continue;
+      const assistant = localAssistantById.get(agent.localAssistantId);
+      if (assistant) pending.push({ agent, assistant });
+    }
+    if (pending.length === 0) return;
+    const signature = pending
+      .map((entry) => `${entry.agent.id}:${entry.agent.role ?? entry.assistant.agent_role}`)
+      .toSorted()
+      .join(',');
+    if (autoJoinedRef.current === signature) return;
+    autoJoinedRef.current = signature;
+    void (async () => {
+      for (const entry of pending) {
+        try {
+          await addAssistant({
+            role: 'teammate',
+            assistant_name: entry.assistant.name,
+            assistant_id: entry.assistant.id,
+            kaneo_agent_id: entry.agent.id,
+            kaneo_role: entry.agent.role ?? entry.assistant.agent_role,
+          });
+        } catch {
+          // Keep the manual Join action available when materialization fails.
+        }
+      }
+      await mutateRoster();
+      onChanged?.();
+    })();
+  }, [
+    rosterData,
+    membershipMutationBusy,
+    slotByAgent,
+    localAssistantById,
+    addAssistant,
+    mutateRoster,
+    onChanged,
+    team.id,
+  ]);
 
   // Roster agents created before role tracking have a null role. The owning
   // client knows the local assistant template, so it backfills the role once
