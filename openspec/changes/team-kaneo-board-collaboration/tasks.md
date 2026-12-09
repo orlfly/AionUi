@@ -41,7 +41,7 @@
 ## 5. Board Work Port and Watcher
 
 - [x] 5.1 Define a `TeamBoardWorkPort` in `aionui-team` for listing actionable tasks and fetching task detail.
-- [x] 5.2 Implement the port in `aionui-app` using the Kaneo project board/task service and the runtime's stored project binding.
+- [x] 5.2 Implement the port in `aionui-app` using the Kaneo project board/task service and the team reverse lookup for its projects.
 - [x] 5.3 Add `WorkSource::BoardTask` with its priority and mailbox semantics.
 - [x] 5.4 Implement `TeamBoardWatcher` with a 10-second poll, exponential backoff, and a renderer-triggered `kick()`.
 - [x] 5.5 Deduplicate board work by `(task_id, status, updated_at)` and keep an in-flight set.
@@ -65,9 +65,9 @@
 
 ## 7. Cross-Client Coordination and Local Task Retirement
 
-- [x] 7.1 Omit `team_task_create`, `team_task_update`, and `team_task_list` from the team MCP server when a project is bound.
-- [x] 7.2 Keep the local task tools and `team_tasks` writes available only for unbound teams.
-- [x] 7.3 Ensure the bound-team activity view does not present stale local task rows as shared work.
+- [x] 7.1 Delete `team_task_create`, `team_task_update`, and `team_task_list` from the MCP, stdio, CLI, and api-types tool registry.
+- [x] 7.2 Drop the `team_tasks` table, its repository methods, and `teams.kaneo_project_id`; resolve boards through `TeamBoardWorkPort::list_projects`.
+- [x] 7.3 Make the team activity view mailbox-only and remove the local task card, dependency resolver, and `team.taskChanged` event.
 - [ ] 7.4 Add a two-client integration test: client A creates a task for client B's agent, client B wakes and claims it, client A sees the status.
 - [ ] 7.5 Add a concurrent-claim integration test proving only one client records in-progress work.
 - [ ] 7.6 Add a test proving local mailbox messages are not delivered to another client's runtime.

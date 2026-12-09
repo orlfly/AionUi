@@ -2,17 +2,19 @@
 
 ### Requirement: Team Mode exposes the selected Kaneo project board
 
-When a team has a selected Kaneo project, the Team view SHALL expose that project's Kaneo board, including columns, task cards, task detail, comments, assignees, priority, dates, labels, blockers, and activity. When the team has no selected project, the Team view SHALL show the existing project-selection state and MUST NOT present a local task board as a substitute.
+The Team view SHALL expose a board from the projects the team owns on Kaneo, including columns, task cards, task detail, comments, assignees, priority, dates, labels, blockers, and activity. The projects SHALL be resolved by reverse lookup from the team's Kaneo identity; no project binding SHALL be stored on the local team row. When the team owns no project, the Team view SHALL explain that a project is required and MUST NOT present a local task board as a substitute.
 
 #### Scenario: Team with one project
 
 - **WHEN** the selected team owns exactly one Kaneo project
 - **THEN** the Team view opens that project's board without asking the user to choose again
+- **AND** the choice is remembered as a local view preference only
 
 #### Scenario: Team with multiple projects
 
-- **WHEN** the selected team owns more than one Kaneo project and no project is selected
-- **THEN** the Team view shows the project selector and no task tools are available until a project is selected
+- **WHEN** the selected team owns more than one Kaneo project and no local preference is stored
+- **THEN** the Team view shows the project selector and the board stays empty until a project is selected
+- **AND** the team runtime still watches every project of the team
 
 #### Scenario: Team with no project
 
@@ -124,40 +126,31 @@ Two clients projecting the same team SHALL coordinate through the Kaneo board, n
 - **WHEN** client A sends a team-chat message
 - **THEN** the message stays in client A's local mailbox and is not presented as a board event or a message from client B
 
-### Requirement: Local team task tools never compete with the board
+### Requirement: The team task store lives only on Kaneo
 
-When a team runtime is bound to a Kaneo project, the `team_task_create`, `team_task_update`, and `team_task_list` tools SHALL either operate on the Kaneo board or be omitted from that runtime. They MUST NOT write authoritative rows to the local `team_tasks` store while a project is bound. When no project is bound, the existing local task behavior SHALL remain available.
+There SHALL be no local team task store. `team_tasks` rows, task types, task events, task activity items, and the `team_task_create` / `team_task_update` / `team_task_list` tools are removed from the runtime, the API, and the team MCP surface. Task tracking SHALL use the Kaneo board tools already injected into each member conversation.
 
-#### Scenario: Create through team task tool
+A local team id SHALL be the Kaneo team id. The runtime SHALL resolve the team's projects by reverse lookup (`TeamBoardWorkPort::list_projects`) instead of reading a stored project binding, and SHALL poll the tasks of every project the team owns.
 
-- **WHEN** a team assistant creates a task through `team_task_create` while a project is bound
-- **THEN** either a Kaneo board task is created with the requested owner mapped to a roster agent id, or the tool is unavailable and the agent uses the Kaneo task tools
+#### Scenario: No local task tools
 
-#### Scenario: List through team task tool
+- **WHEN** a team assistant lists the team MCP surface
+- **THEN** no `team_task_*` tool is present and the prompt points at `create_task`, `list_tasks`, `get_task`, `claim_task`, `claim_next_task`, and `update_task_status`
 
-- **WHEN** a team assistant lists tasks with an owner filter
-- **THEN** the result is read from the Kaneo board and uses roster agent ids
+#### Scenario: Runtime start with several projects
 
-#### Scenario: Unbound team fallback
+- **WHEN** a runtime starts for a team that owns several Kaneo projects
+- **THEN** the board watcher refreshes the project list through the team reverse lookup and watches the union of their tasks
 
-- **WHEN** a team runtime has no Kaneo project
-- **THEN** the team task tools keep using the local task store
+#### Scenario: Project list refresh
 
-#### Scenario: Local tasks exist when the project is bound
+- **WHEN** a project is added to or removed from the Kaneo team while the runtime is running
+- **THEN** the watcher picks the change up on its next project refresh without a restart
 
-- **WHEN** a team that already planned work on the local task board is bound to a Kaneo project
-- **THEN** every non-deleted local task without a recorded board id is created on that board exactly once, with the local status mapped to a board column, the owner slot mapped to its roster agent id as assignee, and each local `blocked_by` edge mirrored as a board `blocks` relation
-- **AND** the local row records the board task id so re-binding, restarting, or another client never creates a duplicate
+#### Scenario: Legacy local task rows
 
-#### Scenario: Local mirror follows the board status
-
-- **WHEN** a local task is linked to a board task and the board later changes its status
-- **THEN** the next synchronization pass maps the board status back (`done` → `completed`, any active gate stage → `in_progress`, `archived` → `deleted`) so the two stores cannot disagree
-
-#### Scenario: Runtime start converges a team bound elsewhere
-
-- **WHEN** a runtime starts for a team whose bound project already exists and whose local rows are not yet linked
-- **THEN** the adoption pass runs in the background and links them without blocking session startup
+- **WHEN** an existing database still has the local task table or a stored project binding
+- **THEN** the migration drops both and the team keeps its members, workspace, and conversations
 
 ### Requirement: Board failures are non-destructive
 

@@ -67,20 +67,20 @@ A roster entry that is owned but has no local assistant is shown as unavailable 
 - Match by assistant name: rejected because names are editable and not unique.
 - Match by local assistant id only: rejected because the shared board assigns roster agent ids, not client-local ids.
 
-### Decision 3: The selected project is part of the local team runtime
+### Decision 3: Team projects are resolved by reverse lookup
 
-The local team row stores `kaneo_project_id` (nullable). It is resolved at runtime start from the team's project list and the existing per-team project selection:
+A local team id IS the Kaneo team id: the create route passes `x-kaneo-team-id` into `create_team_with_id`. The team row therefore stores no project binding; `teams.kaneo_project_id` was dropped.
+
+The runtime asks Kaneo which projects the team owns (`TeamBoardWorkPort::list_projects(user_id, team_id)`) and watches the union of their tasks. The renderer resolves the same list and remembers the board the user is looking at as a local view preference (`kaneo.teamProjectSelections[teamId]`), never as team state:
 
 - One project: select it automatically.
-- Several projects: require a selection and persist it under `kaneo.teamProjectSelections[teamId]`.
-- No project: the runtime may still chat locally, but board, task tools, and board wake are disabled until a project exists.
-
-The renderer passes the selected project to the runtime once. AionCore does not re-resolve projects on every poll; it uses the stored binding and rejects a project that no longer exists or no longer belongs to the team.
+- Several projects: require a selection, remembered locally.
+- No project: the runtime may still chat locally, but the board tab is empty until a project exists.
 
 **Alternatives considered:**
 
-- Resolve the project in AionCore from Kaneo each poll: rejected because project choice is a user decision, not a background inference.
-- Store the project only in renderer config: rejected because the AionCore board watcher needs the same binding while the renderer is not focused.
+- Keep a stored `kaneo_project_id`: rejected because it duplicates state Kaneo already owns and goes stale when the project is renamed, moved, or deleted in Kaneo.
+- Resolve the project only in the renderer: rejected because the AionCore board watcher must keep working while the window is backgrounded.
 
 ### Decision 4: The Team view reuses the project board components
 
@@ -120,11 +120,11 @@ Kaneo's agent-token verifier maps the token to `apiKey.id = agentId` and keeps t
 
 `aionui-team` gains a `TeamBoardWorkPort` trait, implemented in `aionui-app` with the existing Kaneo service:
 
-- List actionable tasks for the runtime's `kaneo_project_id`.
+- List the team's projects (`list_projects`) and their actionable tasks.
 - Return task id, status, assignee agent id, update timestamp, and open blocker count.
 - Fetch a single task when a wake needs the latest detail.
 
-A `TeamBoardWatcher` runs only while a team runtime is active. It polls every 10 seconds, backs off on errors, and exposes a `kick()` that the renderer calls when the realtime relay fires. The watcher:
+A `TeamBoardWatcher` runs only while a team runtime is active. It polls every 10 seconds, backs off on errors, and exposes a `kick()` that the renderer calls when the realtime relay fires. The watcher resolves the team's projects first (refreshing the list when empty or every 30 ticks), then reads the tasks of each project:
 
 - Keeps only tasks assigned to roster agent ids that map to a local slot.
 - Skips completed, deleted, and blocked tasks.
@@ -144,23 +144,23 @@ A task that becomes blocked again or is reassigned away before a slot starts is 
 
 The local mailbox remains the transport for a client's own slots. It is not shared, forwarded, or replayed to another client. Cross-client coordination uses board tasks, assignees, status, comments, and blockers.
 
-The local activity view continues to show local messages. When a project is bound, local `team_tasks` rows are not created or updated and the activity view must not present stale local tasks as shared work. The board tab is the authoritative task surface.
+The local activity view shows local messages only; the board tab is the authoritative task surface.
 
 **Alternatives considered:**
 
 - Replicate mailbox messages through Kaneo comments: rejected because comments are user-visible task history, not an agent RPC channel.
 - Run one shared runtime per team: rejected because it requires remote execution and a global leader, both out of scope.
 
-### Decision 8: Bound teams retire local task tools
+### Decision 8: The local team task store is deleted
 
-When a project is bound, the team MCP server omits `team_task_create`, `team_task_update`, and `team_task_list`. Agents use the Kaneo task tools already injected into each member conversation. When no project is bound, the local task tools remain available and keep using `team_tasks`.
+There is no local team task store, in any mode. The `team_tasks` table, `TaskBoard`, `TeamTask`/`TaskStatus`, `UpdateTaskParams`, the task activity items and `team.taskChanged` event, and the `team_task_create` / `team_task_update` / `team_task_list` tools (MCP, stdio, CLI) were all removed. Agents track work with the Kaneo board tools already injected into their conversations.
 
-This is safer than a compatibility facade that would need its own Kaneo client, token, and permission model inside `aionui-team`.
+This is safer than a compatibility facade that would need its own Kaneo client, token, and permission model inside `aionui-team`, and safer than keeping two writable task stores that can disagree.
 
 **Alternatives considered:**
 
-- Keep both tool sets: rejected because two writable task stores produce split-brain state.
-- Proxy local team tools through AionCore: rejected for the first release because it duplicates the Kaneo MCP surface and obscures which identity performed the write.
+- Keep the local store for unbound teams: rejected because it splits the mental model and keeps a second task vocabulary alive in prompts.
+- Proxy local team tools through AionCore: rejected because it duplicates the Kaneo MCP surface and obscures which identity performed the write.
 
 ### Decision 9: Server-side authorization is mandatory
 
@@ -183,20 +183,20 @@ The UI hides remote controls, but the server remains authoritative:
 - **Two clients sharing one local assistant id** → they map to the same roster agent and can both be woken, but only one claim succeeds; the loser receives a conflict and stops.
 - **Board unavailable** → no new claims, local chat continues, the UI shows retry, and the watcher backs off.
 - **Activity/Board confusion** → explicit labels, separate tabs, and a persisted view-mode migration.
-- **Stale local tasks** → bound runtimes omit local task tools and do not display stale local tasks as shared work.
+- **Project list churn** → the watcher refreshes the team's project list on a slower cadence than the task poll, so an added or removed project lands without a restart.
 - **Member runtime permission mistakes** → separate management and collaboration permission checks, with server-side tests for remote and member callers.
 
 ## Migration Plan
 
-1. Add nullable `kaneo_agent_id` to local team slot data and `kaneo_project_id` to local team rows. No table rewrite is required for existing rows.
+1. Add nullable `kaneo_agent_id` to local team slot data. Migration `052_drop_local_team_tasks.sql` drops the `team_tasks` table and the `teams.kaneo_project_id` column; the legacy desktop database drops the table in migration v27.
 2. Add nullable `agent_id` to Kaneo agent refresh rows and accept old tokens without the claim until they expire.
-3. On first open of an existing team, resolve its project and roster, bind owned slots, and show remote members as read-only. Do not delete local `team_tasks` rows.
+3. On first open of an existing team, resolve its projects and roster, bind owned slots, and show remote members as read-only. Legacy local task rows are dropped; their ids were never shared, so nothing references them.
 4. Migrate persisted `team-view-mode-*`: legacy `board`/`flow` becomes `activity`; the new Board mode is opt-in.
-5. Rollback: disable the board watcher and Board tab, keep local chat and the existing activity view. No Kanban data is stored locally, and no local task rows were deleted.
+5. Rollback: disable the board watcher and Board tab, keep local chat and the mailbox activity view. No Kanban data is stored locally.
 
 ## Open Questions
 
-- Should the Board tab become the default for a team with a bound project, or stay opt-in until users adopt it?
+- Should the Board tab become the default for a team whose project is already known, or stay opt-in until users adopt it?
 - Should board polling run only while the team page is open, or for every running team runtime even when the window is backgrounded?
 - Should a local leader be allowed to assign a task directly to a remote agent from the board, or should cross-owner assignment require a human action?
-- Should the local team task tool names stay as aliases in a later release, or is omitting them in bound mode acceptable for existing prompts?
+- Should a legacy `team_task_*` prompt still be answered by a deprecation hint, or is the unknown-tool error enough?
