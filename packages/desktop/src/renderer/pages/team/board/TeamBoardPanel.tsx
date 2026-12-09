@@ -100,17 +100,17 @@ const TeamBoardPanel: React.FC<Props> = ({ team }) => {
   };
 
   // One project selects itself; several projects require an explicit choice; no
-  // project keeps local chat available and the board disabled.
+  // project keeps local chat available and the board disabled. A remembered
+  // project that the team no longer owns is dropped instead of erroring.
   useEffect(() => {
-    if (projectId || !projects.data) return;
-    const persisted = getTeamProjectSelection(team.id);
+    if (!projects.data) return;
+    if (projectId && projectList.some((project) => project.id === projectId)) return;
     const candidate =
-      projectList.find((project) => project.id === persisted)?.id ??
+      projectList.find((project) => project.id === getTeamProjectSelection(team.id))?.id ??
       (projectList.length === 1 ? projectList[0]?.id : undefined);
-    if (candidate) {
-      setProjectId(candidate);
-      void setTeamProjectSelection(team.id, candidate);
-    }
+    if (candidate === projectId) return;
+    setProjectId(candidate);
+    if (candidate) void setTeamProjectSelection(team.id, candidate);
   }, [projectId, projects.data, projectList, team.id]);
 
   const boardQuery = useMemo(() => buildBoardQuery(filters), [filters]);
