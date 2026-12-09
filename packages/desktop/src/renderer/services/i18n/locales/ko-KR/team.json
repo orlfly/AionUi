@@ -6,7 +6,7 @@
       "teams": "All teams",
       "invitations": "Invitations"
     },
-    "empty": "No team yet. Create one from the sidebar.",
+    "empty": "아직 팀이 없습니다. 팀을 만들어 시작하세요.",
     "role": {
       "owner": "Owner",
       "member": "Member"

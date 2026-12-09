@@ -6,7 +6,7 @@
       "teams": "All teams",
       "invitations": "Invitations"
     },
-    "empty": "No team yet. Create one from the sidebar.",
+    "empty": "Ainda não há equipe. Crie uma para começar.",
     "role": {
       "owner": "Owner",
       "member": "Member"

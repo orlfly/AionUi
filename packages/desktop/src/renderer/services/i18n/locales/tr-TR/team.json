@@ -6,7 +6,7 @@
       "teams": "All teams",
       "invitations": "Invitations"
     },
-    "empty": "No team yet. Create one from the sidebar.",
+    "empty": "Henüz takım yok. Başlamak için bir takım oluşturun.",
     "role": {
       "owner": "Owner",
       "member": "Member"

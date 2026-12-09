@@ -6,7 +6,7 @@
       "teams": "全部团队",
       "invitations": "邀请"
     },
-    "empty": "暂无团队，请从侧边栏创建。",
+    "empty": "暂无团队，创建后即可开始协作。",
     "role": {
       "owner": "创建者",
       "member": "成员"

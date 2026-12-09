@@ -6,7 +6,7 @@
       "teams": "All teams",
       "invitations": "Invitations"
     },
-    "empty": "No team yet. Create one from the sidebar.",
+    "empty": "尚無團隊，建立後即可開始協作。",
     "role": {
       "owner": "Owner",
       "member": "Member"
