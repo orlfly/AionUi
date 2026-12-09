@@ -6,15 +6,18 @@ import {
   publishTaskMutation,
   recordTaskMutation,
 } from "./task-mutation-effects";
+import { actorFrom, type TaskActor } from "./task-record";
 
 async function updateTaskTitle({
   id,
   title,
   currentUserId,
+  actor,
 }: {
   id: string;
   title: string;
   currentUserId: string;
+  actor?: TaskActor;
 }) {
   let existingTask = await db.query.taskTable.findFirst({
     where: eq(taskTable.id, id),
@@ -52,7 +55,13 @@ async function updateTaskTitle({
       });
     }
 
-    await recordTaskMutation(tx, existingTask, { title }, currentUserId);
+    await recordTaskMutation(
+      tx,
+      existingTask,
+      { title },
+      currentUserId,
+      actor ?? actorFrom({ userId: currentUserId }),
+    );
 
     return task;
   });

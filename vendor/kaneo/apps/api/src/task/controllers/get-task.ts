@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { agentTable, taskTable } from "../../database/schema";
+import { isStalledClaim } from "../claim-lease";
 
 async function getTask(taskId: string) {
   const task = await db
@@ -28,6 +29,7 @@ async function getTask(taskId: string) {
       projectId: taskTable.projectId,
       requiredRole: taskTable.requiredRole,
       submittedRole: taskTable.submittedRole,
+      claimExpiresAt: taskTable.claimExpiresAt,
     })
     .from(taskTable)
     .leftJoin(agentTable, eq(taskTable.userId, agentTable.id))
@@ -40,7 +42,7 @@ async function getTask(taskId: string) {
     });
   }
 
-  return task[0];
+  return { ...task[0], stalled: isStalledClaim(task[0]) };
 }
 
 export default getTask;

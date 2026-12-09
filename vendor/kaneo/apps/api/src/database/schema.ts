@@ -426,6 +426,11 @@ export const taskTable = pgTable(
     // steals attribution. Null means the review is unclaimed.
     reviewClaimedBy: text("review_claimed_by"),
     reviewClaimedAt: timestamp("review_claimed_at", { mode: "date" }),
+    /**
+     * Lease expiry for the implementation claim. A claimant that stops
+     * renewing lets the task become reclaimable instead of holding it forever.
+     */
+    claimExpiresAt: timestamp("claim_expires_at", { mode: "date" }),
   },
   (table) => [
     index("task_projectId_idx").on(table.projectId),
@@ -434,6 +439,10 @@ export const taskTable = pgTable(
     index("task_columnId_idx").on(table.columnId),
     index("task_claimedBy_idx").on(table.claimedBy),
     index("task_reviewClaimedBy_idx").on(table.reviewClaimedBy),
+    index("task_status_claim_expires_idx").on(
+      table.status,
+      table.claimExpiresAt,
+    ),
     unique("task_project_number_unique").on(table.projectId, table.number),
   ],
 );
@@ -509,12 +518,19 @@ export const activityTable = pgTable(
     id: text("id")
       .$defaultFn(() => createId())
       .primaryKey(),
-    taskId: text("task_id")
-      .notNull()
-      .references(() => taskTable.id, {
-        onDelete: "cascade",
-        onUpdate: "cascade",
-      }),
+    taskId: text("task_id").references(() => taskTable.id, {
+      onDelete: "set null",
+      onUpdate: "cascade",
+    }),
+    /**
+     * Project scope of the record. Required for the project audit feed: a task
+     * deletion keeps its records and nulls `task_id`, so the project is the
+     * only durable scope an audit query can rely on.
+     */
+    projectId: text("project_id").references(() => projectTable.id, {
+      onDelete: "cascade",
+      onUpdate: "cascade",
+    }),
     type: text("type").notNull(),
     createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { mode: "date" })
@@ -532,10 +548,18 @@ export const activityTable = pgTable(
     externalSource: text("external_source"),
     externalUrl: text("external_url"),
     agentKeyId: text("agent_key_id"),
+    /** Role the acting agent key held when the record was written. */
+    actorRole: text("actor_role"),
+    /** Roster agent id of the actor, when the caller is bound to one. */
+    actorAgentId: text("actor_agent_id"),
+    /** Where the mutation came from: web, mcp, api, import, system. */
+    source: text("source"),
   },
   (table) => [
     index("activity_task_id_idx").on(table.taskId),
     index("activity_userId_idx").on(table.userId),
+    index("activity_project_created_idx").on(table.projectId, table.createdAt),
+    index("activity_task_created_idx").on(table.taskId, table.createdAt),
     unique("activity_task_external_source_external_url_unique").on(
       table.taskId,
       table.externalSource,

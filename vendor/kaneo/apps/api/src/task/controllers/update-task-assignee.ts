@@ -7,15 +7,18 @@ import {
   assertAssignableAgent,
   getProjectTeamId,
 } from "../../utils/assert-assignable-user";
+import { actorFrom, writeTaskRecord, type TaskActor } from "./task-record";
 
 async function updateTaskAssignee({
   id,
   userId,
   currentUserId,
+  actor,
 }: {
   id: string;
   userId: string | null;
   currentUserId: string;
+  actor?: TaskActor;
 }) {
   const existingTask = await db.query.taskTable.findFirst({
     where: eq(taskTable.id, id),
@@ -57,18 +60,6 @@ async function updateTaskAssignee({
       ? and(eq(taskTable.id, id), isNull(taskTable.userId))
       : eq(taskTable.id, id);
 
-  const [updatedTask] = await db
-    .update(taskTable)
-    .set({ userId: nextAssigneeId || null })
-    .where(whereClause)
-    .returning();
-
-  if (!updatedTask) {
-    throw new HTTPException(409, {
-      message: "Task already assigned. Release it first.",
-    });
-  }
-
   const newAssigneeName = nextAssigneeId
     ? (
         await db
@@ -78,6 +69,34 @@ async function updateTaskAssignee({
           .limit(1)
       )[0]?.name
     : undefined;
+
+  const updatedTask = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(taskTable)
+      .set({ userId: nextAssigneeId || null })
+      .where(whereClause)
+      .returning();
+
+    if (!row) {
+      throw new HTTPException(409, {
+        message: "Task already assigned. Release it first.",
+      });
+    }
+
+    await writeTaskRecord(tx, {
+      taskId: row.id,
+      projectId: row.projectId,
+      type: nextAssigneeId ? "assignee_changed" : "unassigned",
+      actor: actor ?? actorFrom({ userId: currentUserId }),
+      eventData: {
+        oldAssigneeId: existingTask.userId,
+        newAssigneeId: nextAssigneeId,
+        newAssignee: newAssigneeName ?? null,
+      },
+    });
+
+    return row;
+  });
 
   if (!nextAssigneeId) {
     await publishEvent("task.unassigned", {

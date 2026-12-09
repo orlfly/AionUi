@@ -17,6 +17,7 @@ import {
   assertValidPriority,
   assertValidTaskStatus,
 } from "../validate-task-fields";
+import { actorFrom, writeTaskRecord, type TaskActor } from "./task-record";
 
 type BulkOperation =
   | "updateStatus"
@@ -32,12 +33,17 @@ async function bulkUpdateTasks({
   operation,
   value,
   userId,
+  agentRole,
+  actor,
 }: {
   taskIds: string[];
   operation: BulkOperation;
   value?: string | null;
   userId: string;
+  agentRole?: string;
+  actor?: TaskActor;
 }) {
+  const auditActor = actor ?? actorFrom({ userId, agentRole });
   const tasks = await db
     .select({
       id: taskTable.id,
@@ -91,6 +97,18 @@ async function bulkUpdateTasks({
       if (!value) {
         throw new HTTPException(400, { message: "Status value is required" });
       }
+      // Agents must advance one task at a time through the status endpoint,
+      // which enforces the delivery gates. A bulk stage change could otherwise
+      // move several tasks past review, testing, or acceptance at once.
+      if (agentRole !== undefined) {
+        const changing = tasks.filter((task) => task.status !== value);
+        if (changing.length > 0) {
+          throw new HTTPException(403, {
+            message:
+              "An agent cannot change task stages in bulk. Use update_task_status for each task.",
+          });
+        }
+      }
       const projectIds = [...new Set(tasks.map((t) => t.projectId))];
 
       for (const projectId of projectIds) {
@@ -108,10 +126,29 @@ async function bulkUpdateTasks({
         );
         const projectTaskIds = projectTasks.map((task) => task.id);
 
-        const result = await db
-          .update(taskTable)
-          .set({ status: value, columnId: column?.id ?? null })
-          .where(inArray(taskTable.id, projectTaskIds));
+        const result = await db.transaction(async (tx) => {
+          const updateResult = await tx
+            .update(taskTable)
+            .set({ status: value, columnId: column?.id ?? null })
+            .where(inArray(taskTable.id, projectTaskIds));
+
+          for (const task of projectTasks) {
+            if (task.status === value) continue;
+            await writeTaskRecord(tx, {
+              taskId: task.id,
+              projectId,
+              type: "status_changed",
+              actor: auditActor,
+              eventData: {
+                oldStatus: task.status,
+                newStatus: value,
+                bulk: true,
+              },
+            });
+          }
+
+          return updateResult;
+        });
 
         updatedCount += result.rowCount ?? projectTaskIds.length;
 
@@ -142,10 +179,29 @@ async function bulkUpdateTasks({
       }
       assertValidPriority(value);
 
-      const result = await db
-        .update(taskTable)
-        .set({ priority: value })
-        .where(inArray(taskTable.id, foundIds));
+      const result = await db.transaction(async (tx) => {
+        const updateResult = await tx
+          .update(taskTable)
+          .set({ priority: value })
+          .where(inArray(taskTable.id, foundIds));
+
+        for (const task of tasks) {
+          if (task.priority === value) continue;
+          await writeTaskRecord(tx, {
+            taskId: task.id,
+            projectId: task.projectId,
+            type: "priority_changed",
+            actor: auditActor,
+            eventData: {
+              oldPriority: task.priority,
+              newPriority: value,
+              bulk: true,
+            },
+          });
+        }
+
+        return updateResult;
+      });
 
       updatedCount = result.rowCount ?? foundIds.length;
 
@@ -179,10 +235,31 @@ async function bulkUpdateTasks({
           )[0]?.name
         : undefined;
 
-      const result = await db
-        .update(taskTable)
-        .set({ userId: value || null })
-        .where(inArray(taskTable.id, foundIds));
+      const result = await db.transaction(async (tx) => {
+        const updateResult = await tx
+          .update(taskTable)
+          .set({ userId: value || null })
+          .where(inArray(taskTable.id, foundIds));
+
+        for (const task of tasks) {
+          const nextAssigneeId = value || null;
+          if (task.userId === nextAssigneeId) continue;
+          await writeTaskRecord(tx, {
+            taskId: task.id,
+            projectId: task.projectId,
+            type: nextAssigneeId ? "assignee_changed" : "unassigned",
+            actor: auditActor,
+            eventData: {
+              oldAssigneeId: task.userId,
+              newAssigneeId: nextAssigneeId,
+              newAssignee: newAssigneeName ?? null,
+              bulk: true,
+            },
+          });
+        }
+
+        return updateResult;
+      });
 
       updatedCount = result.rowCount ?? foundIds.length;
 
@@ -203,9 +280,24 @@ async function bulkUpdateTasks({
     }
 
     case "delete": {
-      const result = await db
-        .delete(taskTable)
-        .where(inArray(taskTable.id, foundIds));
+      const result = await db.transaction(async (tx) => {
+        for (const task of tasks) {
+          await writeTaskRecord(tx, {
+            taskId: task.id,
+            projectId: task.projectId,
+            type: "deleted",
+            actor: auditActor,
+            eventData: {
+              deletedTaskId: task.id,
+              title: task.title,
+              status: task.status,
+              bulk: true,
+            },
+          });
+        }
+
+        return await tx.delete(taskTable).where(inArray(taskTable.id, foundIds));
+      });
 
       updatedCount = result.rowCount ?? foundIds.length;
 
@@ -338,10 +430,29 @@ async function bulkUpdateTasks({
         }
       }
 
-      const result = await db
-        .update(taskTable)
-        .set({ dueDate: parsedDate })
-        .where(inArray(taskTable.id, foundIds));
+      const result = await db.transaction(async (tx) => {
+        const updateResult = await tx
+          .update(taskTable)
+          .set({ dueDate: parsedDate })
+          .where(inArray(taskTable.id, foundIds));
+
+        for (const task of tasks) {
+          if (task.dueDate?.getTime() === parsedDate?.getTime()) continue;
+          await writeTaskRecord(tx, {
+            taskId: task.id,
+            projectId: task.projectId,
+            type: "due_date_changed",
+            actor: auditActor,
+            eventData: {
+              oldDueDate: task.dueDate ? task.dueDate.toISOString() : null,
+              newDueDate: parsedDate ? parsedDate.toISOString() : null,
+              bulk: true,
+            },
+          });
+        }
+
+        return updateResult;
+      });
 
       updatedCount = result.rowCount ?? foundIds.length;
 

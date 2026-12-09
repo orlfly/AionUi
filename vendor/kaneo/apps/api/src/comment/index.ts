@@ -11,6 +11,7 @@ import {
   requireWorkspacePermission,
 } from "../utils/require-workspace-permission";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
+import { agentProjectScope } from "../utils/agent-project-scope";
 import createComment from "./controllers/create-comment";
 import deleteComment from "./controllers/delete-comment";
 import getComments from "./controllers/get-comments";
@@ -118,7 +119,10 @@ const deleteTaskCommentRoute = createRoute({
   },
 });
 
-const comment = apiRouter()
+const commentRouter = apiRouter();
+commentRouter.use("*", agentProjectScope());
+
+const comment = commentRouter
   .openapi(getTaskCommentsRoute, async (c) =>
     c.json(await getComments(c.req.valid("param").taskId), 200),
   )

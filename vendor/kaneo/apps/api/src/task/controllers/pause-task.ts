@@ -4,15 +4,18 @@ import db from "../../database";
 import { taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { assertTaskOwnership } from "./assert-task-ownership";
+import { actorFrom, writeTaskRecord, type TaskActor } from "./task-record";
 
 export async function pauseTask({
   taskId,
   reason,
   currentUserId,
+  actor,
 }: {
   taskId: string;
   reason: string;
   currentUserId: string;
+  actor?: TaskActor;
 }) {
   await assertTaskOwnership(taskId, currentUserId);
 
@@ -27,25 +30,38 @@ export async function pauseTask({
     where: eq(taskTable.id, taskId),
   });
 
-  const [pausedTask] = await db
-    .update(taskTable)
-    .set({
-      status: "paused",
-      pausedReason: reasonTrimmed,
-      // The review lock only means something while the task is in review.
-      // Pausing without clearing it left the task unclaimable by the next
-      // reviewer after it resumed.
-      reviewClaimedBy: null,
-      reviewClaimedAt: null,
-    })
-    .where(eq(taskTable.id, taskId))
-    .returning();
+  const { pausedTask, beforeStatus } = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(taskTable)
+      .set({
+        status: "paused",
+        pausedReason: reasonTrimmed,
+        // The review lock only means something while the task is in review.
+        // Pausing without clearing it left the task unclaimable by the next
+        // reviewer after it resumed.
+        reviewClaimedBy: null,
+        reviewClaimedAt: null,
+      })
+      .where(eq(taskTable.id, taskId))
+      .returning();
 
-  if (!pausedTask) {
-    throw new HTTPException(500, {
-      message: "Failed to pause task",
+    if (!row) {
+      throw new HTTPException(500, {
+        message: "Failed to pause task",
+      });
+    }
+
+    const previousStatus = existingTask?.status ?? "in-progress";
+    await writeTaskRecord(tx, {
+      taskId: row.id,
+      projectId: row.projectId,
+      type: "paused",
+      actor: actor ?? actorFrom({ userId: currentUserId }),
+      eventData: { oldStatus: previousStatus, newStatus: "paused", reason: reasonTrimmed },
     });
-  }
+
+    return { pausedTask: row, beforeStatus: previousStatus };
+  });
 
   await publishEvent("task.paused", {
     taskId: pausedTask.id,
@@ -53,19 +69,17 @@ export async function pauseTask({
     userId: currentUserId,
     title: pausedTask.title,
     reason: reasonTrimmed,
-    oldStatus: existingTask?.status ?? "in-progress",
+    oldStatus: beforeStatus,
     type: "paused",
   });
 
-  // `task.paused` drives integrations; `task.status_changed` drives the
-  // activity timeline, WebSocket cache updates, and notifications. Emit both
-  // so pausing through this endpoint is as visible as pausing through the
-  // generic status endpoint.
+  // `task.paused` drives integrations; the audit row above is the durable
+  // record. Keep the status event so realtime clients refresh the column.
   await publishEvent("task.status_changed", {
     taskId: pausedTask.id,
     projectId: pausedTask.projectId,
     userId: currentUserId,
-    oldStatus: existingTask?.status ?? "in-progress",
+    oldStatus: beforeStatus,
     newStatus: "paused",
     title: pausedTask.title,
     assigneeId: pausedTask.userId,

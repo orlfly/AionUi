@@ -22,6 +22,7 @@ import {
 } from "../../database/schema";
 
 import { boundedTaskRead, type TaskReadDatabase } from "../bounded-read";
+import { isStalledClaim } from "../claim-lease";
 import {
   boardDescription,
   boardProjectDescription,
@@ -345,6 +346,7 @@ async function getTasksPage(
       .filter((task) => task.status === column.slug)
       .map((task) => ({
         ...task,
+        stalled: isStalledClaim(task),
         labels: taskLabelsMap.get(task.id) || [],
         externalLinks: taskExternalLinksMap.get(task.id) || [],
       })),
@@ -354,6 +356,7 @@ async function getTasksPage(
     .filter((task) => task.status === "archived")
     .map((task) => ({
       ...task,
+      stalled: isStalledClaim(task),
       labels: taskLabelsMap.get(task.id) || [],
       externalLinks: taskExternalLinksMap.get(task.id) || [],
     }));
@@ -362,6 +365,7 @@ async function getTasksPage(
     .filter((task) => task.status === "planned")
     .map((task) => ({
       ...task,
+      stalled: isStalledClaim(task),
       labels: taskLabelsMap.get(task.id) || [],
       externalLinks: taskExternalLinksMap.get(task.id) || [],
     }));
@@ -370,6 +374,7 @@ async function getTasksPage(
     .filter((task) => task.status === "paused")
     .map((task) => ({
       ...task,
+      stalled: isStalledClaim(task),
       labels: taskLabelsMap.get(task.id) || [],
       externalLinks: taskExternalLinksMap.get(task.id) || [],
     }));

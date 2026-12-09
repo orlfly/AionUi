@@ -5,17 +5,20 @@ import db from "../../database";
 import { taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { assertTaskOwnership } from "./assert-task-ownership";
+import { actorFrom, writeTaskRecord, type TaskActor } from "./task-record";
 
 export async function releaseTask({
   taskId,
   currentUserId,
   agentRole,
   agentKeyId,
+  actor,
 }: {
   taskId: string;
   currentUserId: string;
   agentRole?: AgentRole;
   agentKeyId?: string;
+  actor?: TaskActor;
 }) {
   const isReviewer = agentRole === "code-review";
 
@@ -27,6 +30,10 @@ export async function releaseTask({
     throw new HTTPException(404, { message: "Task not found" });
   }
 
+  const auditActor =
+    actor ??
+    actorFrom({ userId: currentUserId, agentKeyId, agentRole });
+
   // Reviewer release: only clear the review lock so the task stays in-review
   // and becomes claimable by another reviewer. Never touch the implementer's
   // claim fields or the status.
@@ -35,20 +42,32 @@ export async function releaseTask({
     target.reviewClaimedBy === agentKeyId &&
     target.status === "in-review"
   ) {
-    const [released] = await db
-      .update(taskTable)
-      .set({
-        reviewClaimedBy: null,
-        reviewClaimedAt: null,
-      })
-      .where(eq(taskTable.id, taskId))
-      .returning();
+    const released = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(taskTable)
+        .set({
+          reviewClaimedBy: null,
+          reviewClaimedAt: null,
+        })
+        .where(eq(taskTable.id, taskId))
+        .returning();
 
-    if (!released) {
-      throw new HTTPException(500, {
-        message: "Failed to release task",
+      if (!row) {
+        throw new HTTPException(500, {
+          message: "Failed to release task",
+        });
+      }
+
+      await writeTaskRecord(tx, {
+        taskId: row.id,
+        projectId: row.projectId,
+        type: "review-released",
+        actor: auditActor,
+        eventData: { previousReviewer: agentKeyId ?? null },
       });
-    }
+
+      return row;
+    });
 
     await publishEvent("task.released", {
       taskId: released.id,
@@ -56,6 +75,7 @@ export async function releaseTask({
       userId: currentUserId,
       title: released.title,
       type: "review-released",
+      agentKeyId: agentKeyId ?? null,
     });
 
     return released;
@@ -72,25 +92,42 @@ export async function releaseTask({
   // Implementation release: the assignee returns the task to the to-do pool.
   await assertTaskOwnership(taskId, currentUserId);
 
-  const [releasedTask] = await db
-    .update(taskTable)
-    .set({
-      status: "to-do",
-      userId: null,
-      claimedBy: null,
-      claimedAt: null,
-      reviewClaimedBy: null,
-      reviewClaimedAt: null,
-      pausedReason: null,
-    })
-    .where(eq(taskTable.id, taskId))
-    .returning();
+  const releasedTask = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(taskTable)
+      .set({
+        status: "to-do",
+        userId: null,
+        claimedBy: null,
+        claimedAt: null,
+        claimExpiresAt: null,
+        reviewClaimedBy: null,
+        reviewClaimedAt: null,
+        pausedReason: null,
+      })
+      .where(eq(taskTable.id, taskId))
+      .returning();
 
-  if (!releasedTask) {
-    throw new HTTPException(500, {
-      message: "Failed to release task",
+    if (!row) {
+      throw new HTTPException(500, {
+        message: "Failed to release task",
+      });
+    }
+
+    await writeTaskRecord(tx, {
+      taskId: row.id,
+      projectId: row.projectId,
+      type: "released",
+      actor: auditActor,
+      eventData: {
+        oldStatus: target.status,
+        newStatus: "to-do",
+        previousClaimant: target.claimedBy ?? null,
+      },
     });
-  }
+
+    return row;
+  });
 
   await publishEvent("task.released", {
     taskId: releasedTask.id,
@@ -98,6 +135,7 @@ export async function releaseTask({
     userId: currentUserId,
     title: releasedTask.title,
     type: "released",
+    agentKeyId: agentKeyId ?? null,
   });
 
   // Also emit status_changed so integrations/realtime update. Use the status
@@ -113,6 +151,7 @@ export async function releaseTask({
     title: releasedTask.title,
     assigneeId: null,
     type: "status_changed",
+    agentKeyId: agentKeyId ?? null,
   });
 
   return releasedTask;

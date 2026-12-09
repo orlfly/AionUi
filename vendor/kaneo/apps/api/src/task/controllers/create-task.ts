@@ -22,6 +22,7 @@ import {
 } from "../validate-task-fields";
 import { claimTaskNumber } from "./claim-task-numbers";
 import { nextTaskPosition } from "./next-task-position";
+import { actorFrom, writeTaskRecord, type TaskActor } from "./task-record";
 import { withTaskNumberRetry } from "./with-task-number-retry";
 
 type CustomFieldInput = {
@@ -59,6 +60,7 @@ async function createTask({
   requiredRole,
   agentRole,
   relations,
+  actor,
 }: {
   projectId: string;
   currentUserId: string;
@@ -73,6 +75,7 @@ async function createTask({
   requiredRole?: string | null;
   agentRole?: AgentRole;
   relations?: TaskRelationInput[];
+  actor?: TaskActor;
 }) {
   const resolvedStatus = status || "to-do";
   const resolvedPriority = priority || "no-priority";
@@ -183,6 +186,25 @@ async function createTask({
             sourceTaskId: task.id,
             teamId,
             relations: declaredRelations,
+          });
+        }
+
+        if (task) {
+          await writeTaskRecord(tx, {
+            taskId: task.id,
+            projectId,
+            type: "created",
+            actor:
+              actor ??
+              actorFrom({
+                userId: currentUserId,
+                agentRole: agentRole ?? null,
+              }),
+            eventData: {
+              title: task.title,
+              status: resolvedStatus,
+              assigneeAgentId: task.userId ?? null,
+            },
           });
         }
 

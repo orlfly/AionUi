@@ -12,6 +12,7 @@ import {
 import { boardDescription, descriptionDeferred } from "../description-pages";
 import { assertValidTaskStatus } from "../validate-task-fields";
 import { assertTaskPosition } from "./next-task-position";
+import { actorFrom, writeTaskRecord, type TaskActor } from "./task-record";
 
 // Once a task is actively being worked on or under review, the role contract
 // with the current worker is fixed: changing requiredRole at that stage would
@@ -33,6 +34,7 @@ async function updateTask(
   currentUserId?: string,
   requiredRole?: string | null,
   agentRole?: AgentRole,
+  actor?: TaskActor,
 ) {
   assertTaskPosition(position);
 
@@ -44,6 +46,10 @@ async function updateTask(
       status: taskTable.status,
       projectId: taskTable.projectId,
       requiredRole: taskTable.requiredRole,
+      title: taskTable.title,
+      priority: taskTable.priority,
+      userId: taskTable.userId,
+      dueDate: taskTable.dueDate,
     })
     .from(taskTable)
     .where(eq(taskTable.id, id))
@@ -108,27 +114,108 @@ async function updateTask(
     );
   }
 
-  const [updatedTask] = await db
-    .update(taskTable)
-    .set({
-      title,
-      status,
-      columnId: column?.id ?? null,
-      startDate: startDate || null,
-      dueDate: dueDate || null,
-      projectId,
-      description,
-      priority,
-      position,
-      userId: normalizedUserId ?? null,
-      requiredRole: requiredRole ?? null,
-    })
-    .where(eq(taskTable.id, id))
-    .returning({
-      ...getTableColumns(taskTable),
-      description: boardDescription,
-      descriptionDeferred,
-    });
+  const auditActor = actor ?? actorFrom({ userId: currentUserId, agentRole });
+
+  const [updatedTask] = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(taskTable)
+      .set({
+        title,
+        status,
+        columnId: column?.id ?? null,
+        startDate: startDate || null,
+        dueDate: dueDate || null,
+        projectId,
+        description,
+        priority,
+        position,
+        userId: normalizedUserId ?? null,
+        requiredRole: requiredRole ?? null,
+      })
+      .where(eq(taskTable.id, id))
+      .returning({
+        ...getTableColumns(taskTable),
+        description: boardDescription,
+        descriptionDeferred,
+      });
+
+    if (!row) return [];
+
+    if (existingTask.title !== title) {
+      await writeTaskRecord(tx, {
+        taskId: id,
+        projectId,
+        type: "title_changed",
+        actor: auditActor,
+        eventData: { oldTitle: existingTask.title, newTitle: title },
+      });
+    }
+    if (existingTask.status !== status) {
+      await writeTaskRecord(tx, {
+        taskId: id,
+        projectId,
+        type: "status_changed",
+        actor: auditActor,
+        eventData: { oldStatus: existingTask.status, newStatus: status },
+      });
+    }
+    if (existingTask.priority !== priority) {
+      await writeTaskRecord(tx, {
+        taskId: id,
+        projectId,
+        type: "priority_changed",
+        actor: auditActor,
+        eventData: {
+          oldPriority: existingTask.priority,
+          newPriority: priority,
+        },
+      });
+    }
+    const nextAssignee = normalizedUserId ?? null;
+    if ((existingTask.userId ?? null) !== nextAssignee) {
+      await writeTaskRecord(tx, {
+        taskId: id,
+        projectId,
+        type: nextAssignee ? "assignee_changed" : "unassigned",
+        actor: auditActor,
+        eventData: {
+          oldAssigneeId: existingTask.userId ?? null,
+          newAssigneeId: nextAssignee,
+        },
+      });
+    }
+    if (existingTask.dueDate?.getTime() !== dueDate?.getTime()) {
+      await writeTaskRecord(tx, {
+        taskId: id,
+        projectId,
+        type: "due_date_changed",
+        actor: auditActor,
+        eventData: {
+          oldDueDate: existingTask.dueDate
+            ? existingTask.dueDate.toISOString()
+            : null,
+          newDueDate: dueDate ? dueDate.toISOString() : null,
+        },
+      });
+    }
+    if (
+      description !== undefined &&
+      existingTask.description !== description
+    ) {
+      await writeTaskRecord(tx, {
+        taskId: id,
+        projectId,
+        type: "description_changed",
+        actor: auditActor,
+        eventData: {
+          oldDescription: existingTask.description ?? "",
+          newDescription: description,
+        },
+      });
+    }
+
+    return [row] as const;
+  });
 
   if (!updatedTask) {
     throw new HTTPException(500, {

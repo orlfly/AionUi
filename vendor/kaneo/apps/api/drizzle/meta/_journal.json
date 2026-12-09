@@ -407,6 +407,13 @@
       "when": 1796654110915,
       "tag": "0057_delivery_gate_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796833622217,
+      "tag": "0058_board_collaboration_integrity",
+      "breakpoints": true
     }
   ]
 }

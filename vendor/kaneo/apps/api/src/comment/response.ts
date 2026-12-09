@@ -3,7 +3,7 @@ import { responseTimestamp, z } from "../openapi";
 export const commentSchema = z
   .object({
     id: z.string(),
-    taskId: z.string(),
+    taskId: z.string().nullable(),
     userId: z.string(),
     content: z.string(),
     createdAt: responseTimestamp,

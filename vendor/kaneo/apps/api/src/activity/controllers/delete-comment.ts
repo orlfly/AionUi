@@ -45,6 +45,12 @@ async function deleteComment(userId: string, id: string) {
     });
   }
 
+  if (!deletedComment.taskId) {
+    throw new HTTPException(404, {
+      message: "Comment not found or you are not the author",
+    });
+  }
+
   const [task] = await db
     .select({ projectId: taskTable.projectId })
     .from(taskTable)
@@ -60,7 +66,7 @@ async function deleteComment(userId: string, id: string) {
   }
 
   deleteOrphanedAssets(existing.content, null, {
-    taskId: existing.taskId,
+    taskId: deletedComment.taskId,
   }).catch(() => {});
 
   return deletedComment;

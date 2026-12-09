@@ -10,6 +10,7 @@ import {
 import { publishEvent } from "../../events";
 import { claimTaskNumber } from "./claim-task-numbers";
 import { nextTaskPosition } from "./next-task-position";
+import { actorFrom, writeTaskRecord, type TaskActor } from "./task-record";
 
 function isSameProjectMove(
   sourceProjectId: string,
@@ -63,11 +64,17 @@ async function moveTask({
   destinationProjectId,
   destinationStatus,
   currentUserId,
+  agentRole,
+  agentKeyId,
+  actor,
 }: {
   taskId: string;
   destinationProjectId: string;
   destinationStatus?: string;
   currentUserId: string;
+  agentRole?: string;
+  agentKeyId?: string;
+  actor?: TaskActor;
 }) {
   const existingTask = await db.query.taskTable.findFirst({
     where: eq(taskTable.id, taskId),
@@ -112,6 +119,17 @@ async function moveTask({
     destinationStatus,
   );
 
+  // An agent move may relocate a task but must not change its stage: the
+  // destination column has to match the current status. Stage changes go
+  // through `update_task_status`, which enforces the delivery gates. Humans
+  // keep the explicit override.
+  if (agentRole !== undefined && resolvedColumn.slug !== existingTask.status) {
+    throw new HTTPException(403, {
+      message:
+        "A move cannot change the task stage. Move it to a project with the same column, or use update_task_status to advance the stage.",
+    });
+  }
+
   const movedTask = await db.transaction(async (tx) => {
     const nextTaskNumber = await claimTaskNumber(destinationProjectId, tx);
     const nextPosition = await nextTaskPosition(
@@ -144,6 +162,23 @@ async function moveTask({
       .set({ projectId: destinationProjectId })
       .where(eq(assetTable.taskId, taskId));
 
+    await writeTaskRecord(tx, {
+      taskId: updatedTask.id,
+      projectId: destinationProjectId,
+      type: "moved",
+      actor:
+        actor ??
+        actorFrom({ userId: currentUserId, agentKeyId, agentRole }),
+      eventData: {
+        fromProjectId: sourceProject.id,
+        fromProjectName: sourceProject.name,
+        toProjectId: destinationProject.id,
+        toProjectName: destinationProject.name,
+        oldStatus: existingTask.status,
+        newStatus: resolvedColumn.slug,
+      },
+    });
+
     return updatedTask;
   });
 
@@ -157,6 +192,7 @@ async function moveTask({
     toProjectName: destinationProject.name,
     oldStatus: existingTask.status,
     newStatus: resolvedColumn.slug,
+    agentKeyId: agentKeyId ?? null,
   });
 
   return {

@@ -5,8 +5,13 @@ import { taskRelationTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { deleteS3Keys, getTaskAssetKeys } from "../../storage/cleanup-assets";
 import getTask from "./get-task";
+import { actorFrom, writeTaskRecord, type TaskActor } from "./task-record";
 
-async function deleteTask(taskId: string, currentUserId: string) {
+async function deleteTask(
+  taskId: string,
+  currentUserId: string,
+  actor?: TaskActor,
+) {
   const task = await getTask(taskId);
 
   const relations = await db
@@ -22,11 +27,28 @@ async function deleteTask(taskId: string, currentUserId: string) {
 
   const assetKeys = await getTaskAssetKeys(taskId);
 
-  const [deletedTask] = await db
-    .delete(taskTable)
-    .where(eq(taskTable.id, taskId))
-    .returning()
-    .execute();
+  const deletedTask = await db.transaction(async (tx) => {
+    // Write the record before the delete. The task foreign key is `set null`,
+    // so the record survives with its project scope once the task is gone.
+    await writeTaskRecord(tx, {
+      taskId,
+      projectId: task.projectId,
+      type: "deleted",
+      actor: actor ?? actorFrom({ userId: currentUserId }),
+      eventData: {
+        deletedTaskId: taskId,
+        title: task.title,
+        status: task.status,
+      },
+    });
+
+    const [row] = await tx
+      .delete(taskTable)
+      .where(eq(taskTable.id, taskId))
+      .returning();
+
+    return row;
+  });
 
   if (!deletedTask) {
     throw new HTTPException(404, {

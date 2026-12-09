@@ -12,12 +12,19 @@ import {
 } from "../openapi";
 import { requireWorkspacePermission } from "../utils/require-workspace-permission";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
+import { agentProjectScope } from "../utils/agent-project-scope";
 import createActivity from "./controllers/create-activity";
 import createComment from "./controllers/create-comment";
 import deleteComment from "./controllers/delete-comment";
-import getActivities from "./controllers/get-activities";
+import getActivities, {
+  getActivitiesFromProjectId,
+} from "./controllers/get-activities";
 import updateComment from "./controllers/update-comment";
-import { activityListSchema, activitySchema } from "./response";
+import {
+  activityListSchema,
+  activityPageSchema,
+  activitySchema,
+} from "./response";
 import {
   createActivityBody,
   createCommentBody,
@@ -42,6 +49,51 @@ const getActivitiesRoute = createRoute({
       "Unknown task, or its workspace could not be determined",
     ),
     403: errorResponse("No access to the task's workspace"),
+  },
+});
+
+const historyQuery = z.object({
+  cursor: z.string().optional().openapi({
+    description: "Opaque cursor from a previous page's `nextCursor`.",
+  }),
+  limit: z.coerce.number().int().min(1).max(200).optional().openapi({
+    description: "Page size, default 50, maximum 200.",
+  }),
+});
+
+const taskHistoryRoute = createRoute({
+  method: "get",
+  operationId: "getTaskHistoryPage",
+  path: "/history/{taskId}",
+  tags: ["Activity"],
+  summary: "Page a task's durable history",
+  description:
+    "Cursor-paged, newest first. Records are written inside the mutation transaction, so this is the durable record of every change to the task.",
+  middleware: [workspaceAccess.fromTaskId()] as const,
+  request: { params: taskIdParam, query: historyQuery },
+  responses: {
+    200: jsonResponse("One page of task history", activityPageSchema),
+    400: errorResponse("Unknown task, or its workspace could not be determined"),
+    403: errorResponse("No access to the task's workspace"),
+  },
+});
+
+const projectHistoryRoute = createRoute({
+  method: "get",
+  operationId: "getProjectHistoryPage",
+  path: "/project/{projectId}",
+  tags: ["Activity"],
+  summary: "Page a project's durable history",
+  description:
+    "Cursor-paged project audit feed, newest first. It includes records of deleted tasks, which keep their project scope after the task row is gone.",
+  middleware: [workspaceAccess.fromProjectId()] as const,
+  request: {
+    params: z.object({ projectId: z.string() }),
+    query: historyQuery,
+  },
+  responses: {
+    200: jsonResponse("One page of project history", activityPageSchema),
+    403: errorResponse("No access to the project's workspace"),
   },
 });
 
@@ -150,10 +202,26 @@ const deleteCommentRoute = createRoute({
   },
 });
 
-const activity = apiRouter()
+const activityRouter = apiRouter();
+activityRouter.use("*", agentProjectScope());
+
+const activity = activityRouter
   .openapi(getActivitiesRoute, async (c) =>
-    c.json(await getActivities(c.req.valid("param").taskId), 200),
+    c.json((await getActivities(c.req.valid("param").taskId)).items, 200),
   )
+  .openapi(taskHistoryRoute, async (c) => {
+    const { taskId } = c.req.valid("param");
+    const { cursor, limit } = c.req.valid("query");
+    return c.json(await getActivities(taskId, { cursor, limit }), 200);
+  })
+  .openapi(projectHistoryRoute, async (c) => {
+    const { projectId } = c.req.valid("param");
+    const { cursor, limit } = c.req.valid("query");
+    return c.json(
+      await getActivitiesFromProjectId(projectId, { cursor, limit }),
+      200,
+    );
+  })
   .openapi(createActivityRoute, async (c) => {
     const { taskId, message, type, eventData } = c.req.valid("json");
     if (type === "comment") {
@@ -203,184 +271,8 @@ const activity = apiRouter()
     ),
   );
 
-subscribeToEvent<{
-  taskId: string;
-  currentUserId: string;
-  type: string;
-  content: string | null;
-  agentKeyId?: string;
-}>("task.created", async (data) => {
-  if (!data.currentUserId || !data.taskId || !data.type) {
-    return;
-  }
-  await createActivity(
-    data.taskId,
-    data.type,
-    data.currentUserId,
-    null,
-    {},
-    data.agentKeyId,
-  );
-});
-
-subscribeToEvent<{
-  taskId: string;
-  userId: string;
-  type: string;
-  content: string;
-  fromProjectId: string;
-  fromProjectName: string;
-  toProjectId: string;
-  toProjectName: string;
-  oldStatus: string;
-  newStatus: string;
-  agentKeyId?: string;
-}>("task.moved", async (data) => {
-  const {
-    fromProjectId,
-    fromProjectName,
-    toProjectId,
-    toProjectName,
-    oldStatus,
-    newStatus,
-  } = data;
-
-  await createActivity(
-    data.taskId,
-    data.type,
-    data.userId,
-    null,
-    {
-      fromProjectId,
-      fromProjectName,
-      toProjectId,
-      toProjectName,
-      oldStatus,
-      newStatus,
-    },
-    data.agentKeyId,
-  );
-});
-
-subscribeToEvent<{
-  taskId: string;
-  userId: string | null;
-  oldStatus: string;
-  newStatus: string;
-  title: string;
-  assigneeId?: string;
-  reason?: string;
-  type: string;
-  agentKeyId?: string;
-}>("task.status_changed", async (data) => {
-  await createActivity(
-    data.taskId,
-    data.type,
-    data.userId,
-    null,
-    {
-      oldStatus: data.oldStatus,
-      newStatus: data.newStatus,
-      ...(data.reason ? { reason: data.reason } : {}),
-    },
-    data.agentKeyId,
-  );
-});
-
-subscribeToEvent<{
-  taskId: string;
-  userId: string;
-  oldPriority: string;
-  newPriority: string;
-  title: string;
-  type: string;
-  agentKeyId?: string;
-}>("task.priority_changed", async (data) => {
-  await createActivity(
-    data.taskId,
-    data.type,
-    data.userId,
-    null,
-    {
-      oldPriority: data.oldPriority,
-      newPriority: data.newPriority,
-    },
-    data.agentKeyId,
-  );
-});
-
-subscribeToEvent<{
-  taskId: string;
-  userId: string;
-  title: string;
-  type: string;
-  agentKeyId?: string;
-}>("task.unassigned", async (data) => {
-  await createActivity(
-    data.taskId,
-    data.type,
-    data.userId,
-    null,
-    {},
-    data.agentKeyId,
-  );
-});
-
-subscribeToEvent<{
-  taskId: string;
-  userId: string;
-  oldAssignee: string | null;
-  newAssignee: string;
-  newAssigneeId: string;
-  title: string;
-  type: string;
-  agentKeyId?: string;
-}>("task.assignee_changed", async (data) => {
-  const [agent] = await db
-    .select({ ownerUserId: agentTable.ownerUserId })
-    .from(agentTable)
-    .where(eq(agentTable.id, data.newAssigneeId))
-    .limit(1);
-  await createActivity(
-    data.taskId,
-    data.type,
-    data.userId,
-    null,
-    {
-      newAssigneeId: data.newAssigneeId,
-      newAssignee: data.newAssignee,
-      isSelfAssigned: agent?.ownerUserId === data.userId,
-    },
-    data.agentKeyId,
-  );
-});
-
-subscribeToEvent<{
-  taskId: string;
-  userId: string;
-  oldDueDate: Date | null;
-  newDueDate: Date;
-  title: string;
-  type: string;
-  agentKeyId?: string;
-}>("task.due_date_changed", async (data) => {
-  await createActivity(
-    data.taskId,
-    data.type,
-    data.userId,
-    null,
-    {
-      oldDueDate:
-        data.oldDueDate instanceof Date
-          ? data.oldDueDate.toISOString()
-          : data.oldDueDate,
-      newDueDate:
-        data.newDueDate instanceof Date
-          ? data.newDueDate.toISOString()
-          : data.newDueDate,
-    },
-    data.agentKeyId,
-  );
-});
+// Task history is written inside the mutation transaction by
+// `writeTaskRecord`, so these events are notification and integration fan-out
+// only. A missing subscriber can no longer lose an audit record.
 
 export default activity;

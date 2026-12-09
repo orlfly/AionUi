@@ -6,15 +6,18 @@ import { taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { listOpenBlockers } from "../../task-relation/blockers";
 import { assertTaskOwnership } from "./assert-task-ownership";
+import { actorFrom, writeTaskRecord, type TaskActor } from "./task-record";
 
 export async function resumeTask({
   taskId,
   currentUserId,
   agentRole,
+  actor,
 }: {
   taskId: string;
   currentUserId: string;
   agentRole?: AgentRole;
+  actor?: TaskActor;
 }) {
   await assertTaskOwnership(taskId, currentUserId);
 
@@ -36,22 +39,34 @@ export async function resumeTask({
     }
   }
 
-  const [resumedTask] = await db
-    .update(taskTable)
-    .set({
-      status: "in-progress",
-      pausedReason: null,
-      reviewClaimedBy: null,
-      reviewClaimedAt: null,
-    })
-    .where(eq(taskTable.id, taskId))
-    .returning();
+  const resumedTask = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(taskTable)
+      .set({
+        status: "in-progress",
+        pausedReason: null,
+        reviewClaimedBy: null,
+        reviewClaimedAt: null,
+      })
+      .where(eq(taskTable.id, taskId))
+      .returning();
 
-  if (!resumedTask) {
-    throw new HTTPException(500, {
-      message: "Failed to resume task",
+    if (!row) {
+      throw new HTTPException(500, {
+        message: "Failed to resume task",
+      });
+    }
+
+    await writeTaskRecord(tx, {
+      taskId: row.id,
+      projectId: row.projectId,
+      type: "resumed",
+      actor: actor ?? actorFrom({ userId: currentUserId, agentRole }),
+      eventData: { oldStatus: "paused", newStatus: "in-progress" },
     });
-  }
+
+    return row;
+  });
 
   await publishEvent("task.status_changed", {
     taskId: resumedTask.id,

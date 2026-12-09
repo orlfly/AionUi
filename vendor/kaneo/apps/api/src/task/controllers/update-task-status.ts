@@ -6,6 +6,8 @@ import db from "../../database";
 import { columnTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { assertValidTaskStatus } from "../validate-task-fields";
+import { nextClaimExpiry } from "../claim-lease";
+import { actorFrom, writeTaskRecord, type TaskActor } from "./task-record";
 import {
   gateRequiredRole,
   gateReworkTarget,
@@ -20,6 +22,7 @@ async function updateTaskStatus({
   currentUserId,
   agentRole,
   agentKeyId,
+  actor,
 }: {
   id: string;
   status: string;
@@ -27,6 +30,7 @@ async function updateTaskStatus({
   currentUserId: string;
   agentRole?: AgentRole;
   agentKeyId?: string;
+  actor?: TaskActor;
 }) {
   const existingTask = await db.query.taskTable.findFirst({
     where: eq(taskTable.id, id),
@@ -210,29 +214,54 @@ async function updateTaskStatus({
   // while a task is under review, so clear it on any non-in-review status.
   const releaseReviewLock = status !== "in-review";
 
-  const [updatedTask] = await db
-    .update(taskTable)
-    .set({
-      status,
-      columnId: column?.id ?? null,
-      requiredRole: nextRequiredRole,
-      submittedRole: nextSubmittedRole,
-      // Leaving `paused` for any other status clears the stale reason, the
-      // same way `resumeTask` does.
-      pausedReason: status === "paused" ? pauseReason : null,
-      reviewClaimedBy: releaseReviewLock ? null : existingTask.reviewClaimedBy,
-      reviewClaimedAt: releaseReviewLock ? null : existingTask.reviewClaimedAt,
-      claimedBy: clearClaim ? null : existingTask.claimedBy,
-      claimedAt: clearClaim ? null : existingTask.claimedAt,
-    })
-    .where(eq(taskTable.id, id))
-    .returning();
+  const [updatedTask] = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(taskTable)
+      .set({
+        status,
+        columnId: column?.id ?? null,
+        requiredRole: nextRequiredRole,
+        submittedRole: nextSubmittedRole,
+        // Leaving `paused` for any other status clears the stale reason, the
+        // same way `resumeTask` does.
+        pausedReason: status === "paused" ? pauseReason : null,
+        reviewClaimedBy: releaseReviewLock ? null : existingTask.reviewClaimedBy,
+        reviewClaimedAt: releaseReviewLock ? null : existingTask.reviewClaimedAt,
+        claimedBy: clearClaim ? null : existingTask.claimedBy,
+        claimedAt: clearClaim ? null : existingTask.claimedAt,
+        // A successful write from the current claimant is also a lease
+        // renewal, so a working agent does not have to call renew separately.
+        claimExpiresAt: clearClaim
+          ? null
+          : agentKeyId && existingTask.claimedBy === agentKeyId
+            ? nextClaimExpiry()
+            : existingTask.claimExpiresAt,
+      })
+      .where(eq(taskTable.id, id))
+      .returning();
 
-  if (!updatedTask) {
-    throw new HTTPException(500, {
-      message: "Failed to update task status",
+    if (!row) {
+      throw new HTTPException(500, {
+        message: "Failed to update task status",
+      });
+    }
+
+    await writeTaskRecord(tx, {
+      taskId: row.id,
+      projectId: row.projectId,
+      type: "status_changed",
+      actor:
+        actor ??
+        actorFrom({ userId: currentUserId, agentKeyId, agentRole }),
+      eventData: {
+        oldStatus: existingTask.status,
+        newStatus: status,
+        ...(pauseReason ? { reason: pauseReason } : {}),
+      },
     });
-  }
+
+    return [row] as const;
+  });
 
   await publishEvent("task.status_changed", {
     taskId: updatedTask.id,

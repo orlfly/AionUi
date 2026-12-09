@@ -7,6 +7,8 @@ import { agentTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { listOpenBlockers } from "../../task-relation/blockers";
 import { gateStatusForRole } from "../task-stage";
+import { nextClaimExpiry } from "../claim-lease";
+import { actorFrom, writeTaskRecord } from "./task-record";
 
 type ClaimResult = {
   taskId: string;
@@ -39,11 +41,14 @@ export async function claimTask({
   userId,
   agentKeyId,
   agentRole,
+  agentId,
 }: {
   taskId: string;
   userId: string;
   agentKeyId?: string;
   agentRole?: AgentRole;
+  /** Roster agent id the caller acts as, recorded on the audit row. */
+  agentId?: string;
 }): Promise<ClaimResult> {
   const now = new Date();
 
@@ -60,6 +65,7 @@ export async function claimTask({
       claimedBy: schema.taskTable.claimedBy,
       requiredRole: schema.taskTable.requiredRole,
       reviewClaimedBy: schema.taskTable.reviewClaimedBy,
+      claimExpiresAt: schema.taskTable.claimExpiresAt,
       title: schema.taskTable.title,
     })
     .from(schema.taskTable)
@@ -87,11 +93,20 @@ export async function claimTask({
     : candidate.assigneeOwnerId === userId;
   const isMineInProgress =
     !isCodeReview && candidate.status === "in-progress" && ownedByCaller;
+  // A claim whose lease elapsed is reclaimable by the role that owns the
+  // stage. The compare-and-swap below keeps two reclaimers from both winning.
+  const stalledClaim =
+    !isCodeReview &&
+    candidate.status === "in-progress" &&
+    candidate.claimedBy !== null &&
+    candidate.claimedBy !== agentKeyId &&
+    candidate.claimExpiresAt !== null &&
+    candidate.claimExpiresAt.getTime() <= now.getTime();
   const isGateCandidate =
     !isCodeReview && gateStatus !== null && candidate.status === gateStatus;
   const statusAllowed = isCodeReview
     ? candidate.status === "in-review"
-    : candidate.status === "to-do" || isMineInProgress || isGateCandidate;
+    : candidate.status === "to-do" || isMineInProgress || isGateCandidate || stalledClaim;
   if (!statusAllowed) {
     throw new HTTPException(409, {
       message: isCodeReview
@@ -158,20 +173,28 @@ export async function claimTask({
     ? !claimedByAnotherPersona &&
       roleAllows &&
       (candidate.claimedBy === null || candidate.claimedBy === agentKeyId)
-    : hasAgentKey
-      ? !claimedByAnotherPersona &&
-        roleAllows &&
-        (candidate.claimedBy === agentKeyId ||
-          (candidate.claimedBy === null &&
-            (candidate.userId === null || assignedToMe)))
-      : assignedToMe || (candidate.userId === null && roleAllows);
+    : stalledClaim
+      ? roleAllows
+      : hasAgentKey
+        ? !claimedByAnotherPersona &&
+          roleAllows &&
+          (candidate.claimedBy === agentKeyId ||
+            (candidate.claimedBy === null &&
+              (candidate.userId === null || assignedToMe)))
+        : assignedToMe || (candidate.userId === null && roleAllows);
   const claimAllowed = isCodeReview
     ? candidate.status === "in-review"
     : implementationAllowed;
   if (!claimAllowed) {
+    const lostClaim =
+      hasAgentKey &&
+      candidate.claimedBy !== null &&
+      candidate.claimedBy !== agentKeyId &&
+      candidate.status === "in-progress";
     throw new HTTPException(403, {
-      message:
-        "Task is not claimable by this agent role (assignee mismatch or required role does not match)",
+      message: lostClaim
+        ? "Task claim was lost: another agent key holds this task. Re-read the task before writing."
+        : "Task is not claimable by this agent role (assignee mismatch or required role does not match)",
     });
   }
 
@@ -226,6 +249,17 @@ export async function claimTask({
         sql<boolean>`(${schema.taskTable.requiredRole} IS NULL OR ${schema.taskTable.requiredRole} = ${agentRole})`,
       );
     }
+  } else if (stalledClaim) {
+    // Compare-and-swap on the exact claimant that went stale, so two clients
+    // reclaiming at once cannot both win.
+    whereClauses.push(
+      sql`${schema.taskTable.claimedBy} = ${candidate.claimedBy}`,
+    );
+    if (agentRole !== undefined) {
+      whereClauses.push(
+        sql<boolean>`(${schema.taskTable.requiredRole} IS NULL OR ${schema.taskTable.requiredRole} = ${agentRole})`,
+      );
+    }
   } else if (assignedToMe) {
     whereClauses.push(
       sql`EXISTS (
@@ -255,29 +289,59 @@ export async function claimTask({
     }
   }
 
-  const [claimed] = await db
-    .update(schema.taskTable)
-    .set(
-      isCodeReview
-        ? {
-            // Review claim: lock the review, never touch implementer fields
-            // or the task status.
-            reviewClaimedBy: agentKeyId ?? null,
-            reviewClaimedAt: now,
-          }
-        : isGateCandidate
+  const [claimed] = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(schema.taskTable)
+      .set(
+        isCodeReview
           ? {
-              claimedBy: agentKeyId ?? null,
-              claimedAt: now,
+              // Review claim: lock the review, never touch implementer fields
+              // or the task status.
+              reviewClaimedBy: agentKeyId ?? null,
+              reviewClaimedAt: now,
             }
-        : {
-            claimedBy: agentKeyId ?? null,
-            claimedAt: now,
-            status: "in-progress",
-          },
-    )
-    .where(and(...whereClauses))
-    .returning();
+          : isGateCandidate || stalledClaim
+            ? {
+                claimedBy: agentKeyId ?? null,
+                claimedAt: now,
+                claimExpiresAt: nextClaimExpiry(now),
+              }
+            : {
+                claimedBy: agentKeyId ?? null,
+                claimedAt: now,
+                claimExpiresAt: nextClaimExpiry(now),
+                status: "in-progress",
+              },
+      )
+      .where(and(...whereClauses))
+      .returning();
+
+    if (!row) return [];
+
+    await writeTaskRecord(tx, {
+      taskId: row.id,
+      projectId: row.projectId,
+      type: stalledClaim
+        ? "reclaimed"
+        : isCodeReview
+          ? "review-claimed"
+          : "claimed",
+      actor: actorFrom({
+        userId,
+        agentKeyId: agentKeyId ?? null,
+        agentRole,
+        actorAgentId: agentId ?? null,
+      }),
+      eventData: {
+        kind: isCodeReview ? "review" : "implementation",
+        ...(stalledClaim
+          ? { previousClaimant: candidate.claimedBy, reason: "stalled" }
+          : {}),
+      },
+    });
+
+    return [row] as const;
+  });
 
   if (!claimed) {
     throw new HTTPException(409, {
@@ -286,19 +350,6 @@ export async function claimTask({
         : "Task is not available for claiming (already assigned or not in to-do status)",
     });
   }
-
-  // Audit trail: record who claimed (or took the review lock) via which key.
-  await db.insert(schema.activityTable).values({
-    taskId: claimed.id,
-    type: isCodeReview ? "review-claimed" : "claimed",
-    userId,
-    agentKeyId: agentKeyId ?? null,
-    content: null,
-    eventData: {
-      agentKeyId: agentKeyId ?? null,
-      kind: isCodeReview ? "review" : "implementation",
-    },
-  });
 
   await publishEvent("task.claimed", {
     taskId: claimed.id,

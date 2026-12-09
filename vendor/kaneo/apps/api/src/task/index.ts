@@ -9,6 +9,7 @@ import {
   createRoute,
   errorResponse,
   jsonResponse,
+  z,
 } from "../openapi";
 import {
   assertTaskImageKeyMatchesContext,
@@ -19,6 +20,8 @@ import {
   verifyTaskAssetUpload,
 } from "../storage/s3";
 import { normalizeApiServerUrl } from "../utils/openapi-spec";
+import { actorFromContext, readAgentId } from "./task-actor";
+import { agentProjectScope } from "../utils/agent-project-scope";
 import { requireWorkspacePermission } from "../utils/require-workspace-permission";
 import {
   validateAndParseDate,
@@ -33,10 +36,12 @@ import deleteTask from "./controllers/delete-task";
 import exportTasks from "./controllers/export-tasks";
 import getTask from "./controllers/get-task";
 import getTasks from "./controllers/get-tasks";
+import getTaskChanges from "./controllers/get-task-changes";
 import importTasks from "./controllers/import-tasks";
 import moveTask from "./controllers/move-task";
 import pauseTask from "./controllers/pause-task";
 import releaseTask from "./controllers/release-task";
+import renewClaim from "./controllers/renew-claim";
 import {
   requireBulkTaskEntitlement,
   requireBulkTaskPermission,
@@ -65,6 +70,7 @@ import {
   taskExportSchema,
   taskImportResultSchema,
   taskSchema,
+  taskChangesSchema,
   taskWithAssigneeSchema,
   taskWithRelationsSchema,
 } from "./response";
@@ -109,6 +115,30 @@ const listTasksRoute = createRoute({
     400: errorResponse(
       "Unknown project, or its workspace could not be determined",
     ),
+    403: errorResponse("No access to the project's workspace"),
+  },
+});
+
+const taskChangesRoute = createRoute({
+  method: "get",
+  operationId: "listTaskChanges",
+  path: "/changes/{projectId}",
+  tags: ["Tasks"],
+  summary: "Incrementally read board changes",
+  description:
+    "Return only tasks updated after `since`, plus the ids of tasks deleted in the same window. Clients poll this instead of the whole board. A missing, unparsable, or expired cursor returns resync=true; perform a full read then.",
+  middleware: [workspaceAccess.fromProject("projectId")] as const,
+  request: {
+    params: projectIdParam,
+    query: z.object({
+      since: z.string().optional().openapi({
+        description: "The `nextCursor` from the previous incremental read.",
+      }),
+      limit: z.coerce.number().int().min(1).max(500).optional(),
+    }),
+  },
+  responses: {
+    200: jsonResponse("Changed tasks and removals", taskChangesSchema),
     403: errorResponse("No access to the project's workspace"),
   },
 });
@@ -617,6 +647,25 @@ const claimNextTaskRoute = createRoute({
   },
 });
 
+const renewClaimRoute = createRoute({
+  method: "post",
+  operationId: "renewClaim",
+  path: "/claim/{id}/renew",
+  tags: ["Tasks"],
+  summary: "Renew a task claim",
+  description:
+    "Extend the claim lease for the calling agent key. A claim that already elapsed and was reclaimed by another key returns 409 `claim lost`; re-read the task before writing.",
+  middleware: [
+    workspaceAccess.fromTask(),
+    requireWorkspacePermission({ task: ["update"] }),
+  ] as const,
+  request: { params: taskParam },
+  responses: {
+    200: jsonResponse("Claim lease extended", taskSchema),
+    409: errorResponse("Task claim was lost"),
+  },
+});
+
 const pauseTaskRoute = createRoute({
   method: "post",
   operationId: "pauseTask",
@@ -676,7 +725,10 @@ const releaseTaskRoute = createRoute({
   },
 });
 
-const task = apiRouter<BaseVariables & { teamId: string }>()
+const taskRouter = apiRouter<BaseVariables & { teamId: string }>();
+taskRouter.use("*", agentProjectScope());
+
+const task = taskRouter
   .openapi(descriptionPageRoute, async (c) =>
     c.json(
       await getDescriptionPage(c.req.valid("param").id, c.req.valid("query")),
@@ -702,6 +754,12 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
 
     return c.json(tasks, 200);
   })
+  .openapi(taskChangesRoute, async (c) => {
+    const { projectId } = c.req.valid("param");
+    const { since, limit } = c.req.valid("query");
+    const changes = await getTaskChanges({ projectId, since, limit });
+    return c.json(changes, 200);
+  })
   .openapi(claimTaskRoute, async (c) => {
     const { id } = c.req.valid("param");
     const userId = c.get("userId");
@@ -712,9 +770,22 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
       userId,
       agentKeyId: apiKey?.id,
       agentRole: apiKey?.agentRole,
+      agentId: readAgentId(c) ?? undefined,
     });
 
     return c.json(result, 200);
+  })
+  .openapi(renewClaimRoute, async (c) => {
+    const { id } = c.req.valid("param");
+    const apiKey = c.get("apiKey");
+    const task = await renewClaim({
+      taskId: id,
+      userId: c.get("userId"),
+      agentKeyId: apiKey?.id,
+      agentRole: apiKey?.agentRole,
+      actor: actorFromContext(c),
+    });
+    return c.json(task, 200);
   })
   .openapi(claimNextTaskRoute, async (c) => {
     const userId = c.get("userId");
@@ -764,6 +835,7 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
       taskId: id,
       reason,
       currentUserId,
+      actor: actorFromContext(c),
     });
 
     return c.json(task, 200);
@@ -777,6 +849,7 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
       taskId: id,
       currentUserId,
       agentRole: apiKey?.agentRole,
+      actor: actorFromContext(c),
     });
 
     return c.json(task, 200);
@@ -791,6 +864,7 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
       currentUserId,
       agentRole: apiKey?.agentRole,
       agentKeyId: apiKey?.id,
+      actor: actorFromContext(c),
     });
 
     return c.json(task, 200);
@@ -798,6 +872,7 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
   .openapi(bulkUpdateTasksRoute, async (c) => {
     const { taskIds, operation, value } = c.req.valid("json");
     const userId = c.get("userId");
+    const apiKey = c.get("apiKey");
 
     if (!userId) {
       throw new HTTPException(401, { message: "Unauthorized" });
@@ -818,6 +893,8 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
       operation,
       value,
       userId,
+      agentRole: apiKey?.agentRole,
+      actor: actorFromContext(c),
     });
 
     return c.json(result, 200);
@@ -873,6 +950,7 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
       requiredRole: requiredRole ?? null,
       agentRole: apiKey?.agentRole,
       relations,
+      actor: actorFromContext(c),
     });
 
     return c.json(task, 200);
@@ -888,12 +966,16 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
     const { id } = c.req.valid("param");
     const { destinationProjectId, destinationStatus } = c.req.valid("json");
     const currentUserId = c.get("userId");
+    const apiKey = c.get("apiKey");
 
     const result = await moveTask({
       taskId: id,
       destinationProjectId,
       destinationStatus,
       currentUserId,
+      agentRole: apiKey?.agentRole,
+      agentKeyId: apiKey?.id,
+      actor: actorFromContext(c),
     });
 
     return c.json(result, 200);
@@ -941,6 +1023,7 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
       currentUserId,
       requiredRole,
       apiKey?.agentRole,
+      actorFromContext(c),
     );
 
     return c.json(task, 200);
@@ -965,7 +1048,7 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
     const { id } = c.req.valid("param");
 
     const currentUserId = c.get("userId");
-    const task = await deleteTask(id, currentUserId);
+    const task = await deleteTask(id, currentUserId, actorFromContext(c));
 
     return c.json(task, 200);
   })
@@ -982,6 +1065,7 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
       currentUserId,
       agentRole: apiKey?.agentRole,
       agentKeyId: apiKey?.id,
+      actor: actorFromContext(c),
     });
 
     return c.json(task, 200);
@@ -991,7 +1075,12 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
     const { priority } = c.req.valid("json");
     const currentUserId = c.get("userId");
 
-    const task = await updateTaskPriority({ id, priority, currentUserId });
+    const task = await updateTaskPriority({
+      id,
+      priority,
+      currentUserId,
+      actor: actorFromContext(c),
+    });
 
     return c.json(task, 200);
   })
@@ -1000,7 +1089,12 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
     const { userId } = c.req.valid("json");
     const currentUserId = c.get("userId");
 
-    const task = await updateTaskAssignee({ id, userId, currentUserId });
+    const task = await updateTaskAssignee({
+      id,
+      userId,
+      currentUserId,
+      actor: actorFromContext(c),
+    });
 
     return c.json(task, 200);
   })
@@ -1013,6 +1107,7 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
       id,
       dueDate: dueDate ? validateAndParseDate(dueDate, "dueDate") : null,
       currentUserId,
+      actor: actorFromContext(c),
     });
 
     return c.json(task, 200);
@@ -1022,7 +1117,12 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
     const { title } = c.req.valid("json");
     const currentUserId = c.get("userId");
 
-    const task = await updateTaskTitle({ id, title, currentUserId });
+    const task = await updateTaskTitle({
+      id,
+      title,
+      currentUserId,
+      actor: actorFromContext(c),
+    });
 
     return c.json(task, 200);
   })
@@ -1212,6 +1312,7 @@ const task = apiRouter<BaseVariables & { teamId: string }>()
       id,
       description,
       currentUserId,
+      actor: actorFromContext(c),
     });
 
     return c.json(task, 200);

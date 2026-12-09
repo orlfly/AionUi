@@ -11,6 +11,7 @@ import { taskRelationWithTasksListSchema } from "../task-relation/response";
 import { requireWorkspacePermission } from "../utils/require-workspace-permission";
 import { requireTeamRole } from "../utils/require-team-role";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
+import { agentProjectScope } from "../utils/agent-project-scope";
 import archiveProjectCtrl from "./controllers/archive-project";
 import createProjectCtrl from "./controllers/create-project";
 import deleteProjectCtrl from "./controllers/delete-project";
@@ -247,7 +248,10 @@ const listProjectTaskRelationsRoute = createRoute({
   },
 });
 
-const project = apiRouter<BaseVariables & { teamId: string }>()
+const projectRouter = apiRouter<BaseVariables & { teamId: string }>();
+projectRouter.use("*", agentProjectScope());
+
+const project = projectRouter
   .openapi(listProjectsRoute, async (c) => {
     const teamId = c.get("teamId");
     const { includeArchived } = c.req.valid("query");

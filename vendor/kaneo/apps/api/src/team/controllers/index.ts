@@ -310,15 +310,38 @@ async function findOrCreateAgent(
     return existing.id;
   }
 
-  const [created] = await tx
-    .insert(agentTable)
-    .values({
-      ownerUserId,
-      localAssistantId: assistantId,
-      name: assistantName,
-      role: role ?? null,
-    })
-    .returning({ id: agentTable.id });
+  let created: { id: string } | undefined;
+  try {
+    [created] = await tx
+      .insert(agentTable)
+      .values({
+        ownerUserId,
+        localAssistantId: assistantId,
+        name: assistantName,
+        role: role ?? null,
+      })
+      .returning({ id: agentTable.id });
+  } catch (error) {
+    // Two clients adding the same assistant at once race between the select
+    // above and this insert. The unique index on (owner, local assistant) makes
+    // one of them fail; treat that as "already exists" and reuse the row.
+    const code =
+      error && typeof error === "object" && "code" in error
+        ? (error as { code?: string }).code
+        : undefined;
+    if (code !== "23505") throw error;
+    const [existingAfterRace] = await tx
+      .select({ id: agentTable.id })
+      .from(agentTable)
+      .where(
+        and(
+          eq(agentTable.ownerUserId, ownerUserId),
+          eq(agentTable.localAssistantId, assistantId),
+        ),
+      )
+      .limit(1);
+    created = existingAfterRace;
+  }
 
   if (!created) {
     throw new HTTPException(500, { message: "Failed to create agent" });
@@ -373,18 +396,15 @@ export async function addTeamAgent(
       .limit(1);
 
     if (duplicate) {
-      // Re-adding an existing member with an explicit role is how clients
-      // backfill roles for roster agents created before role tracking existed.
-      // Without a role this stays a user-facing duplicate error.
-      if (!assistantRole) {
-        throw new HTTPException(409, {
-          message: "Assistant is already a member of this team",
-        });
+      // Adding is idempotent: a repeated add returns the existing roster agent
+      // instead of creating a duplicate or failing. An explicit role still
+      // backfills roles for roster agents created before role tracking existed.
+      if (assistantRole) {
+        await tx
+          .update(agentTable)
+          .set({ role: assistantRole })
+          .where(eq(agentTable.id, id));
       }
-      await tx
-        .update(agentTable)
-        .set({ role: assistantRole })
-        .where(eq(agentTable.id, id));
       return id;
     }
 

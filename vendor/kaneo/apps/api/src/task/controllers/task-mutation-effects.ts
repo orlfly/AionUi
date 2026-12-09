@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import db from "../../database";
 import {
-  activityTable,
   agentTable,
   taskReminderSentTable,
   type taskTable,
@@ -12,6 +11,7 @@ import createNotification from "../../notification/controllers/create-notificati
 import { deleteOrphanedAssets } from "../../storage/cleanup-assets";
 import { parseMentionIds } from "../../utils/parse-mentions";
 import { getSubtaskParentProjects } from "../get-subtask-parent-projects";
+import { writeTaskRecord, type TaskActor } from "./task-record";
 
 type Task = typeof taskTable.$inferSelect;
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -42,13 +42,14 @@ export async function recordTaskMutation(
   before: TaskBefore,
   changes: Changes,
   userId?: string,
+  actor?: TaskActor,
 ) {
   if (changes.title !== undefined && before.title !== changes.title) {
-    await tx.insert(activityTable).values({
+    await writeTaskRecord(tx, {
       taskId: before.id,
+      projectId: before.projectId,
       type: "title_changed",
-      userId: userId ?? null,
-      content: null,
+      actor: actor ?? { userId: userId ?? null },
       eventData: { oldTitle: before.title, newTitle: changes.title },
     });
   }
@@ -56,6 +57,16 @@ export async function recordTaskMutation(
     changes.dueDate !== undefined &&
     before.dueDate?.getTime() !== changes.dueDate?.getTime()
   ) {
+    await writeTaskRecord(tx, {
+      taskId: before.id,
+      projectId: before.projectId,
+      type: "due_date_changed",
+      actor: actor ?? { userId: userId ?? null },
+      eventData: {
+        oldDueDate: before.dueDate ? before.dueDate.toISOString() : null,
+        newDueDate: changes.dueDate ? changes.dueDate.toISOString() : null,
+      },
+    });
     await tx
       .delete(taskReminderSentTable)
       .where(eq(taskReminderSentTable.taskId, before.id));

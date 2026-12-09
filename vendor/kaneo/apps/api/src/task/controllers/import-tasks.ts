@@ -13,6 +13,7 @@ import {
   getValidTaskStatuses,
 } from "../validate-task-fields";
 import { claimTaskNumber } from "./claim-task-numbers";
+import { writeTaskRecord } from "./task-record";
 import { withTaskNumberRetry } from "./with-task-number-retry";
 
 export type ImportTask = {
@@ -113,6 +114,23 @@ async function importTasks(
                 number: taskNumber,
               })
               .returning();
+
+            if (task) {
+              await writeTaskRecord(tx, {
+                taskId: task.id,
+                projectId,
+                type: "created",
+                actor: {
+                  userId: currentUserId ?? null,
+                  source: "import",
+                },
+                eventData: {
+                  title: task.title,
+                  status,
+                  assigneeAgentId: task.userId ?? null,
+                },
+              });
+            }
 
             return task;
           }),

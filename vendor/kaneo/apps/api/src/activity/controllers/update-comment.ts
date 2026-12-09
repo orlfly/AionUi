@@ -46,6 +46,12 @@ async function updateComment(userId: string, id: string, content: string) {
     });
   }
 
+  if (!updated.taskId) {
+    throw new HTTPException(404, {
+      message: "Comment not found or you are not the author",
+    });
+  }
+
   const [task] = await db
     .select({ projectId: taskTable.projectId })
     .from(taskTable)
@@ -61,7 +67,7 @@ async function updateComment(userId: string, id: string, content: string) {
   }
 
   deleteOrphanedAssets(existing.content, content, {
-    taskId: existing.taskId,
+    taskId: updated.taskId,
   }).catch(() => {});
 
   return updated;

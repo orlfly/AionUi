@@ -41,6 +41,14 @@ export const taskSchema = z
     customFields: z
       .array(z.object({ fieldId: z.string(), value: z.string() }))
       .optional(),
+    claimExpiresAt: nullableResponseTimestamp.optional().openapi({
+      description:
+        "When the current implementation claim lease ends. Null when nobody holds a lease.",
+    }),
+    stalled: z.boolean().optional().openapi({
+      description:
+        "True when a claim lease elapsed while the task still needs work. The owning role may reclaim it.",
+    }),
   })
   .openapi("Task");
 
@@ -263,3 +271,20 @@ export const descriptionPageSchema = z
 export const descriptionMatchesSchema = z
   .object({ ids: z.array(z.string()), nextCursor: z.string().nullable() })
   .openapi("TaskDescriptionMatches");
+
+export const taskChangesSchema = z
+  .object({
+    tasks: z.array(taskSchema),
+    removed: z.array(z.string()).openapi({
+      description:
+        "Ids of tasks deleted after the cursor. Drop them from the local view.",
+    }),
+    nextCursor: z.string().nullable().openapi({
+      description: "Pass as `since` on the next incremental read.",
+    }),
+    resync: z.boolean().openapi({
+      description:
+        "True when the cursor is missing, unparsable, or older than the retention window. Perform a full read.",
+    }),
+  })
+  .openapi("TaskChanges");
