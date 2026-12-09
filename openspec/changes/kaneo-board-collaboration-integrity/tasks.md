@@ -1,0 +1,87 @@
+## 1. Schema and migrations (Kaneo)
+
+- [ ] 1.1 Extend the activity schema with `project_id`, `actor_role`, `actor_agent_id`, and `source`, and make `task_id` nullable.
+- [ ] 1.2 Add a migration that backfills `project_id` for existing activity rows from their task, then makes `project_id` not null for task-backed rows.
+- [ ] 1.3 Add `task.claim_expires_at` with a nullable default and an index on `(status, claim_expires_at)` for stalled scans.
+- [ ] 1.4 Add a partial unique index on `agent(owner_user_id, local_assistant_id)` and a migration that merges existing duplicates, re-pointing `task.user_id` and `team_agent.agent_id` before deleting.
+- [ ] 1.5 Regenerate the drizzle migration set and add migration tests for backfill, duplicate merge with assignees preserved, and idempotent index creation.
+
+## 2. Transactional task records (Kaneo)
+
+- [ ] 2.1 Generalize `recordTaskMutation` into a transactional writer that takes before/after snapshots, an actor descriptor, and a mutation kind.
+- [ ] 2.2 Wire the writer into create, claim, review claim, release (both kinds), pause, resume, status, assignee, priority, due date, title, description, move, and delete.
+- [ ] 2.3 Remove activity insertion from the event subscribers in `activity/index.ts`, keeping the subscriptions only for realtime fan-out and notifications.
+- [ ] 2.4 Make delete write a `deleted` record with `project_id` set and `task_id` null, and confirm task-scoped reads still work for live tasks.
+- [ ] 2.5 Emit exactly one record per task in bulk update and none for unchanged tasks.
+- [ ] 2.6 Pass the acting persona (user id, agent key id, agent role, roster agent id, source) from every controller, including move, release, pause, and resume.
+- [ ] 2.7 Add a record completeness test matrix: one case per mutation kind asserting record kind, actor fields, and before/after values.
+- [ ] 2.8 Add a test that a rejected mutation writes no record and a committed mutation is readable immediately after the response.
+
+## 3. History read surface
+
+- [ ] 3.1 Add cursor paging to the per-task activity feed with a stable `(created_at, id)` cursor.
+- [ ] 3.2 Add a project activity feed filtered by `project_id` that still shows deleted tasks.
+- [ ] 3.3 Expose the per-task history through the board tools available to agents, without adding a new team-scoped tool.
+- [ ] 3.4 Render the history feed in the team board task detail, reusing the existing project workspace activity component.
+- [ ] 3.5 Add paging tests under concurrent appends and a test that a second client sees another client's create, claim, and submit records.
+
+## 4. Stage gate and scope guards (Kaneo)
+
+- [ ] 4.1 Extract the transition guard from `update-task-status` into `assertStatusTransition` in `task/task-stage.ts` with unit tests covering each stage pair.
+- [ ] 4.2 Call the guard from move, rejecting an agent status change and rejecting a missing destination column instead of defaulting to the first column.
+- [ ] 4.3 Call the guard from bulk update, release, pause, and resume so no agent path changes status unguarded.
+- [ ] 4.4 Keep the human override path and record it as a human action with previous and next status.
+- [ ] 4.5 Add `assertAgentProjectScope` and route every agent-keyed read and write through it, replacing the ad hoc checks in claim-next, project-context, agent-role, and team access middleware.
+- [ ] 4.6 Add tests for cross-project read rejection, cross-project move rejection, and missing project identifier falling back to the bound project.
+- [ ] 4.7 Validate assignment targets: reject unknown or foreign identities and accept roster agents, the caller's own user, and explicit human reservations.
+
+## 5. Claim leases
+
+- [ ] 5.1 Set `claim_expires_at` on claim and on gate claim, using a configurable lifetime with a 30 minute default.
+- [ ] 5.2 Renew the lease on every successful agent write for a held task.
+- [ ] 5.3 Add a renew endpoint and call it from the Kaneo MCP server while a task is held.
+- [ ] 5.4 Compute and return `stalled` in task reads, and allow the owning role to claim a stalled task without an explicit release.
+- [ ] 5.5 Write a record when a stalled claim is reclaimed, naming the previous claimant and the reason.
+- [ ] 5.6 Return a distinct `claim lost` error to the previous claimant and leave the current claimant's state unchanged.
+- [ ] 5.7 Add tests for expiry, healthy renewal, reclaim, and the late-write rejection.
+
+## 6. Roster add idempotency
+
+- [ ] 6.1 Turn the roster add path into an upsert that returns the existing agent for a repeated add.
+- [ ] 6.2 Make concurrent adds of the same assistant produce one agent and one membership row.
+- [ ] 6.3 Keep two different assistants of one owner as distinct roster agents.
+- [ ] 6.4 Update the renderer roster sync to treat an idempotent add response as success without a second refresh.
+
+## 7. Discovery coverage in AionCore
+
+- [ ] 7.1 Extract the watch planner and wake sink so a host can supply its own identity set and wake callback without changing `BoardPlan`.
+- [ ] 7.2 Keep the team watcher as one host and prove its behaviour is unchanged with the existing tests.
+- [ ] 7.3 Add a project-scoped watch host keyed by (user, project) that starts when a conversation binds to a Kaneo project with an agent identity.
+- [ ] 7.4 Resolve the solo identity set from the bound agent id, roster agents bound to the assistant, and the user id for human-assigned work.
+- [ ] 7.5 Enqueue solo wakes into the conversation work queue with the same dedupe and in-flight rules as the team wake.
+- [ ] 7.6 Stop the solo watch when the conversation closes, and share one poll across conversations on the same project.
+- [ ] 7.7 Add tests for single-assistant wake, team assignee isolation, busy-assistant queuing, and reassignment cancelling a pending wake.
+
+## 8. Board freshness
+
+- [ ] 8.1 Kick the team watcher when a board event arrives for its team, and kick the project watch when an event arrives for its project.
+- [ ] 8.2 Kick immediately after a local board mutation from the renderer.
+- [ ] 8.3 Revalidate the board and roster queries on a kick instead of waiting for the next poll.
+- [ ] 8.4 Add latency tests that measure wake time with realtime connected and with realtime disabled, asserting the targets from the spec.
+- [ ] 8.5 Confirm reconnection does not replay completed, remotely claimed, or non-actionable work.
+
+## 9. Incremental board reads
+
+- [ ] 9.1 Add `updatedSince` and `limit` to the project task list and return `{ tasks, nextCursor, removed }`.
+- [ ] 9.2 Derive `removed` from deletion records inside the cursor window and define the retention window.
+- [ ] 9.3 Return a clear signal when the cursor is too old or unparsable, and fall back to a full read.
+- [ ] 9.4 Thread the cursor through the AionCore board port and both watch hosts.
+- [ ] 9.5 Add paging tests for changed-only results, deletions, and cursor invalidation.
+
+## 10. Verification and documentation
+
+- [ ] 10.1 Add a multi-client race test where two keys claim the same task and exactly one wins, with the loser's wake not repeating.
+- [ ] 10.2 Add an end-to-end single-agent test: assign a board task to a project-scoped assistant and verify it is woken, claims, and submits.
+- [ ] 10.3 Add an end-to-end team test: two members, separate assignments, each wakes only its own task and both records are attributable.
+- [ ] 10.4 Update the board guidance text to state that history is the durable record and that a lost claim requires a re-read before writing.
+- [ ] 10.5 Run the vendored Kaneo test suite, the AionCore team suites, and the renderer suites, and record the results in the change notes.
