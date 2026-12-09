@@ -61,6 +61,16 @@ vi.mock('@/renderer/pages/teamDirectory/InvitationInbox', () => ({
   default: () => null,
 }));
 
+// The create dialog is the shared team dialog; this suite only asserts that the
+// directory entry point opens it (the dialog has its own suites).
+const createModalProps = vi.hoisted(() => ({ current: undefined as unknown as { visible: boolean } }));
+vi.mock('@renderer/pages/team/components/TeamCreateModal', () => ({
+  default: (props: { visible: boolean }) => {
+    createModalProps.current = props;
+    return props.visible ? <div data-testid='team-create-modal' /> : null;
+  },
+}));
+
 vi.mock('@arco-design/web-react', async () => {
   const actual = await vi.importActual<typeof import('@arco-design/web-react')>('@arco-design/web-react');
   const Tabs = Object.assign(({ children }: { children?: React.ReactNode }) => <div>{children}</div>, {
@@ -98,6 +108,15 @@ describe('TeamDirectoryPage', () => {
 
     fireEvent.click(screen.getByText('Beta'));
     expect(navigateMock).toHaveBeenCalledWith('/team-directory/team-member');
+  });
+
+  it('opens the shared team create dialog from the header button', () => {
+    render(<TeamDirectoryPage />);
+
+    expect(screen.queryByTestId('team-create-modal')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('team-directory-create-btn'));
+    expect(screen.getByTestId('team-create-modal')).toBeInTheDocument();
+    expect(createModalProps.current?.visible).toBe(true);
   });
 
   it('does not offer a second runtime-start dialog from the team cards', () => {
