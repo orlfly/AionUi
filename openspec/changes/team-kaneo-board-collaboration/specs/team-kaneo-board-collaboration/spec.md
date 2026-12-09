@@ -143,6 +143,22 @@ When a team runtime is bound to a Kaneo project, the `team_task_create`, `team_t
 - **WHEN** a team runtime has no Kaneo project
 - **THEN** the team task tools keep using the local task store
 
+#### Scenario: Local tasks exist when the project is bound
+
+- **WHEN** a team that already planned work on the local task board is bound to a Kaneo project
+- **THEN** every non-deleted local task without a recorded board id is created on that board exactly once, with the local status mapped to a board column, the owner slot mapped to its roster agent id as assignee, and each local `blocked_by` edge mirrored as a board `blocks` relation
+- **AND** the local row records the board task id so re-binding, restarting, or another client never creates a duplicate
+
+#### Scenario: Local mirror follows the board status
+
+- **WHEN** a local task is linked to a board task and the board later changes its status
+- **THEN** the next synchronization pass maps the board status back (`done` → `completed`, any active gate stage → `in_progress`, `archived` → `deleted`) so the two stores cannot disagree
+
+#### Scenario: Runtime start converges a team bound elsewhere
+
+- **WHEN** a runtime starts for a team whose bound project already exists and whose local rows are not yet linked
+- **THEN** the adoption pass runs in the background and links them without blocking session startup
+
 ### Requirement: Board failures are non-destructive
 
 When the board cannot be loaded or a mutation conflicts with newer server state, the Team view SHALL preserve unsaved text, show a retryable error, and refresh the affected task. Agents MUST NOT claim or complete work from a stale board snapshot after a write conflict.
