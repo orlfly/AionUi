@@ -6,7 +6,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import type { ITeamMailboxMessage, ITeamTaskItem } from '@/common/types/team/teamTypes';
+import type { ITeamMailboxMessage } from '@/common/types/team/teamTypes';
 
 // Controllable IntersectionObserver: capture callbacks so tests can simulate a
 // sentinel scrolling into view.
@@ -63,22 +63,8 @@ const message = (over: Partial<ITeamMailboxMessage> = {}): ITeamMailboxMessage =
   created_at: 1000,
   ...over,
 });
-const task = (over: Partial<ITeamTaskItem> = {}): ITeamTaskItem => ({
-  id: 'tk1',
-  team_id: 't1',
-  subject: 'Build',
-  status: 'pending',
-  owner: 'a1',
-  blocked_by: [],
-  blocks: [],
-  created_at: 2000,
-  updated_at: 2000,
-  ...over,
-});
-
 const items: ActivityItem[] = [
   { kind: 'message', id: 'm1', laneSlotId: 'a1', createdAt: 1000, message: message() },
-  { kind: 'task', id: 'tk1', laneSlotId: 'a1', createdAt: 2000, task: task() },
 ];
 
 beforeEach(() => {
@@ -93,9 +79,7 @@ describe('ActivityBoardLayout', () => {
     render(<ActivityBoardLayout items={items} lanes={lanes} identity={identity} />);
     const columns = screen.getAllByTestId('activity-board-column');
     expect(columns).toHaveLength(2);
-    // Both items belong to the a1 lane.
     expect(screen.getByTestId('activity-message-card')).toBeInTheDocument();
-    expect(screen.getByTestId('activity-task-card')).toBeInTheDocument();
   });
 
   it('renders an assistant identity in member column headers', () => {

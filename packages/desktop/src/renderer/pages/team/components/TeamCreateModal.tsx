@@ -14,7 +14,11 @@ import { getConversationCreateErrorMessage } from '@renderer/pages/conversation/
 import { toSessionMcpServer } from '@renderer/hooks/mcp/catalog';
 import { buildKaneoMcpServerForAssistant } from '@renderer/services/kaneo/kaneoSync';
 import { kaneoProjectApi, kaneoErrorMessage } from '@renderer/services/kaneoProject/api';
-import { getTeamProjectSelection, resolveAssistantKaneoRole } from '@renderer/services/kaneo/kaneoTeamProject';
+import {
+  getTeamProjectSelection,
+  resolveAssistantKaneoRole,
+  setTeamProjectSelection,
+} from '@renderer/services/kaneo/kaneoTeamProject';
 import { useTeamAssistantOptions } from '../hooks/useTeamAssistantOptions';
 import type { TeamAssistantOption } from './assistantSelectUtils';
 import { resolveDefaultTeamAgentModel } from './teamCreateModelResolver';
@@ -213,6 +217,10 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
         projects.find((project) => project.id === selectedProjectId)?.id ??
         projects.find((project) => project.id === preferredProjectId)?.id ??
         (projects.length === 1 ? projects[0]?.id : undefined);
+      // The board a runtime shows is a local view preference: teams resolve
+      // their projects from Kaneo by reverse lookup, so nothing is stored on
+      // the team row.
+      if (boundProjectId) await setTeamProjectSelection(targetTeam.id, boundProjectId);
       const existingAgents = kaneoTeam ? await kaneoProjectApi.teamAgents.invoke({ teamId: targetTeam.id }) : [];
       const rosterAgentByAssistant = new Map(
         existingAgents
@@ -264,7 +272,6 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated, kaneoTe
         workspace_mode: 'shared',
         agents,
         kaneo_team_id: targetTeam.id,
-        kaneo_project_id: boundProjectId,
       });
 
       // The platform bridge swallows provider errors and returns a sentinel object

@@ -19,7 +19,6 @@ const base: ActivityControlsState = {
   contentFilter: 'all',
   selectedMembers: [],
   showSystemMessages: false,
-  showTerminalTasks: false,
 };
 
 beforeEach(() => {
@@ -51,15 +50,14 @@ describe('ActivityControlBar', () => {
   it('changes the content filter', async () => {
     const onChange = vi.fn();
     render(<ActivityControlBar value={base} onChange={onChange} members={[]} />);
-    await userEvent.click(screen.getByText('Tasks'));
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ contentFilter: 'tasks' }));
+    await userEvent.click(screen.getByText('Messages'));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ contentFilter: 'messages' }));
   });
 
-  it('toggles the terminal-task switch', async () => {
-    const onChange = vi.fn();
-    render(<ActivityControlBar value={base} onChange={onChange} members={[]} />);
-    await userEvent.click(screen.getByTestId('activity-show-terminal'));
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ showTerminalTasks: true }));
+  it('offers no local task filter', () => {
+    render(<ActivityControlBar value={base} onChange={vi.fn()} members={[]} />);
+    expect(screen.queryByText('Tasks')).toBeNull();
+    expect(screen.queryByTestId('activity-show-terminal')).toBeNull();
   });
 
   it('does not render a connector toggle', () => {

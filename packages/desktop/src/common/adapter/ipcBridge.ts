@@ -15,7 +15,6 @@
 import type { IConfirmation } from '@/common/chat/chatLib';
 import type { AcpSlashCommandApiItem } from '@/common/chat/slash/types';
 import { bridge } from '@/common/platform/bridge';
-import { buildListTasksPath } from './teamTaskPath';
 import type { OpenDialogOptions } from 'electron';
 import type {
   ICssTheme,
@@ -70,8 +69,6 @@ import type {
   ITeamSessionChangedEvent,
   ITeamSessionStatusChangedEvent,
   ITeamSlotWorkChangedEvent,
-  ITeamTaskChangedEvent,
-  ITeamTaskItem,
   ICancelTeamChildTurnParams,
   ICancelTeamRunParams,
   IInterruptTeamAgentParams,
@@ -2313,7 +2310,6 @@ export const team = {
         name: p.name,
         agents: p.agents.map(toBackendAssistant),
         ...(p.workspace ? { workspace: p.workspace } : {}),
-        ...(p.kaneo_project_id ? { kaneo_project_id: p.kaneo_project_id } : {}),
       }),
       (p) => (p.kaneo_team_id ? { 'X-Kaneo-Team-Id': p.kaneo_team_id } : undefined)
     ),
@@ -2348,13 +2344,6 @@ export const team = {
   stop: httpDelete<void, { team_id: string }>((p) => `/api/teams/${p.team_id}/session`),
   ensureSession: httpPost<void, { team_id: string }>((p) => `/api/teams/${p.team_id}/session`),
   kickBoard: httpPost<boolean, { team_id: string }>((p) => `/api/teams/${p.team_id}/board/kick`),
-  bindKaneoProject: withResponseMap(
-    httpPut<TTeam, { team_id: string; project_id: string }>(
-      (p) => `/api/teams/${p.team_id}/kaneo-project`,
-      (p) => ({ projectId: p.project_id })
-    ),
-    fromBackendTeam
-  ),
   getConfigOptions: httpGet<GetConfigOptionsResponse, { team_id: string; conversation_id: string }>(
     (p) => `/api/teams/${p.team_id}/conversations/${encodeURIComponent(p.conversation_id)}/config-options`
   ),
@@ -2399,9 +2388,6 @@ export const team = {
   listMailbox: httpGet<ITeamMailboxMessage[], { team_id: string; limit?: number }>(
     (p) => `/api/teams/${p.team_id}/mailbox?limit=${p.limit ?? 500}`
   ),
-  listTasks: httpGet<ITeamTaskItem[], { team_id: string; limit?: number; ids?: string[] }>((p) =>
-    buildListTasksPath(p)
-  ),
   listActivity: httpGet<
     ITeamActivityPage,
     {
@@ -2410,7 +2396,6 @@ export const team = {
       cursor_ts?: number;
       cursor_id?: string;
       direction?: 'desc' | 'asc';
-      kind?: 'all' | 'message' | 'task';
     }
   >((p) => {
     const q = new URLSearchParams();
@@ -2418,7 +2403,6 @@ export const team = {
     if (p.cursor_ts != null) q.set('cursor_ts', String(p.cursor_ts));
     if (p.cursor_id != null) q.set('cursor_id', p.cursor_id);
     if (p.direction) q.set('direction', p.direction);
-    if (p.kind) q.set('kind', p.kind);
     return `/api/teams/${p.team_id}/activity?${q.toString()}`;
   }),
   sendMessage: httpPost<ITeamRunAck, ISendTeamMessageParams>(
@@ -2489,7 +2473,6 @@ export const team = {
   renamed: wsEmitter<ITeamRenamedEvent>('team.renamed'),
   teammateMessage: wsEmitter<ITeamTeammateMessageEvent>('team.teammateMessage'),
   sessionStatusChanged: wsEmitter<ITeamSessionStatusChangedEvent>('team.sessionStatusChanged'),
-  taskChanged: wsEmitter<ITeamTaskChangedEvent>('team.taskChanged'),
   mailboxChanged: wsEmitter<ITeamMailboxChangedEvent>('team.mailboxChanged'),
   sessionChanged: wsEmitter<ITeamSessionChangedEvent>('team.sessionChanged'),
   runAccepted: wsEmitter<ITeamRunEvent>('team.runAccepted'),

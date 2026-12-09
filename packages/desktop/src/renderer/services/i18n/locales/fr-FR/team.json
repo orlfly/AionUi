@@ -236,10 +236,8 @@
       "sortOldest": "Ancien",
       "filterAll": "Tout",
       "filterMessages": "Messages",
-      "filterTasks": "Tâches",
       "allMembers": "Tous les membres",
-      "showSystem": "Messages système",
-      "showTerminal": "Tâches terminées"
+      "showSystem": "Messages système"
     },
     "fallbackLane": "Non attribué / externe",
     "empty": "Aucune activité",
@@ -276,7 +274,8 @@
     "conflict": "The board changed while you were editing. Your unsaved task text is kept.",
     "missingRoles": "No online assistant covers these required roles: {{roles}}",
     "handToHuman": "Hand “{{title}}” to a human",
-    "handToHumanDone": "Task handed to a human"
+    "handToHumanDone": "Task handed to a human",
+    "projectLabel": "Tableau du projet"
   },
   "roster": {
     "title": "Team roster",

@@ -4,61 +4,38 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { Spin } from '@arco-design/web-react';
 import { useTranslation } from 'react-i18next';
 import type { TTeam } from '@/common/types/team/teamTypes';
 import { useTeamTabs } from '../hooks/TeamTabsContext';
-import { ActivityTaskIndexProvider } from './ActivityTaskIndexContext';
-import { useBlockerTaskResolver } from './useBlockerTaskResolver';
-import './activityHighlight.css';
-import {
-  ACTIVITY_FALLBACK_LANE,
-  buildActivityItems,
-  isSystemMessageType,
-  isTerminalTaskStatus,
-  type ActivityItem,
-  type ActivityLane,
-} from './activityTypes';
+import { ACTIVITY_FALLBACK_LANE, buildActivityItems, isSystemMessageType, type ActivityItem, type ActivityLane } from './activityTypes';
 import { useTeamActivityFeed } from './useTeamActivityFeed';
 import ActivityControlBar from './ActivityControlBar';
 import ActivityBoardLayout from './ActivityBoardLayout';
 import type { ActivityIdentityResolver } from './MessageCard';
 import { useTeamActivityControls } from '../hooks/useTeamActivityControls';
+import './activityHighlight.css';
 
 type Props = {
   team: TTeam;
-  /** Board-bound teams use Kaneo tasks; local task rows must not look shared. */
-  hideLocalTasks?: boolean;
 };
 
 /**
- * Read-only "message & task" board view for a team. Composes the lazy activity
- * feed, the control bar, and the board layout (one column per member lane).
+ * Read-only mailbox board view for a team. Tasks live on the team's Kaneo
+ * project board, so this view only renders team messages.
  */
-const TeamActivityView: React.FC<Props> = ({ team, hideLocalTasks = false }) => {
+const TeamActivityView: React.FC<Props> = ({ team }) => {
   const { t } = useTranslation();
   const { assistants, colorOf } = useTeamTabs();
   const validLaneIds = useMemo(() => assistants.map((a) => a.slot_id), [assistants]);
   const [controls, setControls] = useTeamActivityControls(team.id, validLaneIds);
 
-  // Content filter uses plural UI values; the feed/backend `kind` is singular.
-  const feedKind = hideLocalTasks
-    ? 'message'
-    : controls.contentFilter === 'messages'
-      ? 'message'
-      : controls.contentFilter === 'tasks'
-        ? 'task'
-        : 'all';
-  const {
-    messages,
-    tasks: localTasks,
-    isLoading,
-    isLoadingMore,
-    hasMore,
-    loadMore,
-  } = useTeamActivityFeed(team.id, true, controls.sortDirection, feedKind);
-  const tasks = hideLocalTasks ? [] : localTasks;
+  const { messages, isLoading, isLoadingMore, hasMore, loadMore } = useTeamActivityFeed(
+    team.id,
+    true,
+    controls.sortDirection
+  );
 
   const knownSlots = useMemo(() => new Set(assistants.map((a) => a.slot_id)), [assistants]);
 
@@ -71,18 +48,14 @@ const TeamActivityView: React.FC<Props> = ({ team, hideLocalTasks = false }) => 
   }, [assistants, colorOf]);
 
   const allItems = useMemo(
-    () => buildActivityItems(messages, tasks, knownSlots, controls.sortDirection),
-    [messages, tasks, knownSlots, controls.sortDirection]
+    () => buildActivityItems(messages, knownSlots, controls.sortDirection),
+    [messages, knownSlots, controls.sortDirection]
   );
 
   const filteredItems = useMemo(() => {
     const selected = new Set(controls.selectedMembers);
     return allItems.filter((item: ActivityItem) => {
-      if (controls.contentFilter === 'messages' && item.kind !== 'message') return false;
-      if (controls.contentFilter === 'tasks' && item.kind !== 'task') return false;
-      if (item.kind === 'message' && !controls.showSystemMessages && isSystemMessageType(item.message.msg_type))
-        return false;
-      if (item.kind === 'task' && !controls.showTerminalTasks && isTerminalTaskStatus(item.task.status)) return false;
+      if (!controls.showSystemMessages && isSystemMessageType(item.message.msg_type)) return false;
       // Fallback lane is now a selectable value, so it obeys the same rule.
       if (selected.size > 0 && !selected.has(item.laneSlotId)) return false;
       return true;
@@ -121,58 +94,27 @@ const TeamActivityView: React.FC<Props> = ({ team, hideLocalTasks = false }) => 
     [assistants]
   );
 
-  const resolve = useBlockerTaskResolver(team.id, tasks);
-  const highlightTask = useCallback((id: string) => {
-    const el = document.querySelector<HTMLElement>(`[data-task-id="${id}"]`);
-    if (!el) return false;
-    // Scroll only within the board's own scrollers (the column's vertical
-    // scroller and the board's horizontal scroller). scrollIntoView would
-    // scroll every scrollable ancestor, including the outer container holding
-    // the control bar — pushing the header off-screen with no way back.
-    const centerWithin = (container: HTMLElement | null, axis: 'x' | 'y') => {
-      if (!container) return;
-      const c = container.getBoundingClientRect();
-      const r = el.getBoundingClientRect();
-      if (axis === 'y') {
-        container.scrollBy({ top: r.top - c.top - (container.clientHeight - el.clientHeight) / 2, behavior: 'smooth' });
-      } else {
-        container.scrollBy({
-          left: r.left - c.left - (container.clientWidth - el.clientWidth) / 2,
-          behavior: 'smooth',
-        });
-      }
-    };
-    centerWithin(el.closest<HTMLElement>('[data-testid="activity-board"]'), 'x');
-    centerWithin(el.closest<HTMLElement>('.overflow-auto'), 'y');
-    el.classList.add('activity-card-highlight');
-    window.setTimeout(() => el.classList.remove('activity-card-highlight'), 1500);
-    return true;
-  }, []);
-  const taskIndex = useMemo(() => ({ resolve, highlightTask }), [resolve, highlightTask]);
-
   return (
-    <ActivityTaskIndexProvider value={taskIndex}>
-      <div className='flex flex-col h-full w-full min-w-0' data-testid='team-activity-view'>
-        <ActivityControlBar value={controls} onChange={setControls} members={memberOptions} />
+    <div className='flex flex-col h-full w-full min-w-0' data-testid='team-activity-view'>
+      <ActivityControlBar value={controls} onChange={setControls} members={memberOptions} />
 
-        <div className='flex-1 min-h-0'>
-          {isLoading ? (
-            <div className='flex items-center justify-center h-full'>
-              <Spin />
-            </div>
-          ) : (
-            <ActivityBoardLayout
-              items={filteredItems}
-              lanes={lanes}
-              identity={identity}
-              hasMore={hasMore}
-              isLoadingMore={isLoadingMore}
-              onLoadMore={loadMore}
-            />
-          )}
-        </div>
+      <div className='flex-1 min-h-0'>
+        {isLoading ? (
+          <div className='flex items-center justify-center h-full'>
+            <Spin />
+          </div>
+        ) : (
+          <ActivityBoardLayout
+            items={filteredItems}
+            lanes={lanes}
+            identity={identity}
+            hasMore={hasMore}
+            isLoadingMore={isLoadingMore}
+            onLoadMore={loadMore}
+          />
+        )}
       </div>
-    </ActivityTaskIndexProvider>
+    </div>
   );
 };
 

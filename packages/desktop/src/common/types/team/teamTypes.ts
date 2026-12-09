@@ -71,8 +71,6 @@ export type TTeam = {
   agents?: TeamAssistant[];
   /** Current session permission mode (e.g. 'plan', 'auto'). Persisted so newly spawned assistants inherit it. */
   session_mode?: string;
-  /** Kaneo project this local team runtime collaborates on. */
-  kaneo_project_id?: string;
   created_at: number;
   updated_at: number;
 };
@@ -296,42 +294,14 @@ export type ITeamMailboxMessage = {
   created_at: number;
 };
 
-/** Read-only task for the team activity view (matches backend TeamTaskResponse; no metadata). */
-export type ITeamTaskItem = {
-  id: string;
-  team_id: string;
-  subject: string;
-  description?: string;
-  status: string;
-  owner?: string;
-  blocked_by: string[];
-  blocks: string[];
-  created_at: number;
-  updated_at: number;
-};
-
-/** One entry of the unified team activity feed (matches backend TeamActivityItemResponse). */
-export type ITeamActivityItem =
-  | { kind: 'message'; created_at: number; id: string; message: ITeamMailboxMessage }
-  | { kind: 'task'; created_at: number; id: string; task: ITeamTaskItem };
+/** One entry of the team activity feed (matches backend TeamActivityItemResponse). */
+export type ITeamActivityItem = { created_at: number; id: string; message: ITeamMailboxMessage };
 
 /** One keyset-paginated page of the unified activity feed. */
 export type ITeamActivityPage = {
   items: ITeamActivityItem[];
   next_cursor?: { ts: number; id: string };
   has_more: boolean;
-};
-
-/** IPC event pushed when a Team task board item changes.
- *
- * The `task`/`change` fields carry the full payload used by the activity view;
- * the legacy `task_id`/`action` fields are kept optional for back-compat. */
-export type ITeamTaskChangedEvent = {
-  team_id: string;
-  task_id?: string;
-  action?: string;
-  task?: ITeamTaskItem;
-  change?: 'created' | 'updated';
 };
 
 /** IPC event pushed when a Team mailbox message is written or marked read. */

@@ -236,10 +236,8 @@
       "sortOldest": "قدیمی‌ترین",
       "filterAll": "همه",
       "filterMessages": "پیام‌ها",
-      "filterTasks": "وظایف",
       "allMembers": "همه اعضا",
-      "showSystem": "پیام‌های سیستمی",
-      "showTerminal": "وظایف پایان‌یافته"
+      "showSystem": "پیام‌های سیستمی"
     },
     "fallbackLane": "بدون تخصیص / خارجی",
     "empty": "هنوز فعالیتی نیست",
@@ -276,7 +274,8 @@
     "conflict": "The board changed while you were editing. Your unsaved task text is kept.",
     "missingRoles": "No online assistant covers these required roles: {{roles}}",
     "handToHuman": "Hand “{{title}}” to a human",
-    "handToHumanDone": "Task handed to a human"
+    "handToHumanDone": "Task handed to a human",
+    "projectLabel": "تخته پروژه"
   },
   "roster": {
     "title": "Team roster",

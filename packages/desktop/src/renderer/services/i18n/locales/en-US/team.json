@@ -200,7 +200,8 @@
     "conflict": "The board changed while you were editing. Your unsaved task text is kept.",
     "missingRoles": "No online assistant covers these required roles: {{roles}}",
     "handToHuman": "Hand “{{title}}” to a human",
-    "handToHumanDone": "Task handed to a human"
+    "handToHumanDone": "Task handed to a human",
+    "projectLabel": "Project board"
   },
   "warmup": {
     "title": "Waking up the team…",
@@ -254,10 +255,8 @@
       "sortOldest": "Oldest",
       "filterAll": "All",
       "filterMessages": "Messages",
-      "filterTasks": "Tasks",
       "allMembers": "All members",
-      "showSystem": "System messages",
-      "showTerminal": "Finished tasks"
+      "showSystem": "System messages"
     },
     "fallbackLane": "Unassigned / external",
     "empty": "No activity yet",

@@ -836,12 +836,12 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
             />
             {viewMode === 'board' ? (
               <div className='flex-1 h-full min-w-0'>
-                <TeamBoardPanel team={team} onTeamChanged={onTeamChanged} />
+                <TeamBoardPanel team={team} />
               </div>
             ) : viewMode === 'activity' ? (
-              // 活动视图：只读展现本客户端 mailbox 与 local task-board。
+              // 活动视图：只读展现本客户端 mailbox 消息流（任务在 Kaneo 看板上）。
               <div className='flex-1 h-full min-w-0'>
-                <TeamActivityView team={team} hideLocalTasks={Boolean(team.kaneo_project_id)} />
+                <TeamActivityView team={team} />
               </div>
             ) : isSingleView ? (
               // 单聊视图：全屏显示当前选中成员（activeSlotId），找不到时回退到 Leader。

@@ -704,9 +704,6 @@ const migration_v14: IMigration = {
 };
 
 /**
- * All migrations in order
- */
-/**
  * Migration v14 -> v15: Remove strict CHECK constraints on type/source
  * to allow extension-contributed channel plugins.
  */
@@ -1219,6 +1216,41 @@ const migration_v26: IMigration = {
 };
 
 /**
+ * Migration v26 -> v27: Drop the local team task store
+ *
+ * Team tasks live on the team's Kaneo project boards; the local board is gone.
+ * The team id doubles as the Kaneo team id, so a runtime resolves its boards by
+ * reverse lookup instead of keeping a local task table.
+ */
+const migration_v27: IMigration = {
+  version: 27,
+  name: 'Drop local team_tasks table',
+  up: (db) => {
+    db.exec('DROP INDEX IF EXISTS idx_tasks_team');
+    db.exec('DROP TABLE IF EXISTS team_tasks');
+    console.log('[Migration v27] Dropped local team_tasks table');
+  },
+  down: (db) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS team_tasks (
+      id TEXT PRIMARY KEY,
+      team_id TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      description TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      owner TEXT,
+      blocked_by TEXT NOT NULL DEFAULT '[]',
+      blocks TEXT NOT NULL DEFAULT '[]',
+      metadata TEXT NOT NULL DEFAULT '{}',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_tasks_team ON team_tasks(team_id, status)');
+    console.log('[Migration v27] Rolled back: recreated local team_tasks table');
+  },
+};
+
+/**
  * All migrations in order
  */
 // prettier-ignore
@@ -1227,7 +1259,7 @@ export const ALL_MIGRATIONS: IMigration[] = [
   migration_v7, migration_v8, migration_v9, migration_v10, migration_v11, migration_v12,
   migration_v13, migration_v14, migration_v15, migration_v16, migration_v17, migration_v18,
   migration_v19, migration_v20, migration_v21, migration_v22, migration_v23, migration_v24,
-  migration_v25, migration_v26,
+  migration_v25, migration_v26, migration_v27,
 ];
 
 /**

@@ -13,13 +13,12 @@ const DEFAULTS: ActivityControlsState = {
   contentFilter: 'all',
   selectedMembers: [],
   showSystemMessages: false,
-  showTerminalTasks: false,
 };
 
 const storageKey = (teamId: string): string => `team-activity-controls-${teamId}`;
 
 const SORTS = new Set(['desc', 'asc']);
-const FILTERS = new Set(['all', 'messages', 'tasks']);
+const FILTERS = new Set(['all', 'messages']);
 
 /** Parses stored controls defensively, falling back to defaults per field. */
 function parseControls(raw: string | null): ActivityControlsState {
@@ -37,7 +36,6 @@ function parseControls(raw: string | null): ActivityControlsState {
         ? o.selectedMembers.filter((m): m is string => typeof m === 'string')
         : [],
       showSystemMessages: typeof o.showSystemMessages === 'boolean' ? o.showSystemMessages : false,
-      showTerminalTasks: typeof o.showTerminalTasks === 'boolean' ? o.showTerminalTasks : false,
     };
   } catch {
     return DEFAULTS;

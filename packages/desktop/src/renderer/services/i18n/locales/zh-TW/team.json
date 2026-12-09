@@ -236,10 +236,8 @@
       "sortOldest": "最早",
       "filterAll": "全部",
       "filterMessages": "僅訊息",
-      "filterTasks": "僅任務",
       "allMembers": "全部成員",
-      "showSystem": "系統訊息",
-      "showTerminal": "已完成任務"
+      "showSystem": "系統訊息"
     },
     "fallbackLane": "未分配 / 外部",
     "empty": "暫無動態",
@@ -276,7 +274,8 @@
     "conflict": "The board changed while you were editing. Your unsaved task text is kept.",
     "missingRoles": "No online assistant covers these required roles: {{roles}}",
     "handToHuman": "Hand “{{title}}” to a human",
-    "handToHumanDone": "Task handed to a human"
+    "handToHumanDone": "Task handed to a human",
+    "projectLabel": "專案看板"
   },
   "roster": {
     "title": "Team roster",

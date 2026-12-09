@@ -9,7 +9,7 @@ import { Radio, Select, Switch } from '@arco-design/web-react';
 import { useTranslation } from 'react-i18next';
 import { ACTIVITY_FALLBACK_LANE, type ActivitySortDirection } from './activityTypes';
 
-export type ActivityContentFilter = 'all' | 'messages' | 'tasks';
+export type ActivityContentFilter = 'all' | 'messages';
 
 export type ActivityMemberOption = { slotId: string; name: string };
 
@@ -19,7 +19,6 @@ export type ActivityControlsState = {
   /** Selected member lane ids. Empty array means "all members" (default). */
   selectedMembers: string[];
   showSystemMessages: boolean;
-  showTerminalTasks: boolean;
 };
 
 type Props = {
@@ -57,7 +56,6 @@ const ActivityControlBar: React.FC<Props> = ({ value, onChange, members }) => {
       >
         <Radio value='all'>{t('team.activity.control.filterAll', { defaultValue: 'All' })}</Radio>
         <Radio value='messages'>{t('team.activity.control.filterMessages', { defaultValue: 'Messages' })}</Radio>
-        <Radio value='tasks'>{t('team.activity.control.filterTasks', { defaultValue: 'Tasks' })}</Radio>
       </Radio.Group>
 
       <Select
@@ -91,15 +89,6 @@ const ActivityControlBar: React.FC<Props> = ({ value, onChange, members }) => {
         {t('team.activity.control.showSystem', { defaultValue: 'System messages' })}
       </label>
 
-      <label className='flex items-center gap-6px text-12px text-[color:var(--color-text-2)] select-none'>
-        <Switch
-          size='small'
-          checked={value.showTerminalTasks}
-          onChange={(checked) => patch({ showTerminalTasks: checked })}
-          data-testid='activity-show-terminal'
-        />
-        {t('team.activity.control.showTerminal', { defaultValue: 'Finished tasks' })}
-      </label>
     </div>
   );
 };

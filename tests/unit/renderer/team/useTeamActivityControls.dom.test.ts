@@ -20,7 +20,6 @@ describe('useTeamActivityControls', () => {
       contentFilter: 'all',
       selectedMembers: [],
       showSystemMessages: false,
-      showTerminalTasks: false,
     });
   });
 
@@ -41,7 +40,6 @@ describe('useTeamActivityControls', () => {
         contentFilter: 'all',
         selectedMembers: ['a1', 'gone', ACTIVITY_FALLBACK_LANE],
         showSystemMessages: false,
-        showTerminalTasks: false,
       })
     );
     const { result } = renderHook(() => useTeamActivityControls(KEY, ['a1']));

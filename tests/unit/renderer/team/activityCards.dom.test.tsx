@@ -7,14 +7,13 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ITeamMailboxMessage, ITeamTaskItem } from '@/common/types/team/teamTypes';
+import type { ITeamMailboxMessage } from '@/common/types/team/teamTypes';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (_k: string, o?: { defaultValue?: string }) => o?.defaultValue ?? _k }),
 }));
 
 import MessageCard, { type ActivityIdentityResolver } from '@/renderer/pages/team/activity/MessageCard';
-import TaskCard from '@/renderer/pages/team/activity/TaskCard';
 
 const identity: ActivityIdentityResolver = { nameOf: (s) => s ?? '', colorOf: () => '#123456' };
 
@@ -28,20 +27,6 @@ const message = (over: Partial<ITeamMailboxMessage> = {}): ITeamMailboxMessage =
   files: [],
   read: false,
   created_at: 1000,
-  ...over,
-});
-
-const task = (over: Partial<ITeamTaskItem> = {}): ITeamTaskItem => ({
-  id: 'tk1',
-  team_id: 't1',
-  subject: 'Build',
-  status: 'pending',
-  owner: 'a1',
-  description: 'a description',
-  blocked_by: [],
-  blocks: [],
-  created_at: 2000,
-  updated_at: 2000,
   ...over,
 });
 
@@ -94,19 +79,5 @@ describe('MessageCard expand (overflow-driven)', () => {
     expect(btn).toHaveTextContent('Expand');
     await userEvent.click(btn);
     expect(screen.getByTestId('activity-message-expand')).toHaveTextContent('Collapse');
-  });
-});
-
-describe('TaskCard expand (overflow-driven)', () => {
-  it('shows the expand button when the description overflows', () => {
-    stubMetrics(120, 40);
-    render(<TaskCard task={task({ description: 'hi' })} identity={identity} />);
-    expect(screen.getByTestId('activity-task-expand')).toBeInTheDocument();
-  });
-
-  it('hides the expand button when the description fits', () => {
-    stubMetrics(30, 40);
-    render(<TaskCard task={task({ description: 'y'.repeat(200) })} identity={identity} />);
-    expect(screen.queryByTestId('activity-task-expand')).toBeNull();
   });
 });

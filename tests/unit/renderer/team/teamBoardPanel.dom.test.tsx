@@ -10,7 +10,8 @@ import { beforeEach, expect, test, vi } from 'vitest';
 const projectsInvoke = vi.fn();
 const agentsInvoke = vi.fn();
 const kickBoardInvoke = vi.fn();
-const bindProjectInvoke = vi.fn();
+const setSelectionInvoke = vi.fn();
+const selection = vi.hoisted(() => ({ current: undefined as string | undefined }));
 const updateTaskInvoke = vi.fn();
 const boardError = vi.hoisted(() => ({ current: undefined as unknown }));
 const boardVisible = vi.hoisted(() => ({ current: true }));
@@ -37,7 +38,6 @@ vi.mock('@/common', () => ({
   ipcBridge: {
     team: {
       kickBoard: { invoke: (...args: unknown[]) => kickBoardInvoke(...args) },
-      bindKaneoProject: { invoke: (...args: unknown[]) => bindProjectInvoke(...args) },
     },
   },
 }));
@@ -54,8 +54,8 @@ vi.mock('@renderer/services/kaneoProject', () => ({
 }));
 
 vi.mock('@renderer/services/kaneo/kaneoTeamProject', () => ({
-  getTeamProjectSelection: () => undefined,
-  setTeamProjectSelection: vi.fn(),
+  getTeamProjectSelection: () => selection.current,
+  setTeamProjectSelection: (...args: unknown[]) => setSelectionInvoke(...args),
 }));
 
 vi.mock('@renderer/pages/projects/hooks/useProjectBoard', () => ({
@@ -131,7 +131,7 @@ vi.mock('@renderer/pages/projects/components/NewTaskDialog', () => ({ default: (
 import TeamBoardPanel from '@/renderer/pages/team/board/TeamBoardPanel';
 import type { TTeam } from '@/common/types/team/teamTypes';
 
-const team = (projectId?: string, id = 't1'): TTeam => ({
+const team = (id = 't1'): TTeam => ({
   id,
   user_id: 'u1',
   name: 'Team',
@@ -139,7 +139,6 @@ const team = (projectId?: string, id = 't1'): TTeam => ({
   workspace_mode: 'shared',
   leader_assistant_id: 's1',
   assistants: [],
-  kaneo_project_id: projectId,
   created_at: 1,
   updated_at: 1,
 });
@@ -149,10 +148,11 @@ beforeEach(() => {
   agentsInvoke.mockReset();
   kickBoardInvoke.mockReset();
   kickBoardInvoke.mockResolvedValue(undefined);
-  bindProjectInvoke.mockReset();
-  bindProjectInvoke.mockResolvedValue(undefined);
+  setSelectionInvoke.mockReset();
+  setSelectionInvoke.mockResolvedValue(undefined);
   updateTaskInvoke.mockReset();
   updateTaskInvoke.mockResolvedValue(undefined);
+  selection.current = undefined;
   boardError.current = undefined;
   boardVisible.current = true;
   taskRequiredRole.current = undefined;
@@ -170,7 +170,7 @@ beforeEach(() => {
   ]);
 });
 
-test('shows a project selector when the team has several projects and no binding', async () => {
+test('shows a project selector when the team has several projects and no selection', async () => {
   projectsInvoke.mockResolvedValue({
     projects: [
       { id: 'p1', name: 'One', slug: 'one', teamId: 't1' },
@@ -185,25 +185,27 @@ test('shows a project selector when the team has several projects and no binding
 
 test('renders a remote assignee with its owner label', async () => {
   projectsInvoke.mockResolvedValue({ projects: [{ id: 'p1', name: 'One', slug: 'one', teamId: 't1' }] });
+  selection.current = 'p1';
 
-  render(<TeamBoardPanel team={team('p1')} />);
+  render(<TeamBoardPanel team={team()} />);
 
   await waitFor(() => expect(screen.getByText('Remote · Owner')).toBeInTheDocument());
 });
 
-test('auto-binds the only project of a team', async () => {
+test('selects the only project of a team and remembers it locally', async () => {
   projectsInvoke.mockResolvedValue({ projects: [{ id: 'p1', name: 'One', slug: 'one', teamId: 't1' }] });
 
-  render(<TeamBoardPanel team={team(undefined, 't2')} />);
+  render(<TeamBoardPanel team={team('t2')} />);
 
-  await waitFor(() => expect(bindProjectInvoke).toHaveBeenCalledWith({ team_id: 't2', project_id: 'p1' }));
+  // The board is a local view preference: the team row stores no project.
+  await waitFor(() => expect(setSelectionInvoke).toHaveBeenCalledWith('t2', 'p1'));
   await waitFor(() => expect(screen.getByTestId('team-board-panel')).toBeInTheDocument());
 });
 
 test('keeps the board disabled when the team has no project', async () => {
   projectsInvoke.mockResolvedValue({ projects: [] });
 
-  render(<TeamBoardPanel team={team(undefined, 't3')} />);
+  render(<TeamBoardPanel team={team('t3')} />);
 
   await waitFor(() =>
     expect(
@@ -214,12 +216,13 @@ test('keeps the board disabled when the team has no project', async () => {
   );
 });
 
-test('surfaces a retry when the bound project can no longer be loaded', async () => {
+test('surfaces a retry when the selected project can no longer be loaded', async () => {
   projectsInvoke.mockResolvedValue({ projects: [{ id: 'p1', name: 'One', slug: 'one', teamId: 't1' }] });
+  selection.current = 'p1';
   boardError.current = new Error('Project not found');
   boardVisible.current = false;
 
-  render(<TeamBoardPanel team={team('p1', 't4')} />);
+  render(<TeamBoardPanel team={team('t4')} />);
 
   await waitFor(() => expect(screen.getByText(/Project not found/)).toBeInTheDocument());
   expect(screen.getByText('Retry')).toBeInTheDocument();
@@ -228,8 +231,9 @@ test('surfaces a retry when the bound project can no longer be loaded', async ()
 test('warns when no roster agent covers a required role and can hand it to a human', async () => {
   projectsInvoke.mockResolvedValue({ projects: [{ id: 'p1', name: 'One', slug: 'one', teamId: 't1' }] });
   taskRequiredRole.current = 'devops';
+  selection.current = 'p1';
 
-  render(<TeamBoardPanel team={team('p1', 't5')} />);
+  render(<TeamBoardPanel team={team('t5')} />);
 
   await waitFor(() => expect(screen.getByTestId('team-board-missing-roles')).toBeInTheDocument());
   expect(screen.getByTestId('team-board-missing-roles')).toHaveTextContent('devops');

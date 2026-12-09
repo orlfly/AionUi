@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { useSWRConfig } from 'swr';
 import { kaneoProjectApi } from '@renderer/services/kaneoProject/api';
 import { buildKaneoMcpServerForAssistant } from '@renderer/services/kaneo/kaneoSync';
+import { getTeamProjectSelection } from '@renderer/services/kaneo/kaneoTeamProject';
 import { resolveDefaultTeamAgentModel } from '../components/teamCreateModelResolver';
 import { removeTeamAssistantWithCronCleanup } from '../utils/removeTeamAssistantWithCronCleanup';
 import { planRosterMembership, rosterMembershipSignature, type RosterMemberSlot } from '../utils/rosterMembership';
@@ -71,7 +72,7 @@ async function joinRosterAgent(
   }
   const taskMcp = await buildKaneoMcpServerForAssistant(assistant.id, {
     teamId: team.id,
-    projectId: team.kaneo_project_id ?? null,
+    projectId: getTeamProjectSelection(team.id) ?? null,
     agentId: rosterAgent.id,
   });
   const model = await resolveDefaultTeamAgentModel({

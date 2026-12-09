@@ -10,15 +10,12 @@ import type {
   ITeamActivityPage,
   ITeamMailboxChangedEvent,
   ITeamMailboxMessage,
-  ITeamTaskChangedEvent,
-  ITeamTaskItem,
 } from '@/common/types/team/teamTypes';
 
 const h = vi.hoisted(() => {
   type Handler<T> = (e: T) => void;
   return {
     mailboxHandlers: [] as Handler<ITeamMailboxChangedEvent>[],
-    taskHandlers: [] as Handler<ITeamTaskChangedEvent>[],
     reconnectHandlers: [] as Array<() => void>,
     listActivity: vi.fn(),
   };
@@ -31,12 +28,6 @@ vi.mock('@/common', () => ({
       mailboxChanged: {
         on: (fn: (e: ITeamMailboxChangedEvent) => void) => {
           h.mailboxHandlers.push(fn);
-          return () => {};
-        },
-      },
-      taskChanged: {
-        on: (fn: (e: ITeamTaskChangedEvent) => void) => {
-          h.taskHandlers.push(fn);
           return () => {};
         },
       },
@@ -67,19 +58,7 @@ const message = (over: Partial<ITeamMailboxMessage> = {}): ITeamMailboxMessage =
   ...over,
 });
 
-const taskOf = (id: string, ts: number): ITeamTaskItem => ({
-  id,
-  team_id: 't1',
-  subject: 's',
-  status: 'pending',
-  blocked_by: [],
-  blocks: [],
-  created_at: ts,
-  updated_at: ts,
-});
-
 const msgItem = (id: string, ts: number, over: Partial<ITeamMailboxMessage> = {}): ITeamActivityItem => ({
-  kind: 'message',
   created_at: ts,
   id,
   message: message({ id, created_at: ts, ...over }),
@@ -93,7 +72,6 @@ const page = (items: ITeamActivityItem[], next?: { ts: number; id: string }): IT
 
 beforeEach(() => {
   h.mailboxHandlers.length = 0;
-  h.taskHandlers.length = 0;
   h.reconnectHandlers.length = 0;
   h.listActivity.mockReset();
   h.listActivity.mockResolvedValue(page([msgItem('m1', 1000)]));
@@ -106,7 +84,7 @@ afterEach(() => {
 
 describe('useTeamActivityFeed (single-cursor pagination)', () => {
   it('loads the first page (desc)', async () => {
-    const { result } = renderHook(() => useTeamActivityFeed('t1', true, 'desc', 'all'));
+    const { result } = renderHook(() => useTeamActivityFeed('t1', true, 'desc'));
     await waitFor(() => expect(result.current.messages).toHaveLength(1));
     expect(result.current.messages[0].id).toBe('m1');
     expect(result.current.hasMore).toBe(false);
@@ -116,7 +94,7 @@ describe('useTeamActivityFeed (single-cursor pagination)', () => {
   });
 
   it('does not fetch when inactive', async () => {
-    renderHook(() => useTeamActivityFeed('t1', false, 'desc', 'all'));
+    renderHook(() => useTeamActivityFeed('t1', false, 'desc'));
     await Promise.resolve();
     expect(h.listActivity).not.toHaveBeenCalled();
   });
@@ -124,7 +102,7 @@ describe('useTeamActivityFeed (single-cursor pagination)', () => {
   it('loadMore fetches the next page with the cursor and appends', async () => {
     h.listActivity.mockResolvedValueOnce(page([msgItem('m2', 2000)], { ts: 2000, id: 'm2' }));
     h.listActivity.mockResolvedValueOnce(page([msgItem('m1', 1000)]));
-    const { result } = renderHook(() => useTeamActivityFeed('t1', true, 'desc', 'all'));
+    const { result } = renderHook(() => useTeamActivityFeed('t1', true, 'desc'));
     await waitFor(() => expect(result.current.messages).toHaveLength(1));
     expect(result.current.hasMore).toBe(true);
 
@@ -141,7 +119,7 @@ describe('useTeamActivityFeed (single-cursor pagination)', () => {
     h.listActivity
       .mockResolvedValueOnce(page([msgItem('m2', 2000)], { ts: 2000, id: 'm2' }))
       .mockImplementationOnce(() => new Promise<ITeamActivityPage>((res) => (resolveFirst = res)));
-    const { result } = renderHook(() => useTeamActivityFeed('t1', true, 'desc', 'all'));
+    const { result } = renderHook(() => useTeamActivityFeed('t1', true, 'desc'));
     await waitFor(() => expect(result.current.hasMore).toBe(true));
 
     act(() => {
@@ -159,7 +137,7 @@ describe('useTeamActivityFeed (single-cursor pagination)', () => {
       Promise.resolve(args.direction === 'asc' ? page([msgItem('old', 1)]) : page([msgItem('m1', 1000)]))
     );
     const { result, rerender } = renderHook(
-      ({ dir }: { dir: 'desc' | 'asc' }) => useTeamActivityFeed('t1', true, dir, 'all'),
+      ({ dir }: { dir: 'desc' | 'asc' }) => useTeamActivityFeed('t1', true, dir),
       {
         initialProps: { dir: 'desc' as const },
       }
@@ -175,7 +153,7 @@ describe('useTeamActivityFeed (single-cursor pagination)', () => {
       .mockImplementationOnce(() => new Promise<ITeamActivityPage>((res) => (resolveDesc = res)))
       .mockResolvedValueOnce(page([msgItem('asc1', 1)]));
     const { result, rerender } = renderHook(
-      ({ dir }: { dir: 'desc' | 'asc' }) => useTeamActivityFeed('t1', true, dir, 'all'),
+      ({ dir }: { dir: 'desc' | 'asc' }) => useTeamActivityFeed('t1', true, dir),
       {
         initialProps: { dir: 'desc' as const },
       }
@@ -190,7 +168,7 @@ describe('useTeamActivityFeed (single-cursor pagination)', () => {
   });
 
   it('WS: updates an already-loaded id in place (read flip)', async () => {
-    const { result } = renderHook(() => useTeamActivityFeed('t1', true, 'desc', 'all'));
+    const { result } = renderHook(() => useTeamActivityFeed('t1', true, 'desc'));
     await waitFor(() => expect(result.current.messages).toHaveLength(1));
     act(() =>
       h.mailboxHandlers.forEach((fn) => fn({ team_id: 't1', change: 'read', message: message({ read: true }) }))
@@ -199,8 +177,8 @@ describe('useTeamActivityFeed (single-cursor pagination)', () => {
     expect(result.current.messages[0].read).toBe(true);
   });
 
-  it('WS: inserts a genuinely newer message (desc) but drops an older unknown task', async () => {
-    const { result } = renderHook(() => useTeamActivityFeed('t1', true, 'desc', 'all'));
+  it('WS: inserts a genuinely newer message (desc) and drops an older unknown one', async () => {
+    const { result } = renderHook(() => useTeamActivityFeed('t1', true, 'desc'));
     await waitFor(() => expect(result.current.messages).toHaveLength(1)); // edge = m1@1000
     act(() =>
       h.mailboxHandlers.forEach((fn) =>
@@ -208,18 +186,12 @@ describe('useTeamActivityFeed (single-cursor pagination)', () => {
       )
     );
     expect(result.current.messages.map((m) => m.id).toSorted()).toEqual(['m1', 'm9']);
-    // Older unknown task (created_at below the loaded edge) is dropped.
-    act(() => h.taskHandlers.forEach((fn) => fn({ team_id: 't1', change: 'created', task: taskOf('old', 10) })));
-    expect(result.current.tasks).toHaveLength(0);
-  });
-
-  it('WS: legacy taskChanged without payload reloads the first page', async () => {
-    const { result } = renderHook(() => useTeamActivityFeed('t1', true, 'desc', 'all'));
-    await waitFor(() => expect(result.current.messages).toHaveLength(1));
-    h.listActivity.mockResolvedValueOnce(page([msgItem('m1', 1000), msgItem('m2', 2000)]));
-    await act(async () => {
-      h.taskHandlers.forEach((fn) => fn({ team_id: 't1' }));
-    });
-    await waitFor(() => expect(result.current.messages).toHaveLength(2));
+    // An older unknown message (below the loaded edge) is dropped.
+    act(() =>
+      h.mailboxHandlers.forEach((fn) =>
+        fn({ team_id: 't1', change: 'created', message: message({ id: 'old', created_at: 10 }) })
+      )
+    );
+    expect(result.current.messages.map((m) => m.id).toSorted()).toEqual(['m1', 'm9']);
   });
 });

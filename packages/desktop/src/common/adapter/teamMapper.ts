@@ -43,8 +43,6 @@ export type ICreateTeamParams = {
   agents: TeamAssistantInput[];
   /** Kaneo team id; when set the local runtime reuses it as its primary key. */
   kaneo_team_id?: string;
-  /** Selected Kaneo project this runtime collaborates on. */
-  kaneo_project_id?: string;
 };
 
 export type IAddTeamAssistantParams = {
@@ -156,7 +154,6 @@ export function fromBackendTeam(raw: unknown): TTeam {
     leader_agent_id: leaderAssistantId,
     agents: assistants,
     session_mode: r.session_mode as string | undefined,
-    kaneo_project_id: (r.kaneo_project_id ?? r.kaneoProjectId) as string | undefined,
     created_at: (r.created_at as number | undefined) ?? 0,
     updated_at: (r.updated_at as number | undefined) ?? 0,
   };

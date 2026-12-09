@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { ITeamMailboxMessage, ITeamTaskItem } from '@/common/types/team/teamTypes';
+import type { ITeamMailboxMessage } from '@/common/types/team/teamTypes';
 
 /** Lane bucket for items that have no resolvable member (owner/recipient is
  * null, the special "user"/"*" identity, or a removed member). */
@@ -32,10 +32,14 @@ export type ActivityLane = {
   conversationId?: string;
 };
 
-/** A unified, lane-positioned activity entry (message or task). */
-export type ActivityItem =
-  | { kind: 'message'; id: string; laneSlotId: string; createdAt: number; message: ITeamMailboxMessage }
-  | { kind: 'task'; id: string; laneSlotId: string; createdAt: number; task: ITeamTaskItem };
+/** A lane-positioned activity entry. Tasks live on the Kaneo board, not here. */
+export type ActivityItem = {
+  kind: 'message';
+  id: string;
+  laneSlotId: string;
+  createdAt: number;
+  message: ITeamMailboxMessage;
+};
 
 /** True when a message is a broadcast to the whole team (to="*"). */
 export const isBroadcastMessage = (message: ITeamMailboxMessage): boolean =>
@@ -57,18 +61,6 @@ export const resolveMessageLane = (message: ITeamMailboxMessage, knownSlots: Rea
   return ACTIVITY_FALLBACK_LANE;
 };
 
-/**
- * Resolves the swimlane/column a task belongs to (its owner's lane), falling
- * back for unassigned tasks and tasks owned by a removed member.
- */
-export const resolveTaskLane = (task: ITeamTaskItem, knownSlots: ReadonlySet<string>): string => {
-  const owner = task.owner;
-  if (owner && owner !== ACTIVITY_USER_IDENTITY && knownSlots.has(owner)) {
-    return owner;
-  }
-  return ACTIVITY_FALLBACK_LANE;
-};
-
 export const messageToActivityItem = (message: ITeamMailboxMessage, knownSlots: ReadonlySet<string>): ActivityItem => ({
   kind: 'message',
   id: message.id,
@@ -77,31 +69,16 @@ export const messageToActivityItem = (message: ITeamMailboxMessage, knownSlots: 
   message,
 });
 
-export const taskToActivityItem = (task: ITeamTaskItem, knownSlots: ReadonlySet<string>): ActivityItem => ({
-  kind: 'task',
-  id: task.id,
-  laneSlotId: resolveTaskLane(task, knownSlots),
-  createdAt: task.created_at,
-  task,
-});
-
 /**
- * Builds the unified item list from message/task maps, positioned into lanes
- * and sorted by `created_at` with `id` as a stable secondary key so ordering
- * is deterministic regardless of WS arrival order.
+ * Builds the item list from mailbox rows, positioned into lanes and sorted by
+ * `created_at` with `id` as a stable secondary key so ordering is deterministic
+ * regardless of WS arrival order.
  */
 export const buildActivityItems = (
   messages: ReadonlyArray<ITeamMailboxMessage>,
-  tasks: ReadonlyArray<ITeamTaskItem>,
   knownSlots: ReadonlySet<string>,
   direction: ActivitySortDirection
-): ActivityItem[] => {
-  const items: ActivityItem[] = [
-    ...messages.map((message) => messageToActivityItem(message, knownSlots)),
-    ...tasks.map((task) => taskToActivityItem(task, knownSlots)),
-  ];
-  return sortActivityItems(items, direction);
-};
+): ActivityItem[] => sortActivityItems(messages.map((message) => messageToActivityItem(message, knownSlots)), direction);
 
 /** Stable sort by `createdAt` (respecting direction) then `id` as tiebreak. */
 export const sortActivityItems = (
@@ -114,9 +91,6 @@ export const sortActivityItems = (
     return a.id < b.id ? -factor : a.id > b.id ? factor : 0;
   });
 };
-
-/** Terminal task statuses hidden by default in the activity view. */
-export const isTerminalTaskStatus = (status: string): boolean => status === 'completed' || status === 'deleted';
 
 /** System message types hidden by default in the activity view. */
 export const isSystemMessageType = (msgType: string): boolean =>

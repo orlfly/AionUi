@@ -236,10 +236,8 @@
       "sortOldest": "오래된순",
       "filterAll": "전체",
       "filterMessages": "메시지만",
-      "filterTasks": "작업만",
       "allMembers": "모든 멤버",
-      "showSystem": "시스템 메시지",
-      "showTerminal": "완료된 작업"
+      "showSystem": "시스템 메시지"
     },
     "fallbackLane": "미할당 / 외부",
     "empty": "활동 없음",
@@ -276,7 +274,8 @@
     "conflict": "The board changed while you were editing. Your unsaved task text is kept.",
     "missingRoles": "No online assistant covers these required roles: {{roles}}",
     "handToHuman": "Hand “{{title}}” to a human",
-    "handToHumanDone": "Task handed to a human"
+    "handToHumanDone": "Task handed to a human",
+    "projectLabel": "프로젝트 보드"
   },
   "roster": {
     "title": "Team roster",

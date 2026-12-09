@@ -38,7 +38,6 @@ import {
 
 type Props = {
   team: TTeam;
-  onTeamChanged?: () => void;
 };
 
 function rosterToMember(agent: KaneoTeamAgent): KaneoMember {
@@ -59,17 +58,18 @@ function assigneeLabel(agent: KaneoTeamAgent | undefined): string | undefined {
 }
 
 /** Shared Kaneo project board for a team runtime. */
-const TeamBoardPanel: React.FC<Props> = ({ team, onTeamChanged }) => {
+const TeamBoardPanel: React.FC<Props> = ({ team }) => {
   const { t } = useTranslation();
-  const [projectId, setProjectId] = useState(team.kaneo_project_id);
-  const [filters, setFilters] = useState<KaneoTaskFilters>(() => loadTaskFilters(team.kaneo_project_id));
+  // The team's projects are resolved from Kaneo by reverse lookup; the chosen
+  // board is a local view preference, not a team field.
+  const [projectId, setProjectId] = useState<string | undefined>(() => getTeamProjectSelection(team.id));
+  const [filters, setFilters] = useState<KaneoTaskFilters>(() => loadTaskFilters(getTeamProjectSelection(team.id)));
   const [selectedTaskId, setSelectedTaskId] = useState<string>();
   const [newTaskVisible, setNewTaskVisible] = useState(false);
   const [newTaskStatus, setNewTaskStatus] = useState<string>();
   const [newTaskDueDate, setNewTaskDueDate] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
   const [optimisticBoard, setOptimisticBoard] = useState<KaneoBoard | null>(null);
-  const [bindingProject, setBindingProject] = useState(false);
   const [boardNotice, setBoardNotice] = useState(false);
   const previousBoardRef = useRef<KaneoBoard | undefined>(undefined);
 
@@ -79,10 +79,6 @@ const TeamBoardPanel: React.FC<Props> = ({ team, onTeamChanged }) => {
   const roster = useSWR(team.id ? `kaneo/team-agents/${team.id}` : null, () =>
     kaneoProjectApi.teamAgents.invoke({ teamId: team.id }).catch((): KaneoTeamAgent[] => [])
   );
-
-  useEffect(() => {
-    setProjectId(team.kaneo_project_id);
-  }, [team.kaneo_project_id]);
 
   useEffect(() => {
     setFilters(loadTaskFilters(projectId));
@@ -97,31 +93,25 @@ const TeamBoardPanel: React.FC<Props> = ({ team, onTeamChanged }) => {
     [rosterAgents]
   );
 
-  const bindProject = async (nextProjectId: string) => {
+  const selectProject = (nextProjectId: string) => {
     if (!nextProjectId || nextProjectId === projectId) return;
-    setBindingProject(true);
-    try {
-      await ipcBridge.team.bindKaneoProject.invoke({ team_id: team.id, project_id: nextProjectId });
-      await setTeamProjectSelection(team.id, nextProjectId);
-      setProjectId(nextProjectId);
-      onTeamChanged?.();
-    } catch (error) {
-      Message.error(kaneoErrorMessage(error));
-    } finally {
-      setBindingProject(false);
-    }
+    setProjectId(nextProjectId);
+    void setTeamProjectSelection(team.id, nextProjectId);
   };
 
-  // One project auto-binds; several projects require an explicit choice; no
+  // One project selects itself; several projects require an explicit choice; no
   // project keeps local chat available and the board disabled.
   useEffect(() => {
-    if (projectId || bindingProject || !projects.data) return;
+    if (projectId || !projects.data) return;
     const persisted = getTeamProjectSelection(team.id);
     const candidate =
       projectList.find((project) => project.id === persisted)?.id ??
       (projectList.length === 1 ? projectList[0]?.id : undefined);
-    if (candidate) void bindProject(candidate);
-  }, [projectId, bindingProject, projects.data, projectList, team.id]);
+    if (candidate) {
+      setProjectId(candidate);
+      void setTeamProjectSelection(team.id, candidate);
+    }
+  }, [projectId, projects.data, projectList, team.id]);
 
   const boardQuery = useMemo(() => buildBoardQuery(filters), [filters]);
   const { board, loading, error, refresh } = useProjectBoard(projectId, boardQuery);
@@ -272,10 +262,9 @@ const TeamBoardPanel: React.FC<Props> = ({ team, onTeamChanged }) => {
         {projectList.length > 1 && (
           <Select
             data-testid='team-board-project-select'
-            loading={bindingProject}
             placeholder={t('team.board.selectProject', { defaultValue: 'Select a project' })}
             style={{ width: 320 }}
-            onChange={(value) => void bindProject(String(value))}
+            onChange={(value) => selectProject(String(value))}
             options={projectList.map((project: KaneoProject) => ({ label: project.name, value: project.id }))}
           />
         )}
@@ -350,6 +339,20 @@ const TeamBoardPanel: React.FC<Props> = ({ team, onTeamChanged }) => {
             defaultValue: 'The board changed while you were editing. Your unsaved task text is kept.',
           })}
         />
+      )}
+      {projectList.length > 1 && (
+        <div className='flex items-center gap-8px px-12px py-8px'>
+          <span className='text-12px text-t-tertiary'>
+            {t('team.board.projectLabel', { defaultValue: 'Project board' })}
+          </span>
+          <Select
+            data-testid='team-board-project-select'
+            value={projectId}
+            style={{ width: 260 }}
+            onChange={(value) => selectProject(String(value))}
+            options={projectList.map((project: KaneoProject) => ({ label: project.name, value: project.id }))}
+          />
+        </div>
       )}
       <FilterBar
         filters={filters}

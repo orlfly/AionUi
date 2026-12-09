@@ -12,7 +12,6 @@ import type {
   ITeamAgentStatusEvent,
   ITeamSessionChangedEvent,
   ITeamSessionStatusChangedEvent,
-  ITeamTaskChangedEvent,
   TeamAssistant,
   TeammateStatus,
   TTeam,
@@ -23,6 +22,7 @@ import { revalidateAcpConfigOptions } from '@/renderer/hooks/agent/useAcpConfigO
 import { getConversationOrNull } from '@/renderer/pages/conversation/utils/conversationCache';
 import { toSessionMcpServer } from '@/renderer/hooks/mcp/catalog';
 import { buildKaneoMcpServerForAssistant } from '@/renderer/services/kaneo/kaneoSync';
+import { getTeamProjectSelection } from '@/renderer/services/kaneo/kaneoTeamProject';
 import { removeTeamAssistantWithCronCleanup } from '../utils/removeTeamAssistantWithCronCleanup';
 import { kaneoProjectApi } from '@renderer/services/kaneoProject/api';
 import {
@@ -112,11 +112,6 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
       setMembershipMutationState((prev) => applyTeamSessionStatusToMembershipMutationState(prev, event.status));
     });
 
-    const unsubTaskChanged = ipcBridge.team.taskChanged.on((event: ITeamTaskChangedEvent) => {
-      if (event.team_id !== team.id) return;
-      void mutateTeam();
-    });
-
     const unsubSessionChanged = ipcBridge.team.sessionChanged.on((event: ITeamSessionChangedEvent) => {
       if (event.team_id !== team.id) return;
       void mutateTeam();
@@ -129,7 +124,6 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
       unsubRenamed();
       unsubRuntimeStatus();
       unsubSessionStatus();
-      unsubTaskChanged();
       unsubSessionChanged();
     };
   }, [team.id, mutateTeam]);
@@ -152,7 +146,7 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
         ).id;
       const taskMcp = await buildKaneoMcpServerForAssistant(assistant.assistant_id, {
         teamId: team.id,
-        projectId: team.kaneo_project_id,
+        projectId: getTeamProjectSelection(team.id),
         agentId: rosterAgentId,
       });
       const payload = {

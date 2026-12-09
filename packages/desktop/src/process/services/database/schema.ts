@@ -115,22 +115,6 @@ export function initSchema(db: ISqliteDriver): void {
   )`);
   db.exec('CREATE INDEX IF NOT EXISTS idx_mailbox_to ON mailbox(team_id, to_agent_id, read)');
 
-  // Team tasks table (团队任务)
-  db.exec(`CREATE TABLE IF NOT EXISTS team_tasks (
-    id TEXT PRIMARY KEY,
-    team_id TEXT NOT NULL,
-    subject TEXT NOT NULL,
-    description TEXT,
-    status TEXT NOT NULL DEFAULT 'pending',
-    owner TEXT,
-    blocked_by TEXT NOT NULL DEFAULT '[]',
-    blocks TEXT NOT NULL DEFAULT '[]',
-    metadata TEXT NOT NULL DEFAULT '{}',
-    created_at INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL,
-    FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE
-  )`);
-  db.exec('CREATE INDEX IF NOT EXISTS idx_tasks_team ON team_tasks(team_id, status)');
 
   console.log('[Database] Schema initialized successfully');
 }
@@ -160,4 +144,4 @@ export function setDatabaseVersion(db: ISqliteDriver, version: number): void {
  * Current database schema version
  * Update this when adding new migrations in migrations.ts
  */
-export const CURRENT_DB_VERSION = 26;
+export const CURRENT_DB_VERSION = 27;

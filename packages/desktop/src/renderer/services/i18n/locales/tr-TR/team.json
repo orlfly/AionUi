@@ -236,10 +236,8 @@
       "sortOldest": "En eski",
       "filterAll": "Tümü",
       "filterMessages": "Mesajlar",
-      "filterTasks": "Görevler",
       "allMembers": "Tüm üyeler",
-      "showSystem": "Sistem mesajları",
-      "showTerminal": "Tamamlanan görevler"
+      "showSystem": "Sistem mesajları"
     },
     "fallbackLane": "Atanmamış / harici",
     "empty": "Henüz etkinlik yok",
@@ -276,7 +274,8 @@
     "conflict": "The board changed while you were editing. Your unsaved task text is kept.",
     "missingRoles": "No online assistant covers these required roles: {{roles}}",
     "handToHuman": "Hand “{{title}}” to a human",
-    "handToHumanDone": "Task handed to a human"
+    "handToHumanDone": "Task handed to a human",
+    "projectLabel": "Proje panosu"
   },
   "roster": {
     "title": "Team roster",

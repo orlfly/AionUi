@@ -6,18 +6,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ipcBridge } from '@/common';
-import type { ITeamActivityItem, ITeamMailboxMessage, ITeamTaskItem } from '@/common/types/team/teamTypes';
+import type { ITeamActivityItem, ITeamMailboxMessage } from '@/common/types/team/teamTypes';
 
 const PAGE_SIZE = 100;
 
 export type ActivityFeedDirection = 'desc' | 'asc';
-export type ActivityFeedKind = 'all' | 'message' | 'task';
 
 type Cursor = { ts: number; id: string } | undefined;
 
 export type TeamActivityFeed = {
   messages: ITeamMailboxMessage[];
-  tasks: ITeamTaskItem[];
   isLoading: boolean;
   isLoadingMore: boolean;
   hasMore: boolean;
@@ -26,15 +24,13 @@ export type TeamActivityFeed = {
 };
 
 /**
- * Single-cursor paginated feed of a team's unified activity (messages + tasks).
+ * Single-cursor paginated feed of a team's mailbox activity.
  *
- * The backend merges both streams so one keyset cursor is continuous. Returned
- * items are routed into two id-keyed maps (`messagesById`/`tasksById`) that the
- * downstream board derives ordering/lanes from. Paging direction follows
- * `direction` (`desc` = newest first walking older; `asc` = oldest first walking
- * newer) and content scope follows `kind` (server-side). Switching either resets
- * the maps + cursor and refetches the first page; every request carries an epoch
- * so responses from a superseded direction/kind/team are discarded.
+ * Team tasks live on the team's Kaneo board, so the local feed only carries
+ * mailbox rows. Paging direction follows `direction` (`desc` = newest first
+ * walking older; `asc` = oldest first walking newer). Switching direction or
+ * team resets the map + cursor and refetches the first page; every request
+ * carries an epoch so responses from a superseded direction/team are discarded.
  *
  * WS upserts are decided against the loaded window edge: an event whose id is
  * already loaded updates in place; an unknown id is only inserted when it is
@@ -45,11 +41,9 @@ export type TeamActivityFeed = {
 export function useTeamActivityFeed(
   team_id: string,
   active: boolean,
-  direction: ActivityFeedDirection,
-  kind: ActivityFeedKind
+  direction: ActivityFeedDirection
 ): TeamActivityFeed {
   const [messagesById, setMessagesById] = useState<Record<string, ITeamMailboxMessage>>({});
-  const [tasksById, setTasksById] = useState<Record<string, ITeamTaskItem>>({});
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -60,22 +54,17 @@ export function useTeamActivityFeed(
   const epochRef = useRef(0);
   const loadingRef = useRef(false);
 
-  // Mirror the maps into refs so the WS handlers can compute the window edge
-  // across both streams without re-subscribing on every state change.
+  // Mirror the map into a ref so the WS handlers can compute the window edge
+  // without re-subscribing on every state change.
   const messagesByIdRef = useRef(messagesById);
-  const tasksByIdRef = useRef(tasksById);
   messagesByIdRef.current = messagesById;
-  tasksByIdRef.current = tasksById;
 
   const mergeItems = useCallback((items: ITeamActivityItem[]) => {
     const msgs: Record<string, ITeamMailboxMessage> = {};
-    const tks: Record<string, ITeamTaskItem> = {};
     for (const it of items) {
-      if (it.kind === 'message') msgs[it.message.id] = it.message;
-      else tks[it.task.id] = it.task;
+      if (it.message) msgs[it.message.id] = it.message;
     }
     if (Object.keys(msgs).length) setMessagesById((prev) => ({ ...prev, ...msgs }));
-    if (Object.keys(tks).length) setTasksById((prev) => ({ ...prev, ...tks }));
   }, []);
 
   const fetchPage = useCallback(
@@ -91,15 +80,11 @@ export function useTeamActivityFeed(
           team_id,
           limit: PAGE_SIZE,
           direction,
-          kind,
           cursor_ts: reset ? undefined : cursorRef.current?.ts,
           cursor_id: reset ? undefined : cursorRef.current?.id,
         });
         if (myEpoch !== epochRef.current) return; // superseded — discard
-        if (reset) {
-          setMessagesById({});
-          setTasksById({});
-        }
+        if (reset) setMessagesById({});
         mergeItems(page?.items ?? []);
         // Advance by the server's raw last item, not a client-filtered one.
         cursorRef.current = page?.next_cursor;
@@ -117,7 +102,7 @@ export function useTeamActivityFeed(
         }
       }
     },
-    [team_id, direction, kind, mergeItems]
+    [team_id, direction, mergeItems]
   );
 
   const resetAndReload = useCallback(() => {
@@ -126,17 +111,16 @@ export function useTeamActivityFeed(
     hasMoreRef.current = false;
     loadingRef.current = false;
     setMessagesById({});
-    setTasksById({});
     setHasMore(false);
     void fetchPage(true);
   }, [fetchPage]);
 
-  // Reset + first page on activation and whenever team/direction/kind changes.
+  // Reset + first page on activation and whenever team/direction changes.
   useEffect(() => {
     if (!active) return;
     resetAndReload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, team_id, direction, kind]);
+  }, [active, team_id, direction]);
 
   const loadMore = useCallback(() => {
     void fetchPage(false);
@@ -148,11 +132,11 @@ export function useTeamActivityFeed(
 
     const newestEdge = (): { ts: number; id: string } | null => {
       let best: { ts: number; id: string } | null = null;
-      const consider = (ts: number, id: string) => {
-        if (!best || ts > best.ts || (ts === best.ts && id > best.id)) best = { ts, id };
-      };
-      for (const m of Object.values(messagesByIdRef.current)) consider(m.created_at, m.id);
-      for (const tk of Object.values(tasksByIdRef.current)) consider(tk.created_at, tk.id);
+      for (const m of Object.values(messagesByIdRef.current)) {
+        if (!best || m.created_at > best.ts || (m.created_at === best.ts && m.id > best.id)) {
+          best = { ts: m.created_at, id: m.id };
+        }
+      }
       return best;
     };
 
@@ -175,19 +159,6 @@ export function useTeamActivityFeed(
           return shouldInsertNew(m.created_at, m.id) ? { ...prev, [m.id]: m } : prev;
         });
       }),
-      ipcBridge.team.taskChanged.on((event) => {
-        if (event.team_id !== team_id) return;
-        if (!event.task) {
-          // Legacy event without a payload: realign by reloading the first page.
-          resetAndReload();
-          return;
-        }
-        const tk = event.task;
-        setTasksById((prev) => {
-          if (prev[tk.id]) return { ...prev, [tk.id]: tk };
-          return shouldInsertNew(tk.created_at, tk.id) ? { ...prev, [tk.id]: tk } : prev;
-        });
-      }),
       ipcBridge.realtime.reconnected.on(() => {
         resetAndReload();
       }),
@@ -197,11 +168,9 @@ export function useTeamActivityFeed(
   }, [active, team_id, direction, resetAndReload]);
 
   const messages = useMemo(() => Object.values(messagesById), [messagesById]);
-  const tasks = useMemo(() => Object.values(tasksById), [tasksById]);
 
   return {
     messages,
-    tasks,
     isLoading: active ? isLoading : false,
     isLoadingMore,
     hasMore,

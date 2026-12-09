@@ -10,7 +10,6 @@ import { useTranslation } from 'react-i18next';
 import type { ActivityItem, ActivityLane } from './activityTypes';
 import type { ActivityIdentityResolver } from './MessageCard';
 import MessageCard from './MessageCard';
-import TaskCard from './TaskCard';
 import TeamAgentIdentity from '../components/TeamAgentIdentity';
 
 type Props = {
@@ -89,13 +88,9 @@ const BoardColumn: React.FC<{
           <div className='text-12px text-[color:var(--color-text-3)] text-center py-12px'>{emptyLabel}</div>
         ) : (
           <>
-            {laneItems.map((item) =>
-              item.kind === 'message' ? (
-                <MessageCard key={item.id} message={item.message} identity={identity} />
-              ) : (
-                <TaskCard key={item.id} task={item.task} identity={identity} />
-              )
-            )}
+            {laneItems.map((item) => (
+              <MessageCard key={item.id} message={item.message} identity={identity} />
+            ))}
             {showSentinel && <LoadMoreSentinel rootRef={scrollRef} onLoadMore={onLoadMore!} />}
             {isLoadingMore && (
               <div className='flex items-center justify-center py-8px'>
