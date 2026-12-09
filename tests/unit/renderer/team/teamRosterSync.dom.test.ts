@@ -95,7 +95,6 @@ const team = (assistants: TeamAssistant[]): TTeam => ({
   assistants,
   created_at: 1,
   updated_at: 1,
-  kaneo_project_id: 'project-1',
 });
 
 const rosterAgent = (overrides: Partial<KaneoTeamAgent>): KaneoTeamAgent => ({
