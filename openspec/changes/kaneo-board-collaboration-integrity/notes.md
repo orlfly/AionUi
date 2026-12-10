@@ -78,9 +78,9 @@ the end with the reason.
 
 ### Release artifacts
 
-- `cargo build --release -p aionui-app --bin aioncore` (10m29s with the auth change): `aioncore` sha256 `5221c211b8a2d1473dc2af4d4633f7639f2ddf7ce7571cda3c5446c59b45e97a`, copied to the local bundle and `resources/bundled-aioncore/linux-x64/aioncore`. The packaged copy in `out/linux-unpacked` hashes identically.
+- `cargo build --release -p aionui-app --bin aioncore` (4m30s incremental): `aioncore` sha256 `891ece8d29e01fba63082e1825838fc890468f224b4363e87a0aeed7aaaa5e2c`, copied to the local bundle and `resources/bundled-aioncore/linux-x64/aioncore`. The packaged copy in `out/linux-unpacked` hashes identically.
 - Renderer packaging used the OOM-safe flow: `minify: false`, unminified vite build, per-chunk `esbuild --minify`, then `--skip-vite` packaging; the config was restored to `minify: !isDevelopment` afterwards. `--pack-only` does not refresh `out/linux-unpacked`, so the minified assets only reach the asar through a `--skip-vite` run.
-- `out/AionUi-2.2.2-linux-amd64.deb` sha256 `a61e10b7c77e37f3fb389a1282b66bba38976ba34d524f3633010707da1e1551` (unsigned, Linux amd64, Hub resources skipped), built with the 3 s relay, the 600/min proxy budget, and query-token relay auth. The bundled `aioncore` is sha256 `5221c211b8a2d1473dc2af4d4633f7639f2ddf7ce7571cda3c5446c59b45e97a`. Earlier artifacts (`fc6038b0…`, `707eedc7…`) predate those fixes.
+- `out/AionUi-2.2.2-linux-amd64.deb` sha256 `965872c87c7b16d225c08ac1bfe89f234661654836a396a698afdb9475f8f2fa` (unsigned, Linux amd64, Hub resources skipped), built with the 3 s relay, the 600/min proxy budget, query-token relay auth, the board-snapshot fix, the wake-prompt fix, and the `/user/me` route in the staged Kaneo runtime (`scripts/prepareKaneoRuntime.js` rebuilds `resources/kaneo-runtime` from `vendor/kaneo`, so that route ships with the app). Earlier artifacts (`a61e10b7…`, `fc6038b0…`, `707eedc7…`) predate those fixes.
 - Packaged boot smoke with an isolated scratch profile under Xvfb: the login page renders at `#/login`, the managed local Kaneo runtime reports running, and signing in as the default admin lands on `#/guid` with the app shell (teams, projects, assistants).
 
 - Renderer: `tsc --noEmit` clean; `teamBoardPanel.dom.test.tsx` 6 passed with the unified `boardKick` bridge; `kaneoRelay.dom.test.ts` 7 passed (one shared connection, state broadcast and late-joiner state, degrade/recover, close-on-last-unsubscribe, listener isolation, no-EventSource fallback, token-carrying URL).
@@ -109,10 +109,24 @@ the end with the reason.
   - status move: A 2.5 s, B 3.0 s
   - Every update reached both clients inside the 5 s realtime target, with no lost updates and no rate limiting. The measured 2.5-3.0 s matches one 3 s relay tick, which confirms the stream, the kick, and the revalidation all work together end to end.
 
+## Live solo wake run (agent runtime reachable)
+
+An agent runtime did turn out to be reachable in this environment (the built-in `opencode` ACP agent plus a configured model provider), so the solo path was driven end to end against a packaged client instead of only in unit tests. It found four defects that unit tests could not, because every one of them lives at a boundary the fakes had modelled differently from the real service.
+
+- `GET /task/tasks/{project}` answers `{ data: { columns }, pagination }`. `parse_board_task_rows` read a top-level `columns`, so the resync snapshot was always empty and no watcher ever produced a wake; the delta path could not recover either, because a fresh read always starts with `resync: true`. Fixed to accept both shapes, with a test.
+- A conversation that was already running a turn rejected the next wake with `Conversation is busy`. The watcher retried every pending task on every poll, which produced 122 warnings in a minute. The pass now stops at the first busy rejection and leaves the rest pending.
+- The wake text said "claim it if it is still unassigned to you". A board assignment always sets the assignee, so that condition was never true and the agent never claimed. Both the solo and team texts now say the task is already assigned, ask for a claim so the lease is recorded, and tell the agent to stop rather than claim something else.
+- An agent could not tell who it was: the MCP `whoami` tool calls `GET /api/user/me` for API-key callers and the route did not exist. The agent looped on identity lookups instead of working. The route now exists and returns the roster agent for agent tokens and the signed-in user for sessions; three integration tests pin both.
+
+Measured after those fixes, with a packaged client watching a live board: the wake message reached the conversation **3.0 s** after the task was created, and the agent then reached the Kaneo MCP tools through its minted roster token (verified by the tool calls in the transcript and by `GET /user/me` returning `{id: <roster agent>, role: coding}`).
+
+The claim itself stayed unproven here for one reason: the model provider behind the ACP agent ran out of free quota (`provider.quota`, "Free usage limit reached"), so every turn after the wake failed before the agent could call the claim tool. A plain conversation with an explicit model override still completed turns, so the failure is the provider budget, not the wake path. `10.2` therefore stays open, with the remaining gap narrowed to the model turn itself.
+
 ## Remaining tasks
 
 - `8.7` is closed: run 2 of the two-client packaged smoke measured 2.5-3.0 s on both clients for create, rename, and status, against a 5 s target. The measurement is only meaningful with the query-token relay auth in place; without it the board falls back to 20 s polling and still converges, just slowly.
-- `10.2` / `10.3` end-to-end solo and team runs need a packaged app plus a working agent runtime: this environment has no local model or agent credentials, so the assistant turn itself cannot run. Everything up to the wake is covered (planner, kick loop, delivery into the conversation), and the API-level equivalents (assign, claim, submit, attribute, race) run in the integration suite.
+- `10.2` is open on the last leg only: wake delivery, the roster token, the MCP tools, and agent identity all work against a live board, but the model turn that would call `claim_task` failed on the provider's free quota. Re-running needs a funded model, not a code change.
+- `10.3` (two-member team) builds on the same wake path and the team watcher shares the snapshot parser that was fixed here, so it has the same remaining blocker plus roster setup.
 - The renderer registers the watch but does not unregister on conversation deletion; the runtime drops the mapping on the first failed delivery.
 - `vendor/kaneo` does not track a generated `openapi.json` (the exporter writes to `apps/docs`, which is not vendored), so there was no snapshot to regenerate.
 

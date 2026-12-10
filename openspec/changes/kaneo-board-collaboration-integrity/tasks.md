@@ -83,7 +83,7 @@
 ## 10. Verification and documentation
 
 - [x] 10.1 Add a multi-client race test where two keys claim the same task and exactly one wins, with the loser's wake not repeating.
-- [ ] 10.2 Add an end-to-end single-agent test: assign a board task to a project-scoped assistant and verify it is woken, claims, and submits.
-- [ ] 10.3 Add an end-to-end team test: two members, separate assignments, each wakes only its own task and both records are attributable.
+- [ ] 10.2 Add an end-to-end single-agent test: assign a board task to a project-scoped assistant and verify it is woken, claims, and submits. Waking is proven against a live board (3.0 s to the conversation) and the agent reaches its Kaneo MCP tools through a minted roster token, but the model turn that would claim failed on the provider's free quota, so the claim and submit legs still need a funded model.
+- [ ] 10.3 Add an end-to-end team test: two members, separate assignments, each wakes only its own task and both records are attributable. The team watcher shares the snapshot parser fixed under 10.2 and the same wake prompt, so it is blocked on the same model budget plus roster setup.
 - [x] 10.4 Update the board guidance text to state that history is the durable record and that a lost claim requires a re-read before writing.
 - [x] 10.5 Run the vendored Kaneo test suite, the AionCore team suites, and the renderer suites, and record the results in the change notes.
