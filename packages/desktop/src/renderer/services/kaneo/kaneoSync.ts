@@ -101,10 +101,10 @@ export const KANEO_MCP_BUILTIN_ID = 'builtin-kaneo';
  * context's project/role; both are runtime-only and never persisted on the
  * assistant or the context.
  */
-export async function buildKaneoMcpServer(
+export async function buildKaneoMcpServerWithIdentity(
   context: KaneoContext,
   identity?: { agentId?: string; assistantId?: string }
-): Promise<IMcpServer> {
+): Promise<{ server: IMcpServer; agentId?: string }> {
   if (!context.projectId) {
     throw new Error('Kaneo project is required to start the task MCP server');
   }
@@ -144,16 +144,27 @@ export async function buildKaneoMcpServer(
       : { command: 'npx', args: ['-y', 'kaneo-mcp@latest'], env };
   const now = Date.now();
   return {
-    id: KANEO_MCP_BUILTIN_ID,
-    name: KANEO_MCP_SERVER_NAME,
-    description: 'Kaneo task tools bound to the imported project (session-injected).',
-    enabled: true,
-    builtin: true,
-    transport: { type: 'stdio', command: serverConfig.command, args: serverConfig.args, env },
-    original_json: JSON.stringify({ mcpServers: { [KANEO_MCP_SERVER_NAME]: serverConfig } }, null, 2),
-    created_at: now,
-    updated_at: now,
+    server: {
+      id: KANEO_MCP_BUILTIN_ID,
+      name: KANEO_MCP_SERVER_NAME,
+      description: 'Kaneo task tools bound to the imported project (session-injected).',
+      enabled: true,
+      builtin: true,
+      transport: { type: 'stdio', command: serverConfig.command, args: serverConfig.args, env },
+      original_json: JSON.stringify({ mcpServers: { [KANEO_MCP_SERVER_NAME]: serverConfig } }, null, 2),
+      created_at: now,
+      updated_at: now,
+    },
+    agentId: agent.agentId,
   };
+}
+
+/** Convenience wrapper for callers that only need the MCP server entry. */
+export async function buildKaneoMcpServer(
+  context: KaneoContext,
+  identity?: { agentId?: string; assistantId?: string }
+): Promise<IMcpServer> {
+  return (await buildKaneoMcpServerWithIdentity(context, identity)).server;
 }
 
 /**

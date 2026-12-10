@@ -16,7 +16,7 @@ import { type TFunction } from 'i18next';
 import type { NavigateFunction } from 'react-router-dom';
 import { mutate as swrMutate } from 'swr';
 import { getConversationCreateErrorMessage } from '@/renderer/pages/conversation/utils/conversationCreateError';
-import { buildKaneoMcpServer, KANEO_MCP_BUILTIN_ID } from '@/renderer/services/kaneo/kaneoSync';
+import { buildKaneoMcpServerWithIdentity, KANEO_MCP_BUILTIN_ID } from '@/renderer/services/kaneo/kaneoSync';
 import type { KaneoContext } from '@/renderer/services/kaneo/kaneoContexts';
 
 export type GuidSendDeps = {
@@ -129,17 +129,31 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
       .map((server) => toSessionMcpServer(server));
     // Kaneo project-scoped env: the project was resolved from the assistant's
     // team roster. Mint a short-lived token and append the session MCP server.
-    let kaneoBuiltServer: Awaited<ReturnType<typeof buildKaneoMcpServer>> = null;
+    let kaneoBuilt: Awaited<ReturnType<typeof buildKaneoMcpServerWithIdentity>> | null = null;
     if (kaneoContext) {
       try {
-        kaneoBuiltServer = await buildKaneoMcpServer(kaneoContext);
+        kaneoBuilt = await buildKaneoMcpServerWithIdentity(kaneoContext);
       } catch (error) {
         // A failed token mint must not block the user's prompt. The assistant
         // simply runs without Kaneo task tools for this turn.
         console.warn('[kaneo] failed to prepare task tools for this message', error);
       }
     }
+    const kaneoBuiltServer = kaneoBuilt?.server ?? null;
     const kaneoSessionServer = kaneoBuiltServer ? toSessionMcpServer(kaneoBuiltServer) : null;
+    // A project-scoped assistant is woken by the runtime's board watch instead
+    // of a team runtime. Registration is best-effort: a failure only means the
+    // assistant keeps working from prompts until the next session.
+    const registerBoardWatch = (conversationId: string) => {
+      const projectId = kaneoContext?.projectId;
+      const agentId = kaneoBuilt?.agentId;
+      if (!projectId || !agentId) return;
+      void ipcBridge.team.boardWatchRegister
+        .invoke({ projectId, agentId, conversationId })
+        .catch((error: unknown) => {
+          console.warn('[kaneo] failed to register the board watch', error);
+        });
+    };
     const defaultSelectedMcpServerIds = assistantDefaultMcpIds;
     const defaultSelectedUserMcpServerIds = availableMcpServers
       .filter((server) => (defaultSelectedMcpServerIds ?? []).includes(server.id) && server.builtin !== true)
@@ -241,6 +255,7 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
           sessionStorage.setItem(`aionrs_initial_message_${conversation.id}`, JSON.stringify(initialMessage));
         }
 
+        registerBoardWatch(conversation.id);
         await navigate(`/conversation/${conversation.id}`);
       } catch (error: unknown) {
         console.error('Failed to create Aion CLI conversation:', error);
@@ -299,6 +314,7 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
         sessionStorage.setItem(`acp_initial_message_${conversation.id}`, JSON.stringify(initialMessage));
       }
 
+      registerBoardWatch(conversation.id);
       await navigate(`/conversation/${conversation.id}`);
     } catch (error: unknown) {
       console.error('Failed to create ACP conversation:', error);

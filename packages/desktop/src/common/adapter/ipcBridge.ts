@@ -2344,6 +2344,22 @@ export const team = {
   stop: httpDelete<void, { team_id: string }>((p) => `/api/teams/${p.team_id}/session`),
   ensureSession: httpPost<void, { team_id: string }>((p) => `/api/teams/${p.team_id}/session`),
   kickBoard: httpPost<boolean, { team_id: string }>((p) => `/api/teams/${p.team_id}/board/kick`),
+  // Project-scoped board watch for a single assistant: the runtime wakes its
+  // conversation when a board task is assigned to its roster identity.
+  boardWatchRegister: httpPost<
+    { watching: boolean },
+    { projectId: string; agentId: string; conversationId: string }
+  >(
+    () => '/api/board/watch',
+    (p) => p
+  ),
+  boardWatchUnregister: httpPost<
+    { watching: boolean },
+    { projectId: string; conversationId: string }
+  >(
+    () => '/api/board/watch/unregister',
+    (p) => p
+  ),
   getConfigOptions: httpGet<GetConfigOptionsResponse, { team_id: string; conversation_id: string }>(
     (p) => `/api/teams/${p.team_id}/conversations/${encodeURIComponent(p.conversation_id)}/config-options`
   ),

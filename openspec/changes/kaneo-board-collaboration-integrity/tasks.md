@@ -54,12 +54,12 @@
 
 ## 7. Discovery coverage in AionCore
 
-- [ ] 7.1 Extract the watch planner and wake sink so a host can supply its own identity set and wake callback without changing `BoardPlan`.
-- [ ] 7.2 Keep the team watcher as one host and prove its behaviour is unchanged with the existing tests.
-- [ ] 7.3 Add a project-scoped watch host keyed by (user, project) that starts when a conversation binds to a Kaneo project with an agent identity.
-- [ ] 7.4 Resolve the solo identity set from the bound agent id, roster agents bound to the assistant, and the user id for human-assigned work.
-- [ ] 7.5 Enqueue solo wakes into the conversation work queue with the same dedupe and in-flight rules as the team wake.
-- [ ] 7.6 Stop the solo watch when the conversation closes, and share one poll across conversations on the same project.
+- [x] 7.1 Extract the watch planner and wake sink so a host can supply its own identity set and wake callback without changing `BoardPlan`.
+- [x] 7.2 Keep the team watcher as one host and prove its behaviour is unchanged with the existing tests.
+- [x] 7.3 Add a project-scoped watch host keyed by (user, project) that starts when a conversation binds to a Kaneo project with an agent identity.
+- [x] 7.4 Resolve the solo identity set from the bound agent id, roster agents bound to the assistant, and the user id for human-assigned work.
+- [x] 7.5 Enqueue solo wakes into the conversation work queue with the same dedupe and in-flight rules as the team wake.
+- [x] 7.6 Stop the solo watch when the conversation closes, and share one poll across conversations on the same project.
 - [ ] 7.7 Add tests for single-assistant wake, team assignee isolation, busy-assistant queuing, and reassignment cancelling a pending wake.
 
 ## 8. Board freshness
