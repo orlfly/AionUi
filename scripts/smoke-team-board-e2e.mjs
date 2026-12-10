@@ -175,9 +175,10 @@ async function createTask(projectId, agentId, title) {
  * Point one member at `model`, on the live conversation.
  *
  * A model sent at creation can be dropped when the ACP catalog does not list it
- * yet, so the pinned value is re-read and only trusted once the conversation
- * reports it as the current one; otherwise the first turn runs on the provider
- * default and fails.
+ * yet, so the pinned value is re-read and only trusted once the runtime reports
+ * it. Backends without a `model` ACP config option (aionrs resolves the model,
+ * and its provider, at provisioning time) are verified through the persisted
+ * slot instead of a config-option round trip that cannot exist.
  */
 async function pinMemberModel(teamId, member) {
   await core(`/api/teams/${teamId}/agents/${encodeURIComponent(member.slotId)}/model`, {
@@ -185,28 +186,40 @@ async function pinMemberModel(teamId, member) {
     body: JSON.stringify({ model_id: model }),
   });
 
-  const readOption = async () => {
+  const readModelOption = async () => {
     const options = await core(`/api/teams/${teamId}/conversations/${member.conversationId}/config-options`);
     return (options?.config_options ?? []).find((entry) => entry.id === 'model');
   };
 
+  const readSlotModel = async () => {
+    const team = await core(`/api/teams/${teamId}`);
+    const slots = team?.assistants ?? team?.agents ?? [];
+    return slots.find((slot) => (slot.slot_id ?? slot.id) === member.slotId)?.model;
+  };
+
   for (let attempt = 0; attempt < 6; attempt += 1) {
+    // The persisted slot is the authoritative record: it is what the PATCH above
+    // writes and what a later runtime attach resolves from. Dormant teammates
+    // have no live ACP session at all, so this is the only check that can run
+    // for every member.
+    if ((await readSlotModel().catch(() => undefined)) === model) {
+      console.log(`${member.name}: model ${model} pinned on the slot`);
+      return;
+    }
     try {
-      const option = await readOption();
-      if (option?.current_value === model) return;
-      await core(`/api/teams/${teamId}/conversations/${member.conversationId}/config-options/model`, {
-        method: 'PUT',
-        body: JSON.stringify({ value: model }),
-      });
-      const applied = await readOption();
-      if (applied?.current_value === model) {
-        console.log(`${member.name}: model ${model} pinned`);
-        return;
+      const option = await readModelOption();
+      // No ACP `model` option: aionrs resolved the provider at provisioning, so
+      // there is nothing further to round-trip.
+      if (option && option.current_value !== model) {
+        await core(`/api/teams/${teamId}/conversations/${member.conversationId}/config-options/model`, {
+          method: 'PUT',
+          body: JSON.stringify({ value: model }),
+        });
       }
     } catch (error) {
       // The runtime is not ready yet, or a turn still holds the slot.
       const message = error instanceof Error ? error.message : String(error);
-      if (!/not ready|busy|starting/i.test(message)) throw error;
+      if (!/not ready|busy|starting|dormant/i.test(message)) throw error;
     }
     await sleep(5_000);
   }
