@@ -6,6 +6,7 @@ import { taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { assertTaskOwnership } from "./assert-task-ownership";
 import { actorFrom, writeTaskRecord, type TaskActor } from "./task-record";
+import { assertStatusTransition } from "../task-stage";
 
 export async function releaseTask({
   taskId,
@@ -33,6 +34,19 @@ export async function releaseTask({
   const auditActor =
     actor ??
     actorFrom({ userId: currentUserId, agentKeyId, agentRole });
+
+  // Release returns the task to the pool, which never advances a stage. It
+  // still runs through the agent status policy so a gate another agent holds
+  // cannot be dropped by a different agent.
+  assertStatusTransition({
+    currentStatus: target.status,
+    nextStatus: "to-do",
+    agentRole,
+    agentKeyId,
+    requiredRole: target.requiredRole,
+    submittedRole: target.submittedRole,
+    claimedBy: target.claimedBy,
+  });
 
   // Reviewer release: only clear the review lock so the task stays in-review
   // and becomes claimable by another reviewer. Never touch the implementer's

@@ -12,8 +12,10 @@ function parseCursor(cursor: string | null | undefined): ChangeCursor | null {
   const separator = cursor.lastIndexOf("|");
   if (separator <= 0) return null;
   const updatedAt = new Date(cursor.slice(0, separator));
+  // A timestamp-only cursor (`<iso>|`) is valid: it means "everything after
+  // this instant", which an empty id expresses because every id sorts after it.
   const id = cursor.slice(separator + 1);
-  if (Number.isNaN(updatedAt.getTime()) || !id) return null;
+  if (Number.isNaN(updatedAt.getTime())) return null;
   return { updatedAt, id };
 }
 
@@ -81,7 +83,9 @@ export async function getTaskChanges({
   return {
     tasks: rows,
     removed,
-    nextCursor: last ? `${last.updatedAt.toISOString()}|${last.id}` : null,
+    // With no rows the position does not advance, so echo the caller's cursor.
+    // Returning null would force a full resync on every idle poll.
+    nextCursor: last ? `${last.updatedAt.toISOString()}|${last.id}` : (since ?? null),
     resync: false as const,
   };
 }

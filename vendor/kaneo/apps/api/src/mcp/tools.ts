@@ -695,7 +695,7 @@ export function registerMcpTools(
     "resume_task",
     {
       description:
-        "Resume a paused task you have claimed. The task status changes back to 'in-progress' and the pause reason is cleared.",
+        "Resume a paused task you have claimed. The task returns to the stage it was paused from (a paused testing, acceptance, or release gate resumes into that gate) and the pause reason is cleared.",
       inputSchema: z.object({ taskId: nonEmptyString }),
     },
     async (args) =>
@@ -718,6 +718,22 @@ export function registerMcpTools(
         client.json(`/api/task/release/${encodeURIComponent(args.taskId)}`, {
           method: "POST",
         }),
+      ),
+  );
+
+  registerTool(
+    "renew_task_claim",
+    {
+      description:
+        "Extend the claim lease on a task you hold. A claim lasts 30 minutes; every successful write renews it, so call this only while you work without writing (long builds, long reads). Returns 409 claim lost if another agent reclaimed the task, in which case re-read it before writing again.",
+      inputSchema: z.object({ taskId: nonEmptyString }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(
+          `/api/task/claim/${encodeURIComponent(args.taskId)}/renew`,
+          { method: "POST" },
+        ),
       ),
   );
 

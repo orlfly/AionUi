@@ -12,7 +12,7 @@ import {
   gateRequiredRole,
   gateReworkTarget,
   isGateStatus,
-  reviewPassTarget,
+  assertStatusTransition,
 } from "../task-stage";
 
 async function updateTaskStatus({
@@ -115,68 +115,18 @@ async function updateTaskStatus({
   }
 
   const existingGate = isGateStatus(existingStatus) ? existingStatus : null;
-  const hasStageClaim =
-    existingTask.claimedBy != null && existingTask.claimedBy === agentKeyId;
-  const stageClaimedByOther =
-    existingGate !== null &&
-    existingTask.claimedBy != null &&
-    existingTask.claimedBy !== agentKeyId;
-  const ownsAcceptance =
-    existingGate === "in-acceptance" &&
-    agentRole !== undefined &&
-    agentRole === gateRequiredRole(existingGate, submittedRole);
 
-  // Agents cannot skip a gate. Humans may still override from the web UI.
-  if (agentRole !== undefined && status !== existingStatus) {
-    let allowed = false;
-    let reason = "Task cannot move to this stage from its current stage";
-
-    if (existingGate === "in-testing") {
-      allowed =
-        agentRole === "testing" &&
-        hasStageClaim &&
-        (status === "ready-for-release" || status === "in-progress");
-      reason = stageClaimedByOther
-        ? "Testing gate is claimed by another agent"
-        : "Only the claimed testing agent can finish the testing gate";
-    } else if (existingGate === "in-acceptance") {
-      allowed =
-        ownsAcceptance &&
-        hasStageClaim &&
-        (status === "done" || status === "in-progress");
-      reason = stageClaimedByOther
-        ? "Acceptance gate is claimed by another agent"
-        : "Only the owning artifact role can accept this task";
-    } else if (existingGate === "ready-for-release") {
-      allowed =
-        agentRole === "devops" &&
-        hasStageClaim &&
-        (status === "done" || status === "in-progress");
-      reason = stageClaimedByOther
-        ? "Release gate is claimed by another agent"
-        : "Only the claimed DevOps agent can release this task";
-    } else if (existingStatus === "in-review") {
-      const pass = reviewPassTarget(submittedRole);
-      // A reviewer may pass or rework its own claimed review. The submitter
-      // (or any agent, when no reviewer has engaged) may still withdraw an
-      // unclaimed review back to in-progress; the earlier lock guard rejects
-      // attempts to disrupt a review another reviewer is actively holding.
-      allowed =
-        status === "in-progress" ||
-        (isReviewer &&
-          ((status === "in-testing" && pass.status === "in-testing") ||
-            (status === "in-acceptance" && pass.status === "in-acceptance")));
-      reason =
-        "A reviewer must send code work to testing, artifact work to acceptance, or back for rework";
-    } else if (existingStatus === "in-progress" || existingStatus === "to-do") {
-      allowed = status === "in-progress" || status === "in-review";
-      reason = "Work must be submitted to review before it can pass a gate";
-    }
-
-    if (!allowed) {
-      throw new HTTPException(403, { message: reason });
-    }
-  }
+  // Agents cannot skip a gate. Humans may still override from the web UI. The
+  // policy lives in `task-stage.ts` so pause, resume, and release apply it too.
+  assertStatusTransition({
+    currentStatus: existingStatus,
+    nextStatus: status,
+    agentRole,
+    agentKeyId,
+    requiredRole: existingTask.requiredRole,
+    submittedRole,
+    claimedBy: existingTask.claimedBy,
+  });
 
   // Keep requiredRole aligned with the stage the task is entering. Gate
   // stages are claimable only by their owning role; leaving a gate frees the

@@ -41,7 +41,7 @@ import importTasks from "./controllers/import-tasks";
 import moveTask from "./controllers/move-task";
 import pauseTask from "./controllers/pause-task";
 import releaseTask from "./controllers/release-task";
-import renewClaim from "./controllers/renew-claim";
+import renewClaim, { renewHeldClaim } from "./controllers/renew-claim";
 import {
   requireBulkTaskEntitlement,
   requireBulkTaskPermission,
@@ -727,6 +727,23 @@ const releaseTaskRoute = createRoute({
 
 const taskRouter = apiRouter<BaseVariables & { teamId: string }>();
 taskRouter.use("*", agentProjectScope());
+/**
+ * Every successful agent write on a task the caller holds renews the claim
+ * lease, so an agent that keeps working never loses its claim to the clock.
+ * Explicit renewal (`POST /task/claim/{id}/renew`) stays available for long
+ * stretches without writes, for example a long build.
+ */
+taskRouter.use("*", async (c, next) => {
+  await next();
+  if (c.req.method === "GET" || c.req.method === "HEAD") return;
+  if (!c.res || c.res.status >= 400) return;
+  const apiKey = c.get("apiKey");
+  const taskId = c.req.param("id");
+  if (!apiKey?.id || !taskId) return;
+  await renewHeldClaim(taskId, apiKey.id).catch((error: unknown) => {
+    console.warn("claim lease renewal failed", error);
+  });
+});
 
 const task = taskRouter
   .openapi(descriptionPageRoute, async (c) =>
@@ -830,11 +847,14 @@ const task = taskRouter
     const { id } = c.req.valid("param");
     const { reason } = c.req.valid("json");
     const currentUserId = c.get("userId");
+    const apiKey = c.get("apiKey");
 
     const task = await pauseTask({
       taskId: id,
       reason,
       currentUserId,
+      agentRole: apiKey?.agentRole,
+      agentKeyId: apiKey?.id,
       actor: actorFromContext(c),
     });
 
@@ -849,6 +869,7 @@ const task = taskRouter
       taskId: id,
       currentUserId,
       agentRole: apiKey?.agentRole,
+      agentKeyId: apiKey?.id,
       actor: actorFromContext(c),
     });
 

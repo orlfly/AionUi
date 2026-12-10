@@ -98,8 +98,10 @@ async function bulkUpdateTasks({
         throw new HTTPException(400, { message: "Status value is required" });
       }
       // Agents must advance one task at a time through the status endpoint,
-      // which enforces the delivery gates. A bulk stage change could otherwise
-      // move several tasks past review, testing, or acceptance at once.
+      // which enforces the delivery gates (`assertStatusTransition`). A bulk
+      // stage change could otherwise move several tasks past review, testing,
+      // or acceptance at once, so this path stays closed to agents entirely
+      // rather than merely guarded.
       if (agentRole !== undefined) {
         const changing = tasks.filter((task) => task.status !== value);
         if (changing.length > 0) {

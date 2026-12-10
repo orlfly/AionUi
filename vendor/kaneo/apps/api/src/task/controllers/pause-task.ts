@@ -1,3 +1,4 @@
+import type { AgentRole } from "@kaneo/permissions";
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -5,16 +6,21 @@ import { taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { assertTaskOwnership } from "./assert-task-ownership";
 import { actorFrom, writeTaskRecord, type TaskActor } from "./task-record";
+import { assertStatusTransition } from "../task-stage";
 
 export async function pauseTask({
   taskId,
   reason,
   currentUserId,
+  agentRole,
+  agentKeyId,
   actor,
 }: {
   taskId: string;
   reason: string;
   currentUserId: string;
+  agentRole?: AgentRole;
+  agentKeyId?: string;
   actor?: TaskActor;
 }) {
   await assertTaskOwnership(taskId, currentUserId);
@@ -29,6 +35,20 @@ export async function pauseTask({
   const existingTask = await db.query.taskTable.findFirst({
     where: eq(taskTable.id, taskId),
   });
+
+  if (existingTask) {
+    // Pausing never advances a stage, but an agent must not park a gate stage
+    // another agent is holding.
+    assertStatusTransition({
+      currentStatus: existingTask.status,
+      nextStatus: "paused",
+      agentRole,
+      agentKeyId,
+      requiredRole: existingTask.requiredRole,
+      submittedRole: existingTask.submittedRole,
+      claimedBy: existingTask.claimedBy,
+    });
+  }
 
   const { pausedTask, beforeStatus } = await db.transaction(async (tx) => {
     const [row] = await tx

@@ -334,6 +334,10 @@ export async function claimTask({
       }),
       eventData: {
         kind: isCodeReview ? "review" : "implementation",
+        // One record covers the whole claim, including the stage move, so the
+        // history shows where the task was and where the claim put it.
+        oldStatus: candidate.status,
+        newStatus: row.status,
         ...(stalledClaim
           ? { previousClaimant: candidate.claimedBy, reason: "stalled" }
           : {}),
@@ -367,8 +371,8 @@ export async function claimTask({
       taskId: claimed.id,
       projectId: claimed.projectId,
       userId,
-      oldStatus: "to-do",
-      newStatus: "in-progress",
+      oldStatus: candidate.status,
+      newStatus: claimed.status,
       title: claimed.title,
       assigneeId: claimed.userId,
       type: "status_changed",

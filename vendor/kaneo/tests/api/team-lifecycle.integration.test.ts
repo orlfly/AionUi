@@ -105,7 +105,10 @@ describe.skipIf(!enabled)('Kaneo team lifecycle', () => {
       body: { assistantId: `assistant-${suffix}`, assistantName: `Owner Assistant ${suffix}` },
       cookie: admin,
     });
-    expect(duplicate.status).toBe(409);
+    // A repeated add is idempotent: it returns the agent that already exists so
+    // a client retrying after a dropped response converges instead of failing.
+    expect(duplicate.status, JSON.stringify(duplicate.body)).toBe(200);
+    expect((duplicate.body as { id: string }).id).toBe((addedAgent.body as { id: string }).id);
 
     const roleBackfill = await request(`/api/team/${team.id}/agents`, {
       method: 'POST',

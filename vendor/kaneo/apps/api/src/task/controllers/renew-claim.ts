@@ -6,6 +6,22 @@ import { nextClaimExpiry } from "../claim-lease";
 import { actorFrom, writeTaskRecord, type TaskActor } from "./task-record";
 
 /**
+ * Best-effort lease extension for the implicit renewal after a write. Unlike
+ * {@link renewClaim} it never throws: the write already succeeded, so a task
+ * the caller no longer holds must not turn a good response into an error.
+ */
+export async function renewHeldClaim(
+  taskId: string,
+  agentKeyId: string,
+): Promise<boolean> {
+  const result = await db
+    .update(taskTable)
+    .set({ claimExpiresAt: nextClaimExpiry() })
+    .where(and(eq(taskTable.id, taskId), eq(taskTable.claimedBy, agentKeyId)));
+  return (result.rowCount ?? 0) > 0;
+}
+
+/**
  * Extend the implementation claim lease for the caller's key. Renewal is the
  * only way a long task keeps its claim: once the lease elapses another holder
  * of the owning role may reclaim the task, after which this key's writes fail
