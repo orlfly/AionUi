@@ -78,12 +78,12 @@ the end with the reason.
 
 ### Release artifacts
 
-- `cargo build --release -p aionui-app --bin aioncore` (8m37s): `aioncore` sha256 `c218544d011972ef…`, copied to the local bundle and `resources/bundled-aioncore/linux-x64/aioncore`. The packaged copy in `out/linux-unpacked` hashes identically.
-- Renderer packaging used the OOM-safe flow: `minify: false`, unminified vite build (`--pack-only`, 8 456 modules), per-chunk `esbuild --minify` (130 chunks), then `--skip-vite` packaging; the config was restored to `minify: !isDevelopment` afterwards.
-- `out/AionUi-2.2.2-linux-amd64.deb` sha256 `707eedc79175684e…` (unsigned, Linux amd64, Hub resources skipped). The packaged chunks are byte-identical to the fresh build and contain `/api/board/kick` and `/api/kaneo/events`, so the new kick and relay code really ships.
-- Packaged boot smoke with an isolated scratch profile under Xvfb: the login page renders at `#/login`, the managed local Kaneo runtime reports running, and signing in as the default admin lands on `#/guid` with the app shell (teams, projects, assistants). The two-client run is still the open part of `8.7`.
+- `cargo build --release -p aionui-app --bin aioncore` (10m29s with the auth change): `aioncore` sha256 `5221c211b8a2d1473dc2af4d4633f7639f2ddf7ce7571cda3c5446c59b45e97a`, copied to the local bundle and `resources/bundled-aioncore/linux-x64/aioncore`. The packaged copy in `out/linux-unpacked` hashes identically.
+- Renderer packaging used the OOM-safe flow: `minify: false`, unminified vite build, per-chunk `esbuild --minify`, then `--skip-vite` packaging; the config was restored to `minify: !isDevelopment` afterwards. `--pack-only` does not refresh `out/linux-unpacked`, so the minified assets only reach the asar through a `--skip-vite` run.
+- `out/AionUi-2.2.2-linux-amd64.deb` sha256 `a61e10b7c77e37f3fb389a1282b66bba38976ba34d524f3633010707da1e1551` (unsigned, Linux amd64, Hub resources skipped), built with the 3 s relay, the 600/min proxy budget, and query-token relay auth. The bundled `aioncore` is sha256 `5221c211b8a2d1473dc2af4d4633f7639f2ddf7ce7571cda3c5446c59b45e97a`. Earlier artifacts (`fc6038b0…`, `707eedc7…`) predate those fixes.
+- Packaged boot smoke with an isolated scratch profile under Xvfb: the login page renders at `#/login`, the managed local Kaneo runtime reports running, and signing in as the default admin lands on `#/guid` with the app shell (teams, projects, assistants).
 
-- Renderer: `tsc --noEmit` clean; `teamBoardPanel.dom.test.tsx` 6 passed with the unified `boardKick` bridge; `kaneoRelay.test.ts` 6 passed (one shared connection, state broadcast and late-joiner state, degrade/recover, close-on-last-unsubscribe, listener isolation, no-EventSource fallback).
+- Renderer: `tsc --noEmit` clean; `teamBoardPanel.dom.test.tsx` 6 passed with the unified `boardKick` bridge; `kaneoRelay.dom.test.ts` 7 passed (one shared connection, state broadcast and late-joiner state, degrade/recover, close-on-last-unsubscribe, listener isolation, no-EventSource fallback, token-carrying URL).
 
 ## Two-client packaged smoke (first real measurement)
 
@@ -96,11 +96,22 @@ the end with the reason.
 - The same smoke exposed two real defects, both fixed with tests:
   - Normal board navigation could show "Rate limited": the Kaneo proxy reused the public 60-request/minute limiter. `RateLimiter::proxy()` now allows 600/minute and is the only limiter the proxy uses.
   - The SSE relay polled `/notification` every 15 s, which cannot meet a 5 s freshness target. It now defaults to 3 s (`KANEO_RELAY_POLL_MS`, clamped to 1-60 s).
-- Re-measuring after those fixes requires a repackage (the current deb predates them). A debug `aioncore` was swapped into `out/linux-unpacked` for a trial run: boards rendered in ~0.5 s with no rate limiting, but the observed convergence still matched the polling path, so whether the packaged renderer actually receives relay snapshots is the next thing to verify (the board header shows a `Polling` indicator).
+- Re-measuring after those fixes required a repackage (the first deb predated them).
+
+## Two-client packaged smoke (second measurement, realtime confirmed)
+
+- Probing the relay from inside the packaged renderer showed the real cause of the missing realtime path: `fetch('/api/kaneo/events')` returned **401**, and the same URL with `?access_token=<token>` returned **200** and then delivered `open`, `degraded`, `snapshot` events every 3 s. `EventSource` cannot set an `Authorization` header, so every client had been silently falling back to the board's 20 s revalidation. The smoke was measuring polling, not realtime, which is exactly why run 1 landed at 12 s / 19.6 s.
+- Fix: `GET /api/kaneo/events` also accepts `?access_token=`, gated by `is_query_token_route` so no other route accepts URL credentials; `extract_token_from_query` percent-decodes and is unit tested (`aionui-auth` 167 passed). The renderer's shared relay appends the stored token and a jsdom test pins the encoded URL (7 passed).
+- Run 2 (release `aioncore` with all fixes, rebuilt deb, two fresh scratch profiles, same shared board):
+  - boards ready: A 0.5 s, B 0.5 s
+  - create: A 2.5 s, B 3.0 s
+  - rename: A 2.5 s, B 3.0 s
+  - status move: A 2.5 s, B 3.0 s
+  - Every update reached both clients inside the 5 s realtime target, with no lost updates and no rate limiting. The measured 2.5-3.0 s matches one 3 s relay tick, which confirms the stream, the kick, and the revalidation all work together end to end.
 
 ## Remaining tasks
 
-- `8.4` latency is asserted structurally rather than with wall-clock sleeps: with virtual time paused, a kick causes a second poll before any time advances, while a change that arrives without a kick is picked up by exactly one interval (10 s, well inside the 20 s ceiling). A real two-client wall-clock measurement still belongs to the packaged smoke (`8.7`).
+- `8.7` is closed: run 2 of the two-client packaged smoke measured 2.5-3.0 s on both clients for create, rename, and status, against a 5 s target. The measurement is only meaningful with the query-token relay auth in place; without it the board falls back to 20 s polling and still converges, just slowly.
 - `10.2` / `10.3` end-to-end solo and team runs need a packaged app plus a working agent runtime: this environment has no local model or agent credentials, so the assistant turn itself cannot run. Everything up to the wake is covered (planner, kick loop, delivery into the conversation), and the API-level equivalents (assign, claim, submit, attribute, race) run in the integration suite.
 - The renderer registers the watch but does not unregister on conversation deletion; the runtime drops the mapping on the first failed delivery.
 - `vendor/kaneo` does not track a generated `openapi.json` (the exporter writes to `apps/docs`, which is not vendored), so there was no snapshot to regenerate.
@@ -108,4 +119,5 @@ the end with the reason.
 ## Known follow-ups discovered during implementation
 
 - `updateTask` (generic `PUT /task/{id}`) records field changes but still allows a human to change status without the delivery gate; that is intended, and the record marks it as a human action.
-- The OpenAPI snapshot in `apps/api/openapi.json` is generated separately and was not regenerated here.
+- The OpenAPI snapshot lives outside the vendored tree, so it was not regenerated here.
+- The relay degrades to polling whenever no token is available (first run before sign-in), which is deliberate: the board keeps working, it is only slower until the session exists.

@@ -70,7 +70,7 @@
 - [x] 8.4 Add latency tests that measure wake time with realtime connected and with realtime disabled, asserting the targets from the spec.
 - [x] 8.5 Confirm reconnection does not replay completed, remotely claimed, or non-actionable work.
 - [x] 8.6 Two-client packaged smoke on one shared board: a create, a rename, and a stage change made through the API reached both clients with no lost updates (`scripts/smoke-board-cross-client.mjs`).
-- [ ] 8.7 Repackage with the 3 s relay and the raised proxy budget, then re-measure the two-client smoke and confirm the 5 s realtime target; the measured run converged through the board's 20 s polling path.
+- [x] 8.7 Repackage with the 3 s relay, the raised proxy budget, and query-token relay auth; the second two-client smoke measured board readiness at 0.5 s on both clients and create/rename/status convergence at 2.5-3.0 s, inside the 5 s realtime target. Run 1 (12-20 s) was polling because `EventSource` cannot send an `Authorization` header and the relay answered 401.
 
 ## 9. Incremental board reads
 
