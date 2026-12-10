@@ -237,3 +237,32 @@ Artifacts rebuilt after the core change:
 
 - `aioncore` sha256 `f4a31a004c4281c8b327436eb546bbbfeb676c5d176da84c1616bc6afd60df4a` (117120936 bytes), staged into `.cache/aioncore-local-bundle/aioncore` and `resources/bundled-aioncore/linux-x64/aioncore`; the packaged copy in `out/linux-unpacked` hashes identically.
 - `out/AionUi-2.2.2-linux-amd64.deb` sha256 `34530cc0f65f07302ab47713aef250e842f50c880f302bbe99c30e27fb0ec2d6` (344177404 bytes, unsigned, Linux amd64, Hub resources skipped). It supersedes `bcc8302d…`, which carries the old core `93c6c824…`.
+
+## 10.3 team board e2e: pass, plus the three defects it found
+
+`scripts/smoke-team-board-e2e.mjs` in a packaged client (scratch profile, Xvfb, core on `127.0.0.1:37945`), two Aion CLI members (`bare:632f31d2` lead, `cowork` teammate), model `MiniMax-M4` (provider `https://api.minimaxi.com/v1`). Kaneo team `wt3w1jy0xzi8z3g9mcmvsota`, board project `m3cttfkolkfd29ct0xckvge1`, one task per member.
+
+```text
+Lead Coder woke on its own task after 12094ms
+Board Tester woke on its own task after 12106ms
+Lead Coder: task ukbcafzzg7k6uey558t3c2o8 claimed by qfo7sam57sh9x881cldeia6v after 18148ms, status in-progress
+Board Tester: task dwq4u7yd4g4dg2khm0g8p80l claimed by y55yymatpfhfjc4ua60rhcfj after 18157ms, status in-progress
+Lead Coder: 1 claim record(s), own claim at 2026-12-11T00:37:00.141Z
+Board Tester: 1 claim record(s), own claim at 2026-12-11T00:37:02.762Z
+team board collaboration verified: each member woke on its own task and claimed it
+```
+
+Both invariants hold: `/api/conversations/{id}/messages` for each member mentions only its own task id (`foreign: false`), and each task's `/api/activity/{id}` records exactly one `claimed` entry whose `actorAgentId` is that member's roster agent. Test team, project and tasks were deleted afterwards; the board is back to the user's own `gt-dev` team and `onto-harness` project.
+
+Three real defects had to be fixed first, all in the product, not the harness:
+
+1. **A dormant teammate never woke on a board assignment.** `TeamSession::wake_board_task` wrote the mailbox row and enqueued the work intent, but nothing attached the runtime. Teammates start `Dormant` and own no event loop until they attach, so the intent queued for a slot nobody drives and the member only ever ran after a human wrote to it. Fixed by waking the assignment exactly like a directed delivery (`ensure_member_runtime_lazy` + `publish_runtime_constraint`) before the enqueue; `team work batch claimed` then appears for the teammate slot within milliseconds of the attach. Test `board_wake_queues_an_assignment_for_a_dormant_teammate`; `cargo test -p aionui-team --lib --offline`: **453 passed**.
+2. **The first member attach erased the project-scoped Kaneo MCP server.** A member conversation is created with `session_mcp_servers: [builtin-kaneo]` (verified: the create-time row carried `mcp_servers: ["kaneo"]`), but `resolve_assistant_mcp_snapshot` rebuilt the runtime snapshot from the assistant's own MCP binding alone. `bare:632f31d2` binds no MCP, so the first attach persisted an empty snapshot and the member had no claim tool at all: the model reasoned about the assignment and never claimed. Fixed by merging the conversation's persisted session servers into the rebuilt snapshot (`merge_persisted_session_servers`), union by id or name so an assistant-owned server still wins. After the fix both member conversations keep `session_mcp_servers: ["kaneo"]` across the attach. Test `persisted_session_servers_survive_an_assistant_snapshot_rebuild`; `cargo test -p aionui-conversation --lib --offline`: **479 passed**.
+3. **The sider deleted a live local team on a stale Kaneo team list.** `useTeamDirectory` pruned every local runtime row missing from the cached `kaneo/teams` SWR entry, and that entry is `revalidateOnFocus: false`, so a team created by another client (or by a run that had not revalidated yet) looked like an orphan. The prune killed the local team mid-start (`TeamSession stopping` -> `team session stopped during leader warmup`). Fixed by revalidating first and only deleting when the fresh list still omits the team; a failed revalidation leaves the row unswept and retryable. Tests `tests/unit/renderer/hooks/useTeamDirectoryPrune.dom.test.tsx` (3).
+
+Two environment notes for the run: this build's registry marks OpenCode `supports_team: false`, so only Aion CLI is team-capable, and the zhipu coding-plan key was out of balance (`code 1113`), which is why the run uses the MiniMax coding-plan provider. The e2e now accepts `MODEL` as the bare model id (provider matching is exact) and treats the persisted slot model as authoritative for backends without a `model` ACP config option, which aionrs is (`mode` only).
+
+Artifacts rebuilt with both core fixes:
+
+- `aioncore` sha256 `9c985ec0a26a968769520425f0e8b97b28dc8962d5562caac851d1c2a87b50b3`, staged into `.cache/aioncore-local-bundle/aioncore` and `resources/bundled-aioncore/linux-x64/aioncore`; the packaged copy in `out/linux-unpacked` hashes identically.
+- `out/AionUi-2.2.2-linux-amd64.deb` sha256 `9a3633e159f12815469e10565aece4187ba12b2e80e353c3c53f133aa6864be4` (344203116 bytes, unsigned, Linux amd64, Hub resources skipped). It supersedes `34530cc0…`, which carries the older core `d924aea0…`/`f4a31a00…`.
