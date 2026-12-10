@@ -217,3 +217,23 @@ The run did expose a real defect, now fixed:
 - `aioncore` sha256 `93c6c824fbe26bd79bda299565f2dff9bf33ca598b564d467e7021e698d1dee3` (117062776 bytes), copied to `.cache/aioncore-local-bundle/aioncore` and `resources/bundled-aioncore/linux-x64/aioncore`; the packaged copy in `out/linux-unpacked` hashes identically.
 - `out/AionUi-2.2.2-linux-amd64.deb` sha256 `bcc8302d9a335a9173f3c4022cef05de2e97b7b91e7181540dba51bd22444f03` (344069492 bytes, unsigned, Linux amd64, Hub resources skipped). It supersedes `dfc1abd6…`, which predates the wake-storm fix.
 - Packaged smoke on this artifact: the app boots, `GET /api/kaneo/events` answers `401` without a token and `200 text/event-stream` with `?access_token=` (first frame `event: degraded`, `upstream_realtime_unavailable`), and the bundled AionCore serves `/api/teams`, `/api/assistants` and `/api/agents/management` with the session token.
+
+## Explorer panel fixes (collapsed-all, open-with menu, directory contents)
+
+Three reported defects, one shared root cause:
+
+- **"Collapse all" appeared dead, and expanded directories showed no files.** The renderer was fine; AionCore resolved every websocket token to `system_default_user` in local mode, so every user-scoped `fs` frame was rejected with `fs subscribe rejected … code "out_of_scope"`. The tree could only ever hold the root snapshot, which made a collapse look like a no-op (there was nothing else to collapse) and made an expanded directory look empty.
+  - AionCore `build_ws_state` (`crates/aionui-app/src/router/state.rs`) now validates a presented JWT exactly like non-local mode: verify -> `find_active_by_id` -> session-generation match. The `"local"` sentinel survives only for token-less local tooling, and `token_extractor` falls back to it. Commit `d7cd0dc`, with test `build_ws_state_local_mode_resolves_a_presented_token_instead_of_the_default_user`.
+  - The renderer side of the same defect is the token transport: a browser `WebSocket` cannot set headers, so the session token now travels as `Sec-WebSocket-Protocol` (accepted and echoed by `extract_token_from_ws_headers`), and `setAuthToken` re-opens the socket only when the value changes, retiring the old socket so its `close` does not reconnect. Commits `7a054a05b` plus `tests/unit/renderer/httpBridgeWsAuth.dom.test.ts` (4 tests).
+- **Open-with menu.** VS Code and the in-app browser were removed; only Terminal and File Explorer remain, a stale stored preference falls back to the first remaining tool, and a temporary workspace renders nothing. `tests/unit/renderer/workspaceOpenButton.dom.test.tsx` (5 tests).
+
+Packaged verification (scratch profile, Xvfb, `--remote-debugging-port=9350`, real `Input.dispatchMouseEvent` rather than synthetic `click`, because Arco's switcher ignores synthetic clicks):
+
+- `websocket connection established … user_id: "user_01a25ff9-…"` instead of `system_default_user`, and `fs subscribe … targets: 1, snapshots: 1, failed: 0`.
+- Expanding `docs` renders `readme.md`; collapsing the root renders only `-:ws` with no children.
+- The dropdown lists exactly `Terminal` (checked) and `File Explorer`.
+
+Artifacts rebuilt after the core change:
+
+- `aioncore` sha256 `f4a31a004c4281c8b327436eb546bbbfeb676c5d176da84c1616bc6afd60df4a` (117120936 bytes), staged into `.cache/aioncore-local-bundle/aioncore` and `resources/bundled-aioncore/linux-x64/aioncore`; the packaged copy in `out/linux-unpacked` hashes identically.
+- `out/AionUi-2.2.2-linux-amd64.deb` sha256 `34530cc0f65f07302ab47713aef250e842f50c880f302bbe99c30e27fb0ec2d6` (344177404 bytes, unsigned, Linux amd64, Hub resources skipped). It supersedes `bcc8302d…`, which carries the old core `93c6c824…`.
