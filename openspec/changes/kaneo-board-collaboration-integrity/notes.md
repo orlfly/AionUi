@@ -190,3 +190,30 @@ That last point is a product gap worth its own change: a member whose provider r
 - The OpenAPI snapshot lives outside the vendored tree, so it was not regenerated here.
 - The relay degrades to polling whenever no token is available (first run before sign-in), which is deliberate: the board keeps working, it is only slower until the session exists.
 - A model pinned on a new conversation can be silently dropped at session start. `AcpSession::resolve_pending_startup_config_seeds` compares the requested value against the catalog the agent advertises in `session/new`, and when it is missing it clears the preference and only logs `reconcile_session: startup config seed not applied` (`value_not_selectable`). The narrower catalog is real: `ollama/kimi-k3:cloud` and `minimax-cn-coding-plan/MiniMax-M4` are rejected at startup yet accepted by `PUT /api/conversations/{id}/config-options/model` once the session is live, so the conversation then runs the provider default and the user's choice is lost without a visible notice. Changing the seed resolution to keep the value pending and retry on the next catalog refresh needs a model-compatible environment to validate, so it is recorded here rather than changed blind. `scripts/smoke-board-solo-wake.mjs` works around it by pinning the model through the live config option and failing loudly if it does not stick.
+
+## Team board e2e (task 10.3) and the wake storm it found
+
+`scripts/smoke-team-board-e2e.mjs` drives the whole team path against a running packaged client: it creates a Kaneo team and its board project, registers one roster agent per member, mints a roster-scoped token per member, materializes the local team under the same Kaneo team id with a per-member project MCP server, pins each member's model on the live team conversation, assigns one board task per member, and then checks three invariants at once: each member wakes on its own task, no member conversation ever carries the other member's task id, and each task records the claim of its own agent.
+
+What the run proved:
+
+- Per-member routing works. The lead woke on its own task after 9.1 s, its conversation never contained the teammate's task id, and the board recorded the assignment (`created`, human/web, `{"assigneeAgentId": …}`).
+- `PATCH /api/teams/{id}/agents/{slot_id}/model` exists and persists the preference; the earlier note that a member's model cannot be changed after creation was wrong. What the route does not do is make an ACP session accept a model its startup catalog does not list, so the script pins the value again through `PUT /api/teams/{id}/conversations/{conversation_id}/config-options/model` and fails loudly if it does not stick.
+
+What blocked the claim half, both environmental:
+
+- This build's agent registry reports `supports_team: false` for OpenCode (`53861a53`), so `POST /api/teams` rejects it with "Assistant is not available for team mode". Only Aion CLI (`632f31d2`, aionrs) is team-capable among installed agents. The earlier successful team creation used an assistant row from a build where that flag was still true.
+- The Kaneo user the smoke client logs in as has no model provider configured (`GET /api/providers` returns `[]`), so a member runtime starts and then fails every turn. A two-member team on Aion CLI reaches `POST /api/teams/{id}/session` and answers `409 TEAM_MEMBER_RUNTIME_FAILED`.
+
+The run did expose a real defect, now fixed:
+
+- Symptom: with a team whose two tasks were assigned and unclaimed, the app logged two `team work enqueue committed` lines every 10 s, one per slot, until the lead slot held 36 queued background intents and `runtime/restart` answered `TEAM_MEMBER_BUSY`. 68 intents had accumulated when the run was cut.
+- Cause: `/task/changes/{project}` answers `resync: true` while no usable cursor exists, so both board watchers take a full snapshot and set the cursor back to `None` — permanently snapshot mode. Both watchers also called `plan.reset()` on that path, which cleared `known`, so every actionable task looked new on every pass and was re-woken every 10 s.
+- Fix: `apply(tasks, removed, full = true)` already reconciles the plan against a snapshot (absent tasks are dropped, unchanged ones stay known), so the `reset()` call was removed from `team_board_watcher::run` and from `board_watch`'s snapshot branch. Retries are now also bounded: `DeltaBoardPlan` tracks the attempt count per task version and stops after `MAX_WAKE_ATTEMPTS` (3), so a paused or unreachable slot stops collecting intents until the task actually changes.
+- Tests: `delta_plan_full_pass_does_not_rewake_a_confirmed_task` and `delta_plan_stops_retrying_a_wake_whose_delivery_keeps_failing` (the latter also asserts that a new task version wakes again). `cargo test -p aionui-team --lib --offline`: **452 passed**. `cargo check -p aionui-app --offline`: clean.
+
+### Artifacts after the fix
+
+- `aioncore` sha256 `93c6c824fbe26bd79bda299565f2dff9bf33ca598b564d467e7021e698d1dee3` (117062776 bytes), copied to `.cache/aioncore-local-bundle/aioncore` and `resources/bundled-aioncore/linux-x64/aioncore`; the packaged copy in `out/linux-unpacked` hashes identically.
+- `out/AionUi-2.2.2-linux-amd64.deb` sha256 `bcc8302d9a335a9173f3c4022cef05de2e97b7b91e7181540dba51bd22444f03` (344069492 bytes, unsigned, Linux amd64, Hub resources skipped). It supersedes `dfc1abd6…`, which predates the wake-storm fix.
+- Packaged smoke on this artifact: the app boots, `GET /api/kaneo/events` answers `401` without a token and `200 text/event-stream` with `?access_token=` (first frame `event: degraded`, `upstream_realtime_unavailable`), and the bundled AionCore serves `/api/teams`, `/api/assistants` and `/api/agents/management` with the session token.
