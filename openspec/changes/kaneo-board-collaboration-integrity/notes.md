@@ -75,6 +75,7 @@ the end with the reason.
 - `cargo test -p aionui-team --lib --offline`: 450 passed, including the delta-planner tests (new version, removal, full-snapshot reset, retry, reassignment cancellation, per-member isolation, reconnect no-replay) and the two virtual-time freshness tests.
 - `cargo test -p aionui-kaneo --lib --offline`: 38 passed, including relay notice dedupe, id-less notification filtering, dedupe-set trimming, and the board row mapping for both payload shapes.
 - `cargo check -p aionui-app --offline`: clean.
+
 ### Release artifacts
 
 - `cargo build --release -p aionui-app --bin aioncore` (8m37s): `aioncore` sha256 `c218544d011972ef…`, copied to the local bundle and `resources/bundled-aioncore/linux-x64/aioncore`. The packaged copy in `out/linux-unpacked` hashes identically.
@@ -83,6 +84,19 @@ the end with the reason.
 - Packaged boot smoke with an isolated scratch profile under Xvfb: the login page renders at `#/login`, the managed local Kaneo runtime reports running, and signing in as the default admin lands on `#/guid` with the app shell (teams, projects, assistants). The two-client run is still the open part of `8.7`.
 
 - Renderer: `tsc --noEmit` clean; `teamBoardPanel.dom.test.tsx` 6 passed with the unified `boardKick` bridge; `kaneoRelay.test.ts` 6 passed (one shared connection, state broadcast and late-joiner state, degrade/recover, close-on-last-unsubscribe, listener isolation, no-EventSource fallback).
+
+## Two-client packaged smoke (first real measurement)
+
+- `scripts/smoke-board-cross-client.mjs` drives two packaged clients over CDP, points both at one project board, then creates, renames, and moves a task through the Kaneo API and measures how long each client takes to show it.
+- Run 1 (release build, 15 s relay, one shared external Kaneo, two scratch profiles):
+  - create: A 12.0 s, B 19.6 s
+  - rename: A 12.5 s, B 20.1 s
+  - status move: A 12.5 s, B 20.1 s
+  - No update was lost, so cross-client convergence works; the latencies match the board's 20 s revalidation, not the 5 s realtime target.
+- The same smoke exposed two real defects, both fixed with tests:
+  - Normal board navigation could show "Rate limited": the Kaneo proxy reused the public 60-request/minute limiter. `RateLimiter::proxy()` now allows 600/minute and is the only limiter the proxy uses.
+  - The SSE relay polled `/notification` every 15 s, which cannot meet a 5 s freshness target. It now defaults to 3 s (`KANEO_RELAY_POLL_MS`, clamped to 1-60 s).
+- Re-measuring after those fixes requires a repackage (the current deb predates them). A debug `aioncore` was swapped into `out/linux-unpacked` for a trial run: boards rendered in ~0.5 s with no rate limiting, but the observed convergence still matched the polling path, so whether the packaged renderer actually receives relay snapshots is the next thing to verify (the board header shows a `Polling` indicator).
 
 ## Remaining tasks
 
