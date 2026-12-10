@@ -36,25 +36,47 @@ the end with the reason.
 
 - `BOARD_USAGE_SECTION` now states that history is the durable record (`list_task_activity`) and that `claim lost` requires a re-read before writing.
 
+## Final design details (second pass)
+
+### One status policy
+
+- `task/task-stage.ts` now owns `checkStatusTransition`, `assertStatusTransition`, and `resumeTargetStatus`. `updateTaskStatus`, `pauseTask`, `resumeTask`, and `releaseTask` all call it, so no agent path changes a stage unguarded. Handing work back (`paused`, `to-do`) is always allowed unless another agent holds the gate.
+- Resuming restores the paused stage instead of forcing `in-progress`, which previously let an agent park a gate task, resume it, and skip the gate. Resume also resets the column, the required role, and the claimant's lease.
+- Bulk agent stage changes stay closed (stricter than the guard) because a bulk advance could skip several gates at once.
+
+### Leases
+
+- Every successful agent write on a task the caller holds renews the lease from a `task` router middleware, so a working agent never loses a claim to the clock. `POST /api/task/claim/{id}/renew` remains for long reads without writes, and the MCP server exposes it as `renew_task_claim`.
+- The claim record now carries `oldStatus`/`newStatus`, so a claim's stage move is visible in the durable history.
+
+### Incremental reads end to end
+
+- `TeamBoardWorkPort::list_changes` hits `GET /api/task/changes/{projectId}` and maps `{ tasks, removed, nextCursor, resync }` into `TeamBoardChanges`.
+- `DeltaBoardPlan` keeps a `known` version map per task plus pending retries. `team_board_watcher` keeps one cursor per project and `board_watch` keeps one per (user, project); a `resync` or unusable cursor reads that project set as a snapshot and plans it as one.
+- A cursor is published only after a project answered, so a failed read retries from its old position. An empty page echoes the caller's cursor instead of returning `null`, which would have forced a resync on every idle poll.
+
+### Realtime freshness
+
+- `KaneoRouterState` carries a `board_events` broadcast channel. The SSE relay publishes one `BoardChangeNotice` per _new_ notification that names a team or project (deduped by notification id, so the repeated 50-row snapshot does not re-kick).
+- `spawn_board_change_kicks` listens and kicks the team watcher (ownership-checked) and the project watch. Poll intervals stay at 10 s as the degraded-mode fallback.
+- `POST /api/board/kick` is the renderer entry point: `{ teamId?, projectId?, agentId?, conversationId? }`. `TeamBoardPanel` and `ProjectWorkspacePage` call it on relay events; `TeamBoardPanel` also calls it after a local mutation. `TeamRosterStrip` revalidates the roster query on relay events so a remote membership change is bound or joined promptly.
+
 ## Verification
 
-- `tsc --noEmit -p tsconfig.json` in `vendor/kaneo/apps/api`: clean.
-- `vitest run` (Kaneo API config): 18 passed, 12 integration tests skipped without a live API (they cover record completeness, move/bulk guards, project scope, leases, roster idempotency, and incremental reads).
-- `cargo test -p aionui-team-prompts --offline`: 12 passed.
-- Not run: the new integration suite against a live Kaneo (the disposable PG/API has to be started), and the AionCore team suites.
+- `vendor/kaneo/apps/api`: `tsc --noEmit` clean.
+- Kaneo test suite against a disposable PG (port 55433, migrations applied) and a live API on 1337: **46 passed, 0 failed, 0 skipped**, including the new board-integrity suite (8 cases: record completeness and deletion survival, move guard, bulk guard, project scope, claim lease and renewal, two-key claim race, roster idempotency, incremental reads) and the schema suite (5 cases: attribution columns, `set null` task FK, `project_id` backfill, owner/assistant unique index, lease and feed indexes).
+- `cargo test -p aionui-team --lib --offline`: 448 passed, including the new delta-planner tests (new version, removal, full-snapshot reset, retry, reassignment cancellation, per-member isolation, reconnect no-replay).
+- `cargo test -p aionui-kaneo --lib --offline`: 32 passed, including relay notice dedupe, id-less notification filtering, and dedupe-set trimming.
+- `cargo check -p aionui-app --offline`: clean.
+- Renderer: `tsc --noEmit` clean; `teamBoardPanel.dom.test.tsx` 6 passed with the unified `boardKick` bridge.
 
 ## Remaining tasks
 
-- `1.5` migration tests: the migration and snapshot exist; no DB-level migration test was added.
-- `4.1` extract the status guard into `assertStatusTransition`: the guard still lives inside `update-task-status` and is not yet shared.
-- `4.3` release/pause/resume do not additionally run the stage guard (release is ownership-guarded, pause/resume were already role-agnostic).
-- `5.2` lease renewal covers status writes and the explicit endpoint, not every agent write.
-- `5.3` the Kaneo MCP client does not call the renew endpoint yet.
-- `7.7` the project watch host has no dedicated test yet; its dedupe behaviour is covered indirectly by the planner tests.
-- `8.1` to `8.5` realtime kick wiring and latency tests: not started. The board view still revalidates through SWR.
-- `9.4` the cursor is not threaded through the AionCore board port.
-- `10.1` to `10.3`, `10.5`: the multi-client race and end-to-end solo/team tests were not run.
-- The renderer registers the watch but does not unregister on conversation deletion; the runtime cleans the mapping on the first failed delivery.
+- `8.4` wall-clock latency assertions (realtime ≤ 5 s, polling ≤ 20 s) are not automated. The kick path makes the poll interval a fallback rather than the norm, and the packaged two-client smoke (`8.7`) is where latency is observed today.
+- `10.2` / `10.3` end-to-end solo and team runs need a packaged app with a live assistant conversation; the API-level equivalents (assign, claim, submit, attribute, race) are covered by the integration suite.
+- The renderer registers the watch but does not unregister on conversation deletion; the runtime drops the mapping on the first failed delivery.
+- Each board surface opens its own relay connection, so a team board view holds two (board and roster). A shared relay client would remove the duplicate 15 s poll.
+- `vendor/kaneo` does not track a generated `openapi.json` (the exporter writes to `apps/docs`, which is not vendored), so there was no snapshot to regenerate.
 
 ## Known follow-ups discovered during implementation
 

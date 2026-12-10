@@ -9,7 +9,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 const projectsInvoke = vi.fn();
 const agentsInvoke = vi.fn();
-const kickBoardInvoke = vi.fn();
+const boardKickInvoke = vi.fn();
 const setSelectionInvoke = vi.fn();
 const selection = vi.hoisted(() => ({ current: undefined as string | undefined }));
 const updateTaskInvoke = vi.fn();
@@ -37,7 +37,7 @@ vi.mock('@arco-design/web-react', async (importOriginal) => {
 vi.mock('@/common', () => ({
   ipcBridge: {
     team: {
-      kickBoard: { invoke: (...args: unknown[]) => kickBoardInvoke(...args) },
+      boardKick: { invoke: (...args: unknown[]) => boardKickInvoke(...args) },
     },
   },
 }));
@@ -146,8 +146,8 @@ const team = (id = 't1'): TTeam => ({
 beforeEach(() => {
   projectsInvoke.mockReset();
   agentsInvoke.mockReset();
-  kickBoardInvoke.mockReset();
-  kickBoardInvoke.mockResolvedValue(undefined);
+  boardKickInvoke.mockReset();
+  boardKickInvoke.mockResolvedValue(undefined);
   setSelectionInvoke.mockReset();
   setSelectionInvoke.mockResolvedValue(undefined);
   updateTaskInvoke.mockReset();

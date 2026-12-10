@@ -2346,18 +2346,25 @@ export const team = {
   kickBoard: httpPost<boolean, { team_id: string }>((p) => `/api/teams/${p.team_id}/board/kick`),
   // Project-scoped board watch for a single assistant: the runtime wakes its
   // conversation when a board task is assigned to its roster identity.
-  boardWatchRegister: httpPost<
-    { watching: boolean },
-    { projectId: string; agentId: string; conversationId: string }
-  >(
+  boardWatchRegister: httpPost<{ watching: boolean }, { projectId: string; agentId: string; conversationId: string }>(
     () => '/api/board/watch',
     (p) => p
   ),
-  boardWatchUnregister: httpPost<
-    { watching: boolean },
-    { projectId: string; conversationId: string }
-  >(
+  boardWatchUnregister: httpPost<{ watching: boolean }, { projectId: string; conversationId: string }>(
     () => '/api/board/watch/unregister',
+    (p) => p
+  ),
+  /**
+   * Shorten local watcher latency after a board change. Pass `teamId` to kick a
+   * running team's board watcher and `projectId` to kick the project watch; with
+   * `agentId`/`conversationId` the project watcher is (re)registered, which also
+   * kicks it.
+   */
+  boardKick: httpPost<
+    { team: boolean; project: boolean },
+    { teamId?: string; projectId?: string; agentId?: string; conversationId?: string }
+  >(
+    () => '/api/board/kick',
     (p) => p
   ),
   getConfigOptions: httpGet<GetConfigOptionsResponse, { team_id: string; conversation_id: string }>(

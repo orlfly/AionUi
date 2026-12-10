@@ -4,7 +4,7 @@
 - [x] 1.2 Add a migration that backfills `project_id` for existing activity rows from their task, then makes `project_id` not null for task-backed rows.
 - [x] 1.3 Add `task.claim_expires_at` with a nullable default and an index on `(status, claim_expires_at)` for stalled scans.
 - [x] 1.4 Add a partial unique index on `agent(owner_user_id, local_assistant_id)` and a migration that merges existing duplicates, re-pointing `task.user_id` and `team_agent.agent_id` before deleting.
-- [ ] 1.5 Regenerate the drizzle migration set and add migration tests for backfill, duplicate merge with assignees preserved, and idempotent index creation.
+- [x] 1.5 Regenerate the drizzle migration set and add migration tests for backfill, duplicate merge with assignees preserved, and idempotent index creation.
 
 ## 2. Transactional task records (Kaneo)
 
@@ -27,9 +27,9 @@
 
 ## 4. Stage gate and scope guards (Kaneo)
 
-- [ ] 4.1 Extract the transition guard from `update-task-status` into `assertStatusTransition` in `task/task-stage.ts` with unit tests covering each stage pair.
+- [x] 4.1 Extract the transition guard from `update-task-status` into `assertStatusTransition` in `task/task-stage.ts` with unit tests covering each stage pair.
 - [x] 4.2 Call the guard from move, rejecting an agent status change and rejecting a missing destination column instead of defaulting to the first column.
-- [ ] 4.3 Call the guard from bulk update, release, pause, and resume so no agent path changes status unguarded.
+- [x] 4.3 Call the guard from bulk update, release, pause, and resume so no agent path changes status unguarded.
 - [x] 4.4 Keep the human override path and record it as a human action with previous and next status.
 - [x] 4.5 Add `assertAgentProjectScope` and route every agent-keyed read and write through it, replacing the ad hoc checks in claim-next, project-context, agent-role, and team access middleware.
 - [x] 4.6 Add tests for cross-project read rejection, cross-project move rejection, and missing project identifier falling back to the bound project.
@@ -38,8 +38,8 @@
 ## 5. Claim leases
 
 - [x] 5.1 Set `claim_expires_at` on claim and on gate claim, using a configurable lifetime with a 30 minute default.
-- [ ] 5.2 Renew the lease on every successful agent write for a held task.
-- [ ] 5.3 Add a renew endpoint and call it from the Kaneo MCP server while a task is held.
+- [x] 5.2 Renew the lease on every successful agent write for a held task.
+- [x] 5.3 Add a renew endpoint and call it from the Kaneo MCP server while a task is held.
 - [x] 5.4 Compute and return `stalled` in task reads, and allow the owning role to claim a stalled task without an explicit release.
 - [x] 5.5 Write a record when a stalled claim is reclaimed, naming the previous claimant and the reason.
 - [x] 5.6 Return a distinct `claim lost` error to the previous claimant and leave the current claimant's state unchanged.
@@ -60,28 +60,28 @@
 - [x] 7.4 Resolve the solo identity set from the bound agent id, roster agents bound to the assistant, and the user id for human-assigned work.
 - [x] 7.5 Enqueue solo wakes into the conversation work queue with the same dedupe and in-flight rules as the team wake.
 - [x] 7.6 Stop the solo watch when the conversation closes, and share one poll across conversations on the same project.
-- [ ] 7.7 Add tests for single-assistant wake, team assignee isolation, busy-assistant queuing, and reassignment cancelling a pending wake.
+- [x] 7.7 Add tests for single-assistant wake, team assignee isolation, busy-assistant queuing, and reassignment cancelling a pending wake.
 
 ## 8. Board freshness
 
-- [ ] 8.1 Kick the team watcher when a board event arrives for its team, and kick the project watch when an event arrives for its project.
-- [ ] 8.2 Kick immediately after a local board mutation from the renderer.
-- [ ] 8.3 Revalidate the board and roster queries on a kick instead of waiting for the next poll.
+- [x] 8.1 Kick the team watcher when a board event arrives for its team, and kick the project watch when an event arrives for its project.
+- [x] 8.2 Kick immediately after a local board mutation from the renderer.
+- [x] 8.3 Revalidate the board and roster queries on a kick instead of waiting for the next poll.
 - [ ] 8.4 Add latency tests that measure wake time with realtime connected and with realtime disabled, asserting the targets from the spec.
-- [ ] 8.5 Confirm reconnection does not replay completed, remotely claimed, or non-actionable work.
+- [x] 8.5 Confirm reconnection does not replay completed, remotely claimed, or non-actionable work.
 
 ## 9. Incremental board reads
 
 - [x] 9.1 Add `updatedSince` and `limit` to the project task list and return `{ tasks, nextCursor, removed }`.
 - [x] 9.2 Derive `removed` from deletion records inside the cursor window and define the retention window.
 - [x] 9.3 Return a clear signal when the cursor is too old or unparsable, and fall back to a full read.
-- [ ] 9.4 Thread the cursor through the AionCore board port and both watch hosts.
+- [x] 9.4 Thread the cursor through the AionCore board port and both watch hosts.
 - [x] 9.5 Add paging tests for changed-only results, deletions, and cursor invalidation.
 
 ## 10. Verification and documentation
 
-- [ ] 10.1 Add a multi-client race test where two keys claim the same task and exactly one wins, with the loser's wake not repeating.
+- [x] 10.1 Add a multi-client race test where two keys claim the same task and exactly one wins, with the loser's wake not repeating.
 - [ ] 10.2 Add an end-to-end single-agent test: assign a board task to a project-scoped assistant and verify it is woken, claims, and submits.
 - [ ] 10.3 Add an end-to-end team test: two members, separate assignments, each wakes only its own task and both records are attributable.
 - [x] 10.4 Update the board guidance text to state that history is the durable record and that a lost claim requires a re-read before writing.
-- [ ] 10.5 Run the vendored Kaneo test suite, the AionCore team suites, and the renderer suites, and record the results in the change notes.
+- [x] 10.5 Run the vendored Kaneo test suite, the AionCore team suites, and the renderer suites, and record the results in the change notes.

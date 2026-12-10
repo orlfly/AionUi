@@ -13,6 +13,7 @@ import type { KaneoTeamAgent } from '@/common/types/kaneoProjects';
 import { kaneoProjectApi } from '@renderer/services/kaneoProject';
 import { useTeamAssistantOptions } from '../hooks/useTeamAssistantOptions';
 import { useTeamRosterSync } from '../hooks/useTeamRosterSync';
+import { useKaneoRealtime } from '@renderer/pages/projects/hooks/useKaneoRealtime';
 import { useTeamTabs } from '../hooks/TeamTabsContext';
 import type { TeamAssistantOption } from './assistantSelectUtils';
 
@@ -45,6 +46,13 @@ const TeamRosterStrip: React.FC<Props> = ({ team, onChanged }) => {
   const roster = rosterData ?? [];
 
   useTeamRosterSync({ team, roster: rosterData, enabled: !membershipMutationBusy });
+
+  // A roster change made in another client is visible sooner than the SWR
+  // revalidation window: the relay event revalidates the roster query and the
+  // sync hook then binds or joins the member.
+  useKaneoRealtime(Boolean(team.id), () => {
+    void mutateRoster();
+  });
 
   const slotByAgent = useMemo(() => {
     const map = new Map<string, string>();

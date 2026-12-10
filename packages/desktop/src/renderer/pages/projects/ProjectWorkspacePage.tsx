@@ -11,6 +11,7 @@ import { Alert, Button, Empty, Message, Radio, Spin, Tag as ArcoTag, Tooltip } f
 import { ArrowLeft, Plus, Refresh, SettingTwo, Tag } from '@icon-park/react';
 import type { KaneoBoard, KaneoBulkTaskInput, KaneoTaskFilters } from '@/common/types/kaneoProjects';
 import { kaneoErrorMessage, kaneoProjectApi } from '@renderer/services/kaneoProject';
+import { ipcBridge } from '@/common';
 import { useLayoutContext } from '@renderer/hooks/context/LayoutContext';
 import { useProjectBoard } from './hooks/useProjectBoard';
 import { useKaneoMembers, useKaneoTeamLabels } from './hooks/useKaneoProjects';
@@ -54,6 +55,9 @@ const ProjectWorkspacePage: React.FC = () => {
   const teamLabels = useKaneoTeamLabels(board?.project.teamId);
   const realtime = useKaneoRealtime(Boolean(projectId), () => {
     void refresh();
+    // The project watch must poll now: another client may have assigned work to
+    // this project's assistant.
+    void ipcBridge.team.boardKick.invoke({ projectId: projectId ?? undefined }).catch(() => {});
   });
   const [newTaskVisible, setNewTaskVisible] = useState(false);
   const [newTaskStatus, setNewTaskStatus] = useState<string | undefined>(undefined);

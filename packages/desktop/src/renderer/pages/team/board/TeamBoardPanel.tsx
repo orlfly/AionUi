@@ -118,7 +118,7 @@ const TeamBoardPanel: React.FC<Props> = ({ team }) => {
   const labels = useKaneoTeamLabels(projectId ? team.id : undefined);
   const realtime = useKaneoRealtime(Boolean(projectId), () => {
     void refresh();
-    void ipcBridge.team.kickBoard.invoke({ team_id: team.id }).catch(() => {});
+    void ipcBridge.team.boardKick.invoke({ teamId: team.id, projectId: projectId ?? undefined }).catch(() => {});
   });
 
   const displayBoard = useMemo(() => {
@@ -175,7 +175,7 @@ const TeamBoardPanel: React.FC<Props> = ({ team }) => {
 
   const refreshAfterChange = () => {
     void refresh();
-    void ipcBridge.team.kickBoard.invoke({ team_id: team.id }).catch(() => {});
+    void ipcBridge.team.boardKick.invoke({ teamId: team.id, projectId: projectId ?? undefined }).catch(() => {});
   };
 
   const moveTask = async (id: string, status: string) => {
