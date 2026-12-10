@@ -57,9 +57,20 @@ function applyState(event: KaneoRelayEvent): KaneoRelayState {
   return state;
 }
 
+/**
+ * Relay URL. `EventSource` cannot set an `Authorization` header, so the session
+ * token goes in the query string; AionCore accepts a query token on this route
+ * only.
+ */
+function relayUrl(): string {
+  const base = `${getBaseUrl()}/api/kaneo/events`;
+  const token = typeof localStorage === 'undefined' ? null : localStorage.getItem('aionui-kaneo-token');
+  return token ? `${base}?access_token=${encodeURIComponent(token)}` : base;
+}
+
 function openSource() {
   if (source || typeof EventSource === 'undefined') return;
-  const next = new EventSource(`${getBaseUrl()}/api/kaneo/events`, { withCredentials: true });
+  const next = new EventSource(relayUrl(), { withCredentials: true });
   const handle = (event: KaneoRelayEvent) => () => publish(event);
   const handlers: Array<[KaneoRelayEvent, () => void]> = [
     ['open', handle('open')],
@@ -95,3 +106,6 @@ export const kaneoRelayState = (): KaneoRelayState => state;
 
 /** Number of open relay connections; only ever 0 or 1. Test/diagnostic helper. */
 export const kaneoRelayConnectionCount = (): number => (source ? 1 : 0);
+
+/** Relay URL, exported for tests. */
+export const kaneoRelayUrl = relayUrl;

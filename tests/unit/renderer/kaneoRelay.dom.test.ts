@@ -53,6 +53,23 @@ describe('kaneo relay', () => {
 
   afterEach(() => {
     (globalThis as { EventSource?: unknown }).EventSource = originalEventSource;
+    localStorage.clear();
+  });
+
+  it('carries the session token on the relay URL', async () => {
+    const relay = await loadRelay();
+    expect(relay.kaneoRelayUrl()).toBe('http://127.0.0.1:13400/api/kaneo/events');
+
+    localStorage.setItem('aionui-kaneo-token', 'token with/slash');
+    expect(relay.kaneoRelayUrl()).toBe(
+      'http://127.0.0.1:13400/api/kaneo/events?access_token=token%20with%2Fslash'
+    );
+
+    relay.subscribeKaneoRelay(vi.fn());
+    expect(FakeEventSource.instances[0]?.url).toBe(
+      'http://127.0.0.1:13400/api/kaneo/events?access_token=token%20with%2Fslash'
+    );
+    localStorage.removeItem('aionui-kaneo-token');
   });
 
   it('shares one connection between every subscriber', async () => {
