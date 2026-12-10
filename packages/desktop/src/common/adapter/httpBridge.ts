@@ -68,6 +68,29 @@ function getWsUrl(): string {
   return `ws://127.0.0.1:${getBackendPort()}/ws`;
 }
 
+/**
+ * Subprotocol list that carries the session token on the realtime socket.
+ *
+ * A browser `WebSocket` cannot set request headers, so the socket had only the
+ * `aionui-kaneo-token` cookie-less default session to authenticate with: after a
+ * Kaneo sign-in it connected as `system_default_user` while every HTTP call used
+ * the signed-in user's bearer token. The backend then rejected every user-scoped
+ * frame — `fs subscribe rejected … out_of_scope` — so the project tree could load
+ * its root list over HTTP but never a single directory listing.
+ *
+ * `Sec-WebSocket-Protocol` is the one handshake field a browser may set, and
+ * AionCore already accepts (and echoes) the first protocol as a token
+ * (`extract_token_from_ws_headers`). The token stays out of the URL, so it never
+ * lands in proxy or access logs.
+ */
+function wsProtocols(): string[] | undefined {
+  const token = getAuthToken();
+  if (!token) return undefined;
+  // A malformed protocol string makes the constructor throw; fall back to the
+  // cookie session rather than leaving the socket permanently down.
+  return /^[\x21\x23-\x27\x2a\x2b\x2d\x2e\x30-\x39\x41-\x5a\x5e-\x7e]+$/.test(token) ? [token] : undefined;
+}
+
 // ---------------------------------------------------------------------------
 // Structured backend error
 // ---------------------------------------------------------------------------
@@ -219,10 +242,18 @@ export function getAuthToken(): string | null {
 /** Persist or clear the AionCore session token. */
 export function setAuthToken(token: string | null): void {
   if (typeof localStorage === 'undefined') return;
+  const previous = localStorage.getItem(AUTH_TOKEN_KEY);
   if (token) {
     localStorage.setItem(AUTH_TOKEN_KEY, token);
   } else {
     localStorage.removeItem(AUTH_TOKEN_KEY);
+  }
+  // The realtime socket authenticates with the token it was opened with, so a
+  // sign-in, account switch, or sign-out has to re-open it. Otherwise the socket
+  // keeps the previous identity and every user-scoped frame (the whole `fs`
+  // protocol behind the project explorer) is rejected until the app restarts.
+  if ((previous ?? '') !== (token ?? '')) {
+    restartWsForAuthChange();
   }
 }
 
@@ -442,6 +473,8 @@ let ws: WebSocket | null = null;
 let wsReconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let wsReconnectAttempt = 0;
 let wsHasOpened = false;
+/** Sockets retired on purpose (auth change): their close must not reconnect. */
+const wsRetired = new WeakSet<WebSocket>();
 
 function dispatchWsEvent(eventName: string, payload: unknown): void {
   const handlers = wsListeners.get(eventName);
@@ -468,7 +501,8 @@ function ensureWs(): void {
   const url = getWsUrl();
   console.debug('[ensureWs] connecting to', url);
   try {
-    ws = new WebSocket(url);
+    const protocols = wsProtocols();
+    ws = protocols ? new WebSocket(url, protocols) : new WebSocket(url);
   } catch (e) {
     console.error('[ensureWs] WebSocket constructor threw:', e);
     scheduleWsReconnect();
@@ -488,6 +522,10 @@ function ensureWs(): void {
   });
 
   current.addEventListener('close', (e) => {
+    if (wsRetired.has(current)) {
+      wsRetired.delete(current);
+      return;
+    }
     console.debug('[ensureWs] CLOSED code=' + e.code + ' reason=' + e.reason);
     if (ws === current) ws = null;
     if (e.code === WS_CLOSE_POLICY_VIOLATION) {
@@ -524,6 +562,35 @@ function ensureWs(): void {
       // ignore non-JSON
     }
   });
+}
+
+/**
+ * Re-open the socket for a new identity after the session token changed.
+ *
+ * The retired socket is marked so its `close` does not schedule a blind
+ * reconnect (that would race the fresh connection). The replacement emits
+ * `realtime.reconnected` on open like any other reconnect, so subscribers such as
+ * the explorer store re-declare their state under the new user instead of keeping
+ * subscriptions the backend would now reject.
+ */
+function restartWsForAuthChange(): void {
+  if (typeof window === 'undefined') return;
+  const current = ws;
+  ws = null;
+  wsReconnectAttempt = 0;
+  if (wsReconnectTimer) {
+    clearTimeout(wsReconnectTimer);
+    wsReconnectTimer = null;
+  }
+  if (current) {
+    wsRetired.add(current);
+    try {
+      current.close();
+    } catch {
+      // Already closing/closed — the retired mark still suppresses its close.
+    }
+  }
+  ensureWs();
 }
 
 function scheduleWsReconnect(): void {
