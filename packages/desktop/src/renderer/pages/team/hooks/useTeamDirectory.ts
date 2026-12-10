@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { KaneoTeam } from '@/common/types/kaneoProjects';
 import type { TTeam } from '@/common/types/team/teamTypes';
 import { useKaneoTeams } from '@renderer/pages/teamDirectory/hooks/useKaneoTeams';
@@ -40,6 +40,19 @@ export function mergeTeamDirectory(kaneoTeams: KaneoTeam[], localTeams: TTeam[])
 }
 
 /**
+ * Confirm a local runtime row is an orphan against a freshly fetched list.
+ *
+ * The `kaneo/teams` SWR entry is shared and can be stale: a team created by
+ * another client (or by a first-run flow that has not revalidated yet) is
+ * missing from the cached list while it exists in Kaneo. Deleting on that
+ * cache destroys a live runtime row, its conversations and its roster bindings,
+ * so an orphan is only actioned after a revalidation that still omits it.
+ */
+export function shouldPruneLocalTeam(teamId: string, freshKaneoTeams: KaneoTeam[]): boolean {
+  return !freshKaneoTeams.some((team) => team.id === teamId);
+}
+
+/**
  * Merge the authoritative Kaneo team list with local runtime rows by team id.
  *
  * Kaneo is authoritative: local runtime rows that no longer have a Kaneo team
@@ -52,17 +65,30 @@ export function useTeamDirectory() {
 
   const entries = useMemo(() => mergeTeamDirectory(kaneoTeams, localTeams), [kaneoTeams, localTeams]);
 
+  const pruneOrphan = useCallback(
+    async (teamId: string) => {
+      try {
+        const fresh = (await mutateKaneo()) ?? [];
+        if (!shouldPruneLocalTeam(teamId, fresh)) return;
+        await removeTeam(teamId);
+      } catch {
+        // Revalidation or removal failed: forget the attempt so a later pass
+        // retries instead of leaving the row permanently unswept.
+        cleanedOrphans.current.delete(teamId);
+      }
+    },
+    [mutateKaneo, removeTeam]
+  );
+
   useEffect(() => {
     if (isLoading || error) return;
     const kaneoIds = new Set(kaneoTeams.map((team) => team.id));
     for (const localTeam of localTeams) {
       if (kaneoIds.has(localTeam.id) || cleanedOrphans.current.has(localTeam.id)) continue;
       cleanedOrphans.current.add(localTeam.id);
-      void removeTeam(localTeam.id).catch(() => {
-        cleanedOrphans.current.delete(localTeam.id);
-      });
+      void pruneOrphan(localTeam.id);
     }
-  }, [error, isLoading, kaneoTeams, localTeams, removeTeam]);
+  }, [error, isLoading, kaneoTeams, localTeams, pruneOrphan]);
 
   const refresh = async () => {
     await Promise.all([mutateLocal(), mutateKaneo()]);
