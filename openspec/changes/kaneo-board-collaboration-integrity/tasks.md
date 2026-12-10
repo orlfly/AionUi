@@ -84,6 +84,6 @@
 
 - [x] 10.1 Add a multi-client race test where two keys claim the same task and exactly one wins, with the loser's wake not repeating.
 - [x] 10.2 End-to-end single-agent run against a packaged client: the board task was created and assigned, the wake reached the agent conversation, the agent claimed it with a lease, and it moved the task to in-review. Measurements and attribution in the notes; the run also found that the Kaneo MCP had no claim tool at all, which is fixed.
-- [ ] 10.3 Add an end-to-end team test: two members, separate assignments, each wakes only its own task and both records are attributable. The team watcher shares the snapshot parser fixed under 10.2 and the same wake prompt, so the remaining work is roster setup for two members.
+- [ ] 10.3 Add an end-to-end team test: two members, separate assignments, each wakes only its own task and both records are attributable. A live team run proved the per-member mapping (lead woke and claimed its own task in 9.1 s, and its conversation never carried the teammate's task id) but the teammate's turn failed on the provider quota, and a member's model cannot be changed after creation, so re-running needs a fresh team on a funded model. See the notes for the missing per-member model update route.
 - [x] 10.4 Update the board guidance text to state that history is the durable record and that a lost claim requires a re-read before writing.
 - [x] 10.5 Run the vendored Kaneo test suite, the AionCore team suites, and the renderer suites, and record the results in the change notes.

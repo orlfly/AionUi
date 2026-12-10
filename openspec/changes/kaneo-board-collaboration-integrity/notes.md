@@ -153,11 +153,33 @@ Earlier runs showed tasks appearing on the board without a claim: `claimedBy` st
 
 They are now registered in `packages/mcp/src/tools/register.ts` with tests, and the wake prompt names the claim tool explicitly. The run above is the first one where `claimedBy`, `claimedAt`, and `claimExpiresAt` are all set by the agent itself.
 
+## Team run: per-member wakes (10.3 partial)
+
+The same packaged client carried a local team bound to the Kaneo team (`x-kaneo-team-id` on create), with two members:
+
+- lead: roster agent `biorp5v5psv9gmemwlr6fupl` (role `coding`), conversation `c769cc64`
+- teammate: roster agent `kpwfn85lyfjicbt2s5d291f7` (role `testing`), conversation `d15a45a0`
+
+Each member carried its own Kaneo task MCP server with its own minted roster token. Two board tasks were created, one assigned to each roster agent.
+
+What the run proved:
+
+- the lead member woke on its own task and **claimed it 9.1 s** after the task was created, recorded against its roster agent id;
+- its conversation contains its own task id and **not** the teammate's task id, so the wake mapping is per member and not a broadcast;
+- the team watcher enqueued background work for the teammate slot only for the teammate's assignment (log `team work enqueue committed` carries the slot id).
+
+What it could not prove, and why `10.3` stays open:
+
+- the teammate's turn failed every time with the provider quota (`you (xiaoxf) have reached your session usage limit`), because the members were created with `ollama/kimi-k3:cloud` and the solo runs above had spent that allowance;
+- the team member's model cannot be repointed afterwards: the conversation-scoped config route refuses team conversations (`TEAM_RUNTIME_REQUIRED`, "use the team runtime session") and there is no per-member model route on the team router, so the only fix is to recreate the team.
+
+That last point is a product gap worth its own change: a member whose provider runs out is stuck until the team is recreated. The likely shape is a `PUT /api/teams/{id}/agents/{slot_id}/model` that updates the member conversation and the team session together.
+
 ## Remaining tasks
 
 - `8.7` is closed: run 2 of the two-client packaged smoke measured 2.5-3.0 s on both clients for create, rename, and status, against a 5 s target. The measurement is only meaningful with the query-token relay auth in place; without it the board falls back to 20 s polling and still converges, just slowly.
 - `10.2` is closed with the run above.
-- `10.3` (two-member team) builds on the same wake path and the team watcher shares the snapshot parser and wake prompt fixed under `10.2`; what remains is roster setup for two members and a check that each wakes only its own task.
+- `10.3` is partially validated: per-member wakes and isolation are proven for the lead member, and the teammate's wake was enqueued for its own slot, but its claim needs a funded model. The team member model cannot be changed after creation, so the re-run needs a fresh team with a working model.
 - The renderer registers the watch but does not unregister on conversation deletion; the runtime drops the mapping on the first failed delivery.
 - `vendor/kaneo` does not track a generated `openapi.json` (the exporter writes to `apps/docs`, which is not vendored), so there was no snapshot to regenerate.
 
