@@ -75,6 +75,13 @@ the end with the reason.
 - `cargo test -p aionui-team --lib --offline`: 450 passed, including the delta-planner tests (new version, removal, full-snapshot reset, retry, reassignment cancellation, per-member isolation, reconnect no-replay) and the two virtual-time freshness tests.
 - `cargo test -p aionui-kaneo --lib --offline`: 38 passed, including relay notice dedupe, id-less notification filtering, dedupe-set trimming, and the board row mapping for both payload shapes.
 - `cargo check -p aionui-app --offline`: clean.
+### Release artifacts
+
+- `cargo build --release -p aionui-app --bin aioncore` (8m37s): `aioncore` sha256 `c218544d011972ef…`, copied to the local bundle and `resources/bundled-aioncore/linux-x64/aioncore`. The packaged copy in `out/linux-unpacked` hashes identically.
+- Renderer packaging used the OOM-safe flow: `minify: false`, unminified vite build (`--pack-only`, 8 456 modules), per-chunk `esbuild --minify` (130 chunks), then `--skip-vite` packaging; the config was restored to `minify: !isDevelopment` afterwards.
+- `out/AionUi-2.2.2-linux-amd64.deb` sha256 `707eedc79175684e…` (unsigned, Linux amd64, Hub resources skipped). The packaged chunks are byte-identical to the fresh build and contain `/api/board/kick` and `/api/kaneo/events`, so the new kick and relay code really ships.
+- Packaged boot smoke with an isolated scratch profile under Xvfb: the login page renders at `#/login`, the managed local Kaneo runtime reports running, and signing in as the default admin lands on `#/guid` with the app shell (teams, projects, assistants). The two-client run is still the open part of `8.7`.
+
 - Renderer: `tsc --noEmit` clean; `teamBoardPanel.dom.test.tsx` 6 passed with the unified `boardKick` bridge; `kaneoRelay.test.ts` 6 passed (one shared connection, state broadcast and late-joiner state, degrade/recover, close-on-last-unsubscribe, listener isolation, no-EventSource fallback).
 
 ## Remaining tasks
