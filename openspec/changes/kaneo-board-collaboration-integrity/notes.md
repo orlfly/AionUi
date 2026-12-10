@@ -80,7 +80,7 @@ the end with the reason.
 
 - `cargo build --release -p aionui-app --bin aioncore` (4m30s incremental): `aioncore` sha256 `891ece8d29e01fba63082e1825838fc890468f224b4363e87a0aeed7aaaa5e2c`, copied to the local bundle and `resources/bundled-aioncore/linux-x64/aioncore`. The packaged copy in `out/linux-unpacked` hashes identically.
 - Renderer packaging used the OOM-safe flow: `minify: false`, unminified vite build, per-chunk `esbuild --minify`, then `--skip-vite` packaging; the config was restored to `minify: !isDevelopment` afterwards. `--pack-only` does not refresh `out/linux-unpacked`, so the minified assets only reach the asar through a `--skip-vite` run.
-- `out/AionUi-2.2.2-linux-amd64.deb` sha256 `965872c87c7b16d225c08ac1bfe89f234661654836a396a698afdb9475f8f2fa` (unsigned, Linux amd64, Hub resources skipped), built with the 3 s relay, the 600/min proxy budget, query-token relay auth, the board-snapshot fix, the wake-prompt fix, and the `/user/me` route in the staged Kaneo runtime (`scripts/prepareKaneoRuntime.js` rebuilds `resources/kaneo-runtime` from `vendor/kaneo`, so that route ships with the app). Earlier artifacts (`a61e10b7…`, `fc6038b0…`, `707eedc7…`) predate those fixes.
+- `out/AionUi-2.2.2-linux-amd64.deb` sha256 `27189db167eb3970af976e499b0ad69e2f378be4b1e574bbcc960e1002239c0f` (unsigned, Linux amd64, Hub resources skipped), built with the 3 s relay, the 600/min proxy budget, query-token relay auth, the board-snapshot fix, the wake-prompt fix, the `/user/me` route, and the newly added `claim_task` / `claim_next_task` / `renew_task_claim` MCP tools. `scripts/prepareKaneoRuntime.js` rebuilds `resources/kaneo-runtime` from `vendor/kaneo`, so the API route and the MCP tools both ship with the app. Earlier artifacts (`965872c8…`, `a61e10b7…`, `fc6038b0…`, `707eedc7…`) predate one or more of those fixes.
 - Packaged boot smoke with an isolated scratch profile under Xvfb: the login page renders at `#/login`, the managed local Kaneo runtime reports running, and signing in as the default admin lands on `#/guid` with the app shell (teams, projects, assistants).
 
 - Renderer: `tsc --noEmit` clean; `teamBoardPanel.dom.test.tsx` 6 passed with the unified `boardKick` bridge; `kaneoRelay.dom.test.ts` 7 passed (one shared connection, state broadcast and late-joiner state, degrade/recover, close-on-last-unsubscribe, listener isolation, no-EventSource fallback, token-carrying URL).
@@ -131,11 +131,33 @@ What the model experiments established, in order:
 
 So no funded model was reachable here. The harness now pins the model through the live config option and fails loudly when it does not stick, which is what turned a silent fallback into an explicit error.
 
+## Solo end-to-end run: assign → wake → claim → submit (10.2 closed)
+
+With the network back and a model the agent could actually select (`ollama/kimi-k3:cloud`), `scripts/smoke-board-solo-wake.mjs` ran the whole chain against the packaged app and exited 0:
+
+- the board task was created and assigned to the roster agent by a human identity;
+- the wake reached the agent conversation after 10.0 s (the 10 s watcher poll is the fallback path; no renderer was on that board, so no relay kick shortened it);
+- the agent **claimed** the task at 14.1 s: `claimedBy` is the roster agent id, the lease runs 30 minutes, and the status moved `to-do` → `in-progress`;
+- the agent then moved it to `in-review` and set `requiredRole` to `code-review`, so the next stage is routed to the reviewer role.
+The activity record is fully attributable and shows the three steps with the agent identity:
+
+```text
+created        | (human, web)                       | {"assigneeAgentId":"biorp5v5psv9gmemwlr6fupl"}
+claimed        | agent=biorp5v5psv9gmemwlr6fupl, role=coding | {"kind":"implementation","oldStatus":"to-do","newStatus":"in-progress"}
+status_changed | agent=biorp5v5psv9gmemwlr6fupl, role=coding | {"oldStatus":"in-progress","newStatus":"in-review"}
+```
+
+### The gap this run exposed: the MCP had no claim tool
+
+Earlier runs showed tasks appearing on the board without a claim: `claimedBy` stayed null while the status moved. The transcript explained why: the agent reported "no dedicated claim tool exists" and improvised with `update_task_status`. The Kaneo MCP package registered forty-odd tools and none of them was `claim_task`, `claim_next_task`, or `renew_task_claim`, even though the API has `POST /task/claim/{id}`, `/task/claim-next`, and `/task/claim/{id}/renew`. Without them an agent could not take a lease, the board could not show who owned the work, and stall detection had nothing to read.
+
+They are now registered in `packages/mcp/src/tools/register.ts` with tests, and the wake prompt names the claim tool explicitly. The run above is the first one where `claimedBy`, `claimedAt`, and `claimExpiresAt` are all set by the agent itself.
+
 ## Remaining tasks
 
 - `8.7` is closed: run 2 of the two-client packaged smoke measured 2.5-3.0 s on both clients for create, rename, and status, against a 5 s target. The measurement is only meaningful with the query-token relay auth in place; without it the board falls back to 20 s polling and still converges, just slowly.
-- `10.2` is open on the last leg only: wake delivery, the roster token, the MCP tools, and agent identity all work against a live board, but the model turn that would call `claim_task` failed on the provider's free quota. Re-running needs a funded model, not a code change.
-- `10.3` (two-member team) builds on the same wake path and the team watcher shares the snapshot parser that was fixed here, so it has the same remaining blocker plus roster setup.
+- `10.2` is closed with the run above.
+- `10.3` (two-member team) builds on the same wake path and the team watcher shares the snapshot parser and wake prompt fixed under `10.2`; what remains is roster setup for two members and a check that each wakes only its own task.
 - The renderer registers the watch but does not unregister on conversation deletion; the runtime drops the mapping on the first failed delivery.
 - `vendor/kaneo` does not track a generated `openapi.json` (the exporter writes to `apps/docs`, which is not vendored), so there was no snapshot to regenerate.
 

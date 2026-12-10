@@ -273,6 +273,62 @@ export function registerTools(
   );
 
   registerTool(
+    "claim_task",
+    {
+      description:
+        "Claim an assigned to-do task for yourself. This is the atomic claim: it records you as the claimer, sets a thirty-minute lease, and moves the task to in-progress. Prefer it over update_task_status, because only a claim makes the board show who owns the work and only a claim is what stall detection reads. A blocked task, or one another agent already claimed, is refused.",
+      inputSchema: z.object({ taskId: nonEmptyString }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(`/api/task/claim/${encodeURIComponent(args.taskId)}`, {
+          method: "POST",
+        }),
+      ),
+  );
+
+  registerTool(
+    "claim_next_task",
+    {
+      description:
+        "Claim the next available to-do task instead of a specific one. Use it when you have finished your assignment and want more work; omit projectId to search every project you can see, and pass requiredRole to restrict it to work routed to a role.",
+      inputSchema: z.object({
+        projectId: nonEmptyString.optional(),
+        requiredRole: nonEmptyString.optional(),
+      }),
+    },
+    async (args) =>
+      run(() =>
+        client.json("/api/task/claim-next", {
+          method: "POST",
+          body: JSON.stringify({
+            ...(args.projectId !== undefined
+              ? { projectId: args.projectId }
+              : {}),
+            ...(args.requiredRole !== undefined
+              ? { requiredRole: args.requiredRole }
+              : {}),
+          }),
+        }),
+      ),
+  );
+
+  registerTool(
+    "renew_task_claim",
+    {
+      description:
+        "Extend the lease on a task you hold. Claims last thirty minutes and every successful write renews them, so renew only when a read or a long command keeps you from writing.",
+      inputSchema: z.object({ taskId: nonEmptyString }),
+    },
+    async (args) =>
+      run(() =>
+        client.json(`/api/task/claim/${encodeURIComponent(args.taskId)}/renew`, {
+          method: "POST",
+        }),
+      ),
+  );
+
+  registerTool(
     "get_task_by_ticket_id",
     {
       description:

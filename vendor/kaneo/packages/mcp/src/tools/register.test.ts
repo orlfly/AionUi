@@ -724,4 +724,60 @@ describe("registerTools", () => {
       }),
     ]);
   });
+
+  it("registers the claim tools that record ownership", () => {
+    const { server } = createServerMock();
+    const client = { json: vi.fn() };
+
+    registerTools(server as never, { client: client as never });
+
+    for (const name of ["claim_task", "claim_next_task", "renew_task_claim"]) {
+      expect(server.registerTool).toHaveBeenCalledWith(
+        name,
+        expect.any(Object),
+        expect.any(Function),
+      );
+    }
+  });
+
+  it("claims a task through the atomic claim endpoint", async () => {
+    const { server, tools } = createServerMock();
+    const client = {
+      json: vi.fn().mockResolvedValue({
+        taskId: "task-1",
+        status: "in-progress",
+        claimed: true,
+      }),
+    };
+    registerTools(server as never, { client: client as never });
+
+    const result = await tools.get("claim_task")?.handler({ taskId: "task-1" });
+
+    // The claim is what the board shows as ownership and what stall detection
+    // reads, so it must go through the claim endpoint and not a status write.
+    expect(client.json).toHaveBeenCalledWith("/api/task/claim/task-1", {
+      method: "POST",
+    });
+    expect(result?.isError).toBe(false);
+  });
+
+  it("renews a held claim and passes claim-next filters", async () => {
+    const { server, tools } = createServerMock();
+    const client = { json: vi.fn().mockResolvedValue({ ok: true }) };
+    registerTools(server as never, { client: client as never });
+
+    await tools.get("renew_task_claim")?.handler({ taskId: "task-2" });
+    expect(client.json).toHaveBeenCalledWith("/api/task/claim/task-2/renew", {
+      method: "POST",
+    });
+
+    await tools.get("claim_next_task")?.handler({
+      projectId: "project-1",
+      requiredRole: "coding",
+    });
+    expect(client.json).toHaveBeenCalledWith("/api/task/claim-next", {
+      method: "POST",
+      body: JSON.stringify({ projectId: "project-1", requiredRole: "coding" }),
+    });
+  });
 });
