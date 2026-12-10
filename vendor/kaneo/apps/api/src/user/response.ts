@@ -18,3 +18,17 @@ export const avatarDeletedSchema = z
     }),
   })
   .openapi("UserAvatarDeleted");
+
+/**
+ * `GET /user/me`. `id` is the roster agent id when the caller presented an agent
+ * token, and the user id when the caller is a signed-in person; `role` is the
+ * agent role for agent tokens and null for people.
+ */
+export const currentUserSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    email: z.string(),
+    role: z.string().nullable(),
+  })
+  .openapi("CurrentUser");
