@@ -120,7 +120,16 @@ An agent runtime did turn out to be reachable in this environment (the built-in 
 
 Measured after those fixes, with a packaged client watching a live board: the wake message reached the conversation **3.0 s** after the task was created, and the agent then reached the Kaneo MCP tools through its minted roster token (verified by the tool calls in the transcript and by `GET /user/me` returning `{id: <roster agent>, role: coding}`).
 
-The claim itself stayed unproven here for one reason: the model provider behind the ACP agent ran out of free quota (`provider.quota`, "Free usage limit reached"), so every turn after the wake failed before the agent could call the claim tool. A plain conversation with an explicit model override still completed turns, so the failure is the provider budget, not the wake path. `10.2` therefore stays open, with the remaining gap narrowed to the model turn itself.
+The claim itself stayed unproven here for one reason: no funded model was reachable through the agent, so every turn after the wake failed before the agent could call the claim tool. `10.2` therefore stays open, with the remaining gap narrowed to the model turn itself.
+
+What the model experiments established, in order:
+
+- The default (`opencode/flint-v1.1-free`) answers every turn with `provider.quota` once its free allowance is spent.
+- `minimax-cn-coding-plan/MiniMax-M4` is not in the catalog the agent advertises at session start, so the runtime dropped it (`value_not_selectable`) and silently ran the free default instead. The same id *is* accepted later through the live config-option route.
+- `ollama/kimi-k3:cloud` is likewise rejected at startup and accepted on a live session.
+- `gitlab/duo-chat-*` models are accepted, and with `GITLAB_TOKEN` in the app environment they reach the gateway, which answered `429 Too Many Requests` for every attempt.
+
+So no funded model was reachable here. The harness now pins the model through the live config option and fails loudly when it does not stick, which is what turned a silent fallback into an explicit error.
 
 ## Remaining tasks
 
@@ -135,3 +144,4 @@ The claim itself stayed unproven here for one reason: the model provider behind 
 - `updateTask` (generic `PUT /task/{id}`) records field changes but still allows a human to change status without the delivery gate; that is intended, and the record marks it as a human action.
 - The OpenAPI snapshot lives outside the vendored tree, so it was not regenerated here.
 - The relay degrades to polling whenever no token is available (first run before sign-in), which is deliberate: the board keeps working, it is only slower until the session exists.
+- A model pinned on a new conversation can be silently dropped at session start. `AcpSession::resolve_pending_startup_config_seeds` compares the requested value against the catalog the agent advertises in `session/new`, and when it is missing it clears the preference and only logs `reconcile_session: startup config seed not applied` (`value_not_selectable`). The narrower catalog is real: `ollama/kimi-k3:cloud` and `minimax-cn-coding-plan/MiniMax-M4` are rejected at startup yet accepted by `PUT /api/conversations/{id}/config-options/model` once the session is live, so the conversation then runs the provider default and the user's choice is lost without a visible notice. Changing the seed resolution to keep the value pending and retry on the next catalog refresh needs a model-compatible environment to validate, so it is recorded here rather than changed blind. `scripts/smoke-board-solo-wake.mjs` works around it by pinning the model through the live config option and failing loudly if it does not stick.

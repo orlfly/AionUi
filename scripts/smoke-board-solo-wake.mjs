@@ -169,6 +169,24 @@ async function main() {
     }),
   });
 
+  // A model pinned at creation can be dropped at session start: the agent's
+  // first catalog snapshot may not list it yet, and the runtime then clears the
+  // preference (warn only) and runs the provider default. Setting it on the live
+  // conversation is authoritative, so pin it again and check it stuck.
+  if (model) {
+    // The config option only exists once the conversation has a live session.
+    await core(`/api/conversations/${conversation.id}/runtime/ensure`, { method: 'POST' });
+    const applied = await core(`/api/conversations/${conversation.id}/config-options/model`, {
+      method: 'PUT',
+      body: JSON.stringify({ value: model }),
+    });
+    const option = (applied?.config_options ?? []).find((entry) => entry.id === 'model');
+    if (option?.current_value !== model) {
+      throw new Error(`model ${model} did not stick (current: ${option?.current_value})`);
+    }
+    console.log(`model ${model} pinned on the conversation`);
+  }
+
   await core('/api/board/watch', {
     method: 'POST',
     body: JSON.stringify({ projectId, agentId, conversationId: conversation.id }),
