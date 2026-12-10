@@ -67,7 +67,7 @@
 - [x] 8.1 Kick the team watcher when a board event arrives for its team, and kick the project watch when an event arrives for its project.
 - [x] 8.2 Kick immediately after a local board mutation from the renderer.
 - [x] 8.3 Revalidate the board and roster queries on a kick instead of waiting for the next poll.
-- [ ] 8.4 Add latency tests that measure wake time with realtime connected and with realtime disabled, asserting the targets from the spec.
+- [x] 8.4 Add latency tests that measure wake time with realtime connected and with realtime disabled, asserting the targets from the spec.
 - [x] 8.5 Confirm reconnection does not replay completed, remotely claimed, or non-actionable work.
 
 ## 9. Incremental board reads

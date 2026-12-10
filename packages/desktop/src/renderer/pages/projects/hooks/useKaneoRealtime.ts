@@ -5,7 +5,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { getBaseUrl } from '@/common/adapter/httpBridge';
+import { kaneoRelayState, subscribeKaneoRelay } from '@renderer/services/kaneo/kaneoRelay';
 
 export type KaneoRealtimeState = {
   connected: boolean;
@@ -18,52 +18,39 @@ export type KaneoRealtimeState = {
  * The relay is polling-backed today: it emits `degraded` when upstream realtime
  * is unavailable and periodic `snapshot` events afterwards. Callers keep their
  * SWR refresh intervals as the fallback, so a dropped stream only costs latency.
+ *
+ * Every caller shares one relay connection (`subscribeKaneoRelay`), so mounting
+ * a board and its roster does not double the polling behind the stream.
  */
 export const useKaneoRealtime = (enabled: boolean, onEvent?: () => void): KaneoRealtimeState => {
-  const [connected, setConnected] = useState(false);
-  const [degraded, setDegraded] = useState(false);
+  const [relay, setRelay] = useState<KaneoRealtimeState>(() => kaneoRelayState());
+  const lastHandledRef = useRef(0);
   const handlerRef = useRef(onEvent);
   handlerRef.current = onEvent;
 
   useEffect(() => {
-    if (!enabled || typeof EventSource === 'undefined') return;
-    const source = new EventSource(`${getBaseUrl()}/api/kaneo/events`, { withCredentials: true });
-    let lastHandled = 0;
-
-    const notify = () => {
+    if (!enabled) return;
+    const unsubscribe = subscribeKaneoRelay(() => {
       const now = Date.now();
-      if (now - lastHandled < 2_000) return;
-      lastHandled = now;
+      // Throttle per consumer: one surface refreshing must not swallow another
+      // surface's refresh.
+      if (now - lastHandledRef.current < 2_000) return;
+      lastHandledRef.current = now;
       handlerRef.current?.();
-    };
-
-    const handleOpen = () => setConnected(true);
-    const handleError = () => {
-      setConnected(false);
-      setDegraded(true);
-    };
-    const handleDegraded = () => {
-      setDegraded(true);
-      notify();
-    };
-    const handleSnapshot = () => {
-      setDegraded(false);
-      notify();
-    };
-
-    source.addEventListener('open', handleOpen);
-    source.addEventListener('error', handleError);
-    source.addEventListener('degraded', handleDegraded);
-    source.addEventListener('snapshot', handleSnapshot);
-
-    return () => {
-      source.removeEventListener('open', handleOpen);
-      source.removeEventListener('error', handleError);
-      source.removeEventListener('degraded', handleDegraded);
-      source.removeEventListener('snapshot', handleSnapshot);
-      source.close();
-    };
+    });
+    return unsubscribe;
   }, [enabled]);
 
-  return { connected, degraded };
+  useEffect(() => {
+    if (!enabled) {
+      setRelay({ connected: false, degraded: false });
+      return;
+    }
+    // The shared relay keeps the latest state, so a component that mounts after
+    // the stream opened still renders the real status.
+    setRelay(kaneoRelayState());
+    return subscribeKaneoRelay((_event, state) => setRelay(state));
+  }, [enabled]);
+
+  return relay;
 };
