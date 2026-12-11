@@ -52,6 +52,6 @@
 - [x] 7.1 `cargo test -p aionui-team --lib --offline` and `cargo test -p aionui-conversation --lib --offline` stay green.
 - [x] 7.2 Kaneo gate tests for comments, same-status writes, health, and handoff run against a disposable Postgres.
 - [x] 7.3 Renderer tests for the health strip, paused members, and the handoff badge.
-- [ ] 7.4 Re-run `scripts/smoke-team-board-e2e.mjs` and confirm the claim happens without any `team_read_messages` or `team_members` call.
-- [ ] 7.5 Re-run `scripts/smoke-board-cross-client.mjs` and confirm health and handoff agree between two clients.
-- [ ] 7.6 Record before/after numbers (claim latency, tool calls before claim, no-op row count) in the change notes.
+- [x] 7.4 Re-run `scripts/smoke-team-board-e2e.mjs` and confirm the claim happens without any `team_read_messages` or `team_members` call.
+- [x] 7.5 Re-run `scripts/smoke-board-cross-client.mjs` and confirm health and handoff agree between two clients.
+- [x] 7.6 Record before/after numbers (claim latency, tool calls before claim, no-op row count) in the change notes.

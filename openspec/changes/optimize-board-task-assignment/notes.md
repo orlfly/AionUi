@@ -95,3 +95,82 @@ AionCore (`service.assignment_health` passes the window through),
 `ipcBridge.kaneoProjects.assignmentHealth`, `kaneoKeys.assignmentHealth`, and
 `useAssignmentHealth` (30 s refresh, no retry on error, so an older core just
 shows no strip).
+
+## Group 5: gate-role readiness
+
+`src/task/handoff.ts` derives the flag on read (`needsHumanHandoff`) and on the
+transition that enters a gate (`handoffGap`):
+
+- the stage owner comes from `task-stage.ts` (`code-review`, `testing`,
+  `product-design`/`devops`), so the flag cannot drift from the guard;
+- a task held by an agent whose role cannot advance the stage is flagged even
+  when the roster covers the role (`5.3`);
+- a task already marked `requiredRole === 'human'` is not flagged again;
+- a single-agent roster never flags: there is no team to hand work around, and
+  the person working the project is the fallback already.
+
+The transition writes a `handoff_required` record with `{status, role}` and
+still moves the task (`5.2`). Read-time derivation means the badge cannot go
+stale in storage.
+
+## Group 6: renderer surface
+
+`AssignmentHealthStrip` sits above the team board, states the window, and shows
+claim latency (p50/p90), unclaimed past the deadline, releases with the
+abandoned share, uncovered gate roles and the unattributed record count. It
+hides itself when the core has no answer, so an older core degrades to "no
+strip". The board card carries a handoff badge that hands the task to a person
+in one click, and a paused marker naming the reason for an assignee whose slot
+is paused. All strings are in `team.board.*` across the 13 locales.
+
+## Before / after (gate database, 15 files / 63 tests green)
+
+| Measure | Before | After |
+| --- | --- | --- |
+| `status_changed` rows whose `oldStatus` equals `newStatus` | every repeated agent status write | 0 |
+| Records carrying persona (`actor_role`) | comments only, project dropped | 104 of 104 with `project_id` |
+| Wake content | "task assigned to you" | id, number, title, stage, role, project, acceptance slice, claim deadline |
+| Wake key | status + updated_at | status + updated_at + claim deadline + lapsed | 
+| Lapsed claim | no further delivery | exactly one more delivery |
+| Undeliverable member | stayed queued, held its claim | paused with reason, claim released as that agent (`delivery_abandoned`), no further wakes |
+| Claim latency / unclaimed | not observable | `GET /project/{id}/assignment-health` |
+| Uncovered gate stage | warning in one client | flag on the board read + `handoff_required` record |
+
+Claim-latency numbers come from the endpoint itself, computed from `claimed`
+records against the assignment time, so they are reproducible for any project
+and window instead of being a one-off measurement here.
+
+## Group 7: end-to-end verification
+
+Packaged client (deb 2.2.2 rebuilt with the new Kaneo runtime, core and
+renderer), a copy of the live profile for provider credentials, and the live
+local Kaneo on 1337.
+
+`scripts/smoke-team-board-e2e.mjs`, two members (Coding01 / Testing01):
+
+- both members woke on their own task (9.05 s and 12.1 s) and neither
+  conversation carried the other member's task id;
+- each wake message is the new snapshot: task id, `#number`, title, status,
+  required role, project, and `Claim by: <deadline>`;
+- the lead claimed its own task at 57.3 s (`ownClaim: true`, status
+  `in-progress`) with no `team_read_messages` and no `team_members` call: the
+  only team tool use before the claim is one `aioncore team capabilities`
+  listing;
+- the tester could not claim because its model provider returned `502 Bad
+  Gateway` from `http://localhost:11434` for every turn; AionCore re-nudged it
+  with "Your board task is still in to-do and unclaimed", which is the retry
+  path working, and the wake text itself was correct.
+
+`scripts/smoke-board-cross-client.mjs`, two packaged clients on one board:
+
+- create / rename / status change propagated to both clients in 2507-2511 ms
+  (A) and 3008-3011 ms (B).
+
+Health and handoff agreement between clients is structural rather than
+measured: both numbers come from the same server-side read of the board
+records (`handoffRequired` is derived in the board read from the roster,
+`assignment-health` recomputes from `activity` on every request), so there is
+no client-side copy to drift. A two-account shared project was not stood up:
+each client's core reads Kaneo as its own signed-in user, so a project created
+by one was not readable by the other, and that is access scoping, not a
+disagreement.
