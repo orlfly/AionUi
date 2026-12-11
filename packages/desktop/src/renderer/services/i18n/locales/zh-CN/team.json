@@ -56,7 +56,9 @@
         "notFound": "没有 Kaneo 账户使用该邮箱地址。",
         "self": "不能邀请自己的邮箱地址。",
         "duplicate": "该用户已有助手加入此团队，或已有待处理邀请。"
-      }
+      },
+      "setLeader": "设为团队负责人",
+      "leaderNeedsRuntime": "请先启动团队运行时，再选择由哪位助手担任负责人。"
     }
   },
   "sider": {
@@ -87,7 +89,9 @@
     "hint": "开始团队聊天前，请从剩余助手中选择一位负责人。",
     "placeholder": "选择负责人",
     "confirm": "设为负责人",
-    "selected": "团队负责人已更新"
+    "selected": "团队负责人已更新",
+    "change": "更换团队负责人",
+    "restartHint": "更换负责人会停止当前团队会话，下一条消息将用新的负责人重新启动。"
   },
   "renameSyncFailed": "助手已在本地重命名，但无法同步到 Kaneo。",
   "newAgent": "新助手",

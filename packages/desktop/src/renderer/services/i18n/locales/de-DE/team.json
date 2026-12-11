@@ -56,7 +56,9 @@
         "notFound": "Kein Kaneo-Konto verwendet diese E-Mail-Adresse.",
         "self": "Sie können Ihre eigene E-Mail-Adresse nicht einladen.",
         "duplicate": "Dieser Benutzer hat hier bereits einen Assistenten oder eine ausstehende Einladung."
-      }
+      },
+      "setLeader": "Zum Teamleiter machen",
+      "leaderNeedsRuntime": "Starten Sie die Team-Laufzeit, um zu wählen, welcher Assistent das Team leitet."
     }
   },
   "sider": {
@@ -87,7 +89,9 @@
     "hint": "Wählen Sie vor dem Start des Team-Chats einen der verbleibenden Assistenten als Leiter.",
     "placeholder": "Leiter auswählen",
     "confirm": "Als Leiter festlegen",
-    "selected": "Teamleiter aktualisiert"
+    "selected": "Teamleiter aktualisiert",
+    "change": "Teamleiter wechseln",
+    "restartHint": "Ein Wechsel des Teamleiters beendet die Team-Sitzung; sie startet mit dem neuen Leiter bei der nächsten Nachricht neu."
   },
   "renameSyncFailed": "Der Assistent wurde lokal umbenannt, aber der Name konnte nicht in Kaneo aktualisiert werden.",
   "newAgent": "Neuer Agent",

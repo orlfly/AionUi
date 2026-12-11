@@ -56,7 +56,9 @@
         "notFound": "Aucun compte Kaneo n'utilise cette adresse e-mail.",
         "self": "Vous ne pouvez pas inviter votre propre adresse e-mail.",
         "duplicate": "Cet utilisateur a déjà un assistant ici ou une invitation en attente."
-      }
+      },
+      "setLeader": "Définir comme chef d'équipe",
+      "leaderNeedsRuntime": "Démarrez l'environnement d'exécution de l'équipe pour choisir quel assistant la dirige."
     }
   },
   "sider": {
@@ -87,7 +89,9 @@
     "hint": "Sélectionnez l'un des assistants restants avant de démarrer le chat d'équipe.",
     "placeholder": "Choisir un chef",
     "confirm": "Définir le chef",
-    "selected": "Chef d'équipe mis à jour"
+    "selected": "Chef d'équipe mis à jour",
+    "change": "Changer le chef d'équipe",
+    "restartHint": "Changer de chef d'équipe arrête la session de l'équipe ; elle redémarre avec le nouveau chef au message suivant."
   },
   "renameSyncFailed": "L'assistant a été renommé localement, mais le nom n'a pas pu être mis à jour dans Kaneo.",
   "newAgent": "Nouvel agent",

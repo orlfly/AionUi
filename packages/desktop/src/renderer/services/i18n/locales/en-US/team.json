@@ -56,7 +56,9 @@
         "notFound": "No Kaneo account uses that email address.",
         "self": "You cannot invite your own email address.",
         "duplicate": "This user already has an assistant here or a pending invitation."
-      }
+      },
+      "setLeader": "Set as team leader",
+      "leaderNeedsRuntime": "Start the team runtime to choose which of your assistants leads it."
     }
   },
   "sider": {
@@ -87,7 +89,9 @@
     "hint": "Select one of the remaining assistants before starting team chat.",
     "placeholder": "Choose a leader",
     "confirm": "Set leader",
-    "selected": "Team leader updated"
+    "selected": "Team leader updated",
+    "change": "Change team leader",
+    "restartHint": "Switching the leader stops the team session; it restarts with the new leader on the next message."
   },
   "renameSyncFailed": "Assistant renamed locally, but the team name could not be updated in Kaneo.",
   "newAgent": "New Assistant",

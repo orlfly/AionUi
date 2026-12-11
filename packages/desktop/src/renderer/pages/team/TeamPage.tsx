@@ -27,6 +27,8 @@ import TeamTabs from './components/TeamTabs';
 import TeamChatView from './components/TeamChatView';
 import TeamAgentIdentity from './components/TeamAgentIdentity';
 import TeamViewToggle from './components/TeamViewToggle';
+import TeamLeaderModal from './components/TeamLeaderModal';
+import { switchTeamLeader } from './utils/switchTeamLeader';
 import TeamActivityView from './activity/TeamActivityView';
 import TeamWarmupOverlay from './components/TeamWarmupOverlay';
 import { useTeamViewMode } from './hooks/useTeamViewMode';
@@ -554,6 +556,10 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
   // 视图模式（并行/单聊），按团队记忆。单聊 = 全屏当前选中成员。
   const [viewMode, setViewMode] = useTeamViewMode(team.id);
   const isSingleView = viewMode === 'single';
+  // An existing team had no way to change its leader: the leaderless screen only
+  // appears when there is none. The header carries the entry for the rest.
+  const teamLeader = team.assistants.find((assistant) => assistant.role === 'leader');
+  const [leaderModalVisible, setLeaderModalVisible] = useState(false);
 
   const activeAssistant = assistants.find((assistant) => assistant.slot_id === activeSlotId);
   const leadAssistant = assistants.find((assistant) => assistant.role === 'leader');
@@ -818,7 +824,18 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
           isTemporaryWorkspace={isTeamWorkspaceTemporary}
           workspacePreferenceKey={team.id}
           onRenameTitle={onRenameTeam}
-          headerExtra={assistants.length > 0 ? <TeamViewToggle value={viewMode} onChange={setViewMode} /> : undefined}
+          headerExtra={
+            assistants.length > 0 ? (
+              <div className='flex items-center gap-8px'>
+                {teamLeader ? (
+                  <Button size='mini' onClick={() => setLeaderModalVisible(true)}>
+                    {t('team.leaderless.change', { defaultValue: 'Change team leader' })}
+                  </Button>
+                ) : null}
+                <TeamViewToggle value={viewMode} onChange={setViewMode} />
+              </div>
+            ) : undefined
+          }
           headerLeading={
             <span className='inline-flex w-16px h-16px items-center justify-center shrink-0 leading-none text-t-primary'>
               <Peoples theme='outline' size='16' fill='currentColor' style={{ lineHeight: 0 }} />
@@ -826,6 +843,12 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
           }
         >
           <TeamRosterStrip team={team} onChanged={onTeamChanged} />
+          <TeamLeaderModal
+            team={team}
+            visible={leaderModalVisible}
+            onCancel={() => setLeaderModalVisible(false)}
+            onChanged={onTeamChanged}
+          />
           <div className='relative flex h-full'>
             <TeamWarmupOverlay
               phase={warmupPhase}
@@ -982,17 +1005,15 @@ const TeamPage: React.FC<Props> = ({ team }) => {
     if (!selectedLeaderSlot) return;
     setLeaderSaving(true);
     try {
-      await ipcBridge.team.setLeader.invoke({ team_id: team.id, slot_id: selectedLeaderSlot });
+      await switchTeamLeader(team.id, selectedLeaderSlot);
       await mutateTeam();
-      await globalMutate(`teams/${user?.id ?? 'system_default_user'}`);
-      await globalMutate(`team/${team.id}`);
       Message.success(t('team.leaderless.selected'));
     } catch (error) {
       Message.error(error instanceof Error ? error.message : String(error));
     } finally {
       setLeaderSaving(false);
     }
-  }, [globalMutate, mutateTeam, selectedLeaderSlot, t, team.id, user?.id]);
+  }, [mutateTeam, selectedLeaderSlot, t, team.id]);
 
   const handleRemoveAssistantWithConfirm = useCallback(
     (slot_id: string) => {

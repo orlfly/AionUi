@@ -56,7 +56,9 @@
         "notFound": "沒有 Kaneo 帳號使用此電子郵件地址。",
         "self": "無法邀請自己的電子郵件地址。",
         "duplicate": "此使用者已有助理加入此團隊，或有待處理的邀請。"
-      }
+      },
+      "setLeader": "設為團隊負責人",
+      "leaderNeedsRuntime": "請先啟動團隊執行環境，再選擇由哪位助手擔任負責人。"
     }
   },
   "sider": {
@@ -87,7 +89,9 @@
     "hint": "開始團隊聊天前，請從剩餘助理中選擇一位負責人。",
     "placeholder": "選擇負責人",
     "confirm": "設為負責人",
-    "selected": "團隊負責人已更新"
+    "selected": "團隊負責人已更新",
+    "change": "更換團隊負責人",
+    "restartHint": "更換負責人會停止目前團隊會話，下一則訊息會以新的負責人重新啟動。"
   },
   "renameSyncFailed": "助理已在本地重新命名，但無法同步至 Kaneo。",
   "newAgent": "新助手",

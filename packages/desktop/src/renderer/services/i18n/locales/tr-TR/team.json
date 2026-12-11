@@ -56,7 +56,9 @@
         "notFound": "Bu e-posta adresini kullanan bir Kaneo hesabı yok.",
         "self": "Kendi e-posta adresinizi davet edemezsiniz.",
         "duplicate": "Bu kullanıcının zaten burada bir asistanı veya bekleyen bir daveti var."
-      }
+      },
+      "setLeader": "Ekip lideri yap",
+      "leaderNeedsRuntime": "Hangi asistanın lider olacağını seçmek için önce ekip çalışma ortamını başlatın."
     }
   },
   "sider": {
@@ -87,7 +89,9 @@
     "hint": "Ekip sohbetini başlatmadan önce kalan asistanlardan birini lider olarak seçin.",
     "placeholder": "Lider seç",
     "confirm": "Lider olarak ayarla",
-    "selected": "Ekip lideri güncellendi"
+    "selected": "Ekip lideri güncellendi",
+    "change": "Ekip liderini değiştir",
+    "restartHint": "Lideri değiştirmek ekip oturumunu durdurur; yeni liderle bir sonraki mesajda yeniden başlar."
   },
   "renameSyncFailed": "Asistan yerel olarak yeniden adlandırıldı, ancak ad Kaneo'da güncellenemedi.",
   "newAgent": "Yeni Asistan",

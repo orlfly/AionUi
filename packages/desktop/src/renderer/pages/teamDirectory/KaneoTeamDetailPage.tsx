@@ -10,11 +10,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { KaneoTeamAgent } from '@/common/types/kaneoProjects';
+import type { TTeam } from '@/common/types/team/teamTypes';
 import { useTeamList } from '@renderer/pages/team/hooks/useTeamList';
 import { useTeamAssistantOptions } from '@renderer/pages/team/hooks/useTeamAssistantOptions';
 import { useTeamRosterSync } from '@renderer/pages/team/hooks/useTeamRosterSync';
 import TeamCreateModal from '@renderer/pages/team/components/TeamCreateModal';
 import { deleteTeamWithProjects } from '@renderer/pages/team/utils/deleteTeamWithProjects';
+import { switchTeamLeader } from '@renderer/pages/team/utils/switchTeamLeader';
 import { kaneoProjectApi, kaneoErrorMessage } from '@renderer/services/kaneoProject/api';
 import { useKaneoTeamAgents, useKaneoTeamInvitations, useKaneoTeams } from './hooks/useKaneoTeams';
 
@@ -60,6 +62,41 @@ const KaneoTeamDetailPage: React.FC = () => {
   const localNameFor = (agent: KaneoTeamAgent): string => {
     if (!agent.isMine || !agent.localAssistantId) return agent.name;
     return assistants.find((assistant) => assistant.id === agent.localAssistantId)?.name ?? agent.name;
+  };
+
+  // The leader is a slot of this client's runtime, so only an owned member that
+  // the runtime materialized can take the role. Remote members run on their
+  // owner's machine and have no slot here.
+  const slotForAgent = (agent: KaneoTeamAgent): TTeam['assistants'][number] | undefined =>
+    localTeam?.assistants.find(
+      (slot) =>
+        slot.kaneo_agent_id === agent.id ||
+        Boolean(agent.localAssistantId && slot.assistant_id === agent.localAssistantId)
+    );
+  const leaderSlotId = localTeam?.assistants.find((slot) => slot.role === 'leader')?.slot_id;
+
+  const handleSetLeader = (agent: KaneoTeamAgent) => {
+    const slot = slotForAgent(agent);
+    if (!team || !slot) return;
+    Modal.confirm({
+      title: t('team.directory.detail.setLeader', { defaultValue: 'Set as team leader' }),
+      content: t('team.leaderless.restartHint', {
+        defaultValue:
+          'Switching the leader stops the team session; it restarts with the new leader on the next message.',
+      }),
+      onOk: async () => {
+        setBusy(true);
+        try {
+          await switchTeamLeader(team.id, slot.slot_id);
+          await refresh();
+          Message.success(t('team.leaderless.selected'));
+        } catch (error) {
+          Message.error(kaneoErrorMessage(error));
+        } finally {
+          setBusy(false);
+        }
+      },
+    });
   };
 
   useEffect(() => {
@@ -247,11 +284,16 @@ const KaneoTeamDetailPage: React.FC = () => {
                   <div className='mt-2px text-12px text-t-tertiary'>{agent.ownerName}</div>
                 </div>
                 <div className='flex shrink-0 items-center gap-8px'>
-                  {agent.isMine && agent.localAssistantId === localTeam?.leader_assistant_id ? (
+                  {slotForAgent(agent)?.slot_id === leaderSlotId ? (
                     <Tag color='gold'>{t('team.create.teamLeader', { defaultValue: 'Team Leader' })}</Tag>
                   ) : null}
                   {agent.isMine ? (
                     <Tag color='green'>{t('team.directory.detail.mine', { defaultValue: 'Mine' })}</Tag>
+                  ) : null}
+                  {slotForAgent(agent) && slotForAgent(agent)?.slot_id !== leaderSlotId ? (
+                    <Button size='mini' loading={busy} onClick={() => handleSetLeader(agent)}>
+                      {t('team.directory.detail.setLeader', { defaultValue: 'Set as team leader' })}
+                    </Button>
                   ) : null}
                   {isOwner ? (
                     <Button size='mini' status='danger' loading={busy} onClick={() => void handleRemove(agent)}>
@@ -265,6 +307,13 @@ const KaneoTeamDetailPage: React.FC = () => {
               <Empty description={t('team.directory.detail.noMembers', { defaultValue: 'No assistant member yet' })} />
             ) : null}
           </div>
+          {agents.some((agent) => agent.isMine) && !localTeam ? (
+            <div className='mt-10px text-12px text-t-tertiary'>
+              {t('team.directory.detail.leaderNeedsRuntime', {
+                defaultValue: 'Start the team runtime to choose which of your assistants leads it.',
+              })}
+            </div>
+          ) : null}
 
           {isOwner ? (
             <div className='mt-14px flex items-center gap-8px'>

@@ -56,7 +56,9 @@
         "notFound": "Nenhuma conta Kaneo usa esse endereço de e-mail.",
         "self": "Você não pode convidar seu próprio endereço de e-mail.",
         "duplicate": "Este usuário já tem um assistente aqui ou um convite pendente."
-      }
+      },
+      "setLeader": "Definir como líder da equipe",
+      "leaderNeedsRuntime": "Inicie o ambiente de execução da equipe para escolher qual assistente a lidera."
     }
   },
   "sider": {
@@ -87,7 +89,9 @@
     "hint": "Selecione um dos assistentes restantes antes de iniciar o chat da equipe.",
     "placeholder": "Escolher líder",
     "confirm": "Definir líder",
-    "selected": "Líder da equipe atualizado"
+    "selected": "Líder da equipe atualizado",
+    "change": "Alterar líder da equipe",
+    "restartHint": "Trocar o líder encerra a sessão da equipe; ela reinicia com o novo líder na próxima mensagem."
   },
   "renameSyncFailed": "O assistente foi renomeado localmente, mas o nome não pôde ser atualizado no Kaneo.",
   "newAgent": "Novo Assistente",
