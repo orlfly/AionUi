@@ -2660,7 +2660,11 @@ export const kaneoProjects = {
   ),
   archiveTeam: httpPost<unknown, { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/archive`),
   unarchiveTeam: httpPost<unknown, { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/unarchive`),
-  deleteTeam: httpDelete<unknown, { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}`),
+  // `cascade` deletes the team's board projects with it; without it the service
+  // refuses while the team still owns an active project.
+  deleteTeam: httpDelete<unknown, { teamId: string; cascade?: boolean }>(
+    (p) => `/api/kaneo/teams/${kaneoId(p.teamId)}${p.cascade ? '?cascade=true' : ''}`
+  ),
   teamAgents: httpGet<KaneoTeamAgent[], { teamId: string }>((p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/agents`),
   addTeamAgent: httpPost<KaneoTeamAgent, { teamId: string; assistantId: string; assistantName: string; role?: string }>(
     (p) => `/api/kaneo/teams/${kaneoId(p.teamId)}/agents`,

@@ -17,6 +17,7 @@ import { blurActiveElement } from '@renderer/utils/ui/focus';
 import { useTeamDirectory } from '@renderer/pages/team/hooks/useTeamDirectory';
 import { useSiderTeamBadges } from '@renderer/pages/team/hooks/useSiderTeamBadges';
 import TeamCreateModal from '@renderer/pages/team/components/TeamCreateModal';
+import { deleteTeamWithProjects } from '@renderer/pages/team/utils/deleteTeamWithProjects';
 import { kaneoProjectApi, kaneoErrorMessage } from '@renderer/services/kaneoProject/api';
 import { ipcBridge } from '@/common';
 import SiderItem from './SiderItem';
@@ -146,7 +147,12 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
         okButtonProps: { status: 'danger' },
         onOk: async (): Promise<void> => {
           try {
-            await kaneoProjectApi.deleteTeam.invoke({ teamId: team_id });
+            // The team's board projects are deleted with it, so the delete is not
+            // refused just because the team still owns a board.
+            await deleteTeamWithProjects(
+              team_id,
+              directoryEntries.find((entry) => entry.id === team_id)?.localTeam ?? null
+            );
             await refreshTeams();
             Message.success(t('team.sider.deleteSuccess'));
             if (window.location.hash.includes('/team/')) {
@@ -159,7 +165,7 @@ const TeamSiderSection: React.FC<TeamSiderSectionProps> = ({
         },
       });
     },
-    [refreshTeams, t]
+    [directoryEntries, refreshTeams, t]
   );
 
   return (

@@ -14,6 +14,7 @@ import { useTeamList } from '@renderer/pages/team/hooks/useTeamList';
 import { useTeamAssistantOptions } from '@renderer/pages/team/hooks/useTeamAssistantOptions';
 import { useTeamRosterSync } from '@renderer/pages/team/hooks/useTeamRosterSync';
 import TeamCreateModal from '@renderer/pages/team/components/TeamCreateModal';
+import { deleteTeamWithProjects } from '@renderer/pages/team/utils/deleteTeamWithProjects';
 import { kaneoProjectApi, kaneoErrorMessage } from '@renderer/services/kaneoProject/api';
 import { useKaneoTeamAgents, useKaneoTeamInvitations, useKaneoTeams } from './hooks/useKaneoTeams';
 
@@ -161,13 +162,15 @@ const KaneoTeamDetailPage: React.FC = () => {
     Modal.confirm({
       title: t('team.directory.detail.deleteTitle', { defaultValue: 'Delete this team?' }),
       content: t('team.directory.detail.deleteHint', {
-        defaultValue: 'The team must have no active project. Team membership is removed from Kaneo.',
+        defaultValue:
+          'The team, its board projects and their tasks are deleted. Team membership is removed from Kaneo.',
       }),
       okButtonProps: { status: 'danger' },
       onOk: async () => {
         setBusy(true);
         try {
-          await kaneoProjectApi.deleteTeam.invoke({ teamId: team.id });
+          // The board belongs to the team, so its projects go with it.
+          await deleteTeamWithProjects(team.id, localTeam);
           await refresh();
           navigate('/team-directory');
         } catch (error) {

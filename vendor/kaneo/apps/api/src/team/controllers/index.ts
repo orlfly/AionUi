@@ -228,22 +228,35 @@ export async function archiveTeam(
     .where(eq(teamTable.id, teamId));
 }
 
-export async function deleteTeam(teamId: string): Promise<void> {
-  const [activeProjects] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(projectTable)
-    .where(
-      and(
-        eq(projectTable.teamId, teamId),
-        sql`${projectTable.archivedAt} IS NULL`,
-      ),
-    );
+/**
+ * Delete a team.
+ *
+ * The default refuses while the team still has active projects, because those
+ * projects carry the work history. A caller that treats the board as part of the
+ * team (`cascade`) deletes both: `project.team_id` and `task.project_id` are
+ * `onDelete: cascade`, so removing the team row removes its boards with it.
+ */
+export async function deleteTeam(
+  teamId: string,
+  options: { cascade?: boolean } = {},
+): Promise<void> {
+  if (!options.cascade) {
+    const [activeProjects] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(projectTable)
+      .where(
+        and(
+          eq(projectTable.teamId, teamId),
+          sql`${projectTable.archivedAt} IS NULL`,
+        ),
+      );
 
-  if (Number(activeProjects?.count ?? 0) > 0) {
-    throw new HTTPException(409, {
-      message:
-        "Team has active projects. Archive, delete, or move them before deleting the team.",
-    });
+    if (Number(activeProjects?.count ?? 0) > 0) {
+      throw new HTTPException(409, {
+        message:
+          "Team has active projects. Archive, delete, or move them before deleting the team, or pass cascade=true to delete them with it.",
+      });
+    }
   }
 
   await db.delete(teamTable).where(eq(teamTable.id, teamId));

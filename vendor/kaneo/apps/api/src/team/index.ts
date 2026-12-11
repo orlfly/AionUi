@@ -447,7 +447,8 @@ const team = new Hono<{
     describeRoute({
       operationId: "deleteTeam",
       tags: ["Teams"],
-      description: "Delete a team with no active projects; owner only",
+      description:
+        "Delete a team; owner only. Refuses while the team still has active projects unless `cascade=true`, which deletes those projects with the team.",
       responses: {
         200: {
           description: "Deleted",
@@ -466,11 +467,13 @@ const team = new Hono<{
       },
     }),
     validator("param", v.object({ teamId: v.string() })),
+    validator("query", v.object({ cascade: v.optional(v.string()) })),
     teamAccess.fromTeam(),
     requireTeamRole("owner"),
     async (c) => {
       const { teamId } = c.req.valid("param");
-      await deleteTeam(teamId);
+      const { cascade } = c.req.valid("query");
+      await deleteTeam(teamId, { cascade: cascade === "true" });
       publishEvent("team.deleted", { teamId });
       return c.json({ ok: true }, 200);
     },
