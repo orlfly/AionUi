@@ -15,6 +15,8 @@ export const kaneoKeys = {
   integration: (projectId: string, provider: string) => ['kaneo', 'integration', projectId, provider] as const,
   githubAppInfo: (projectId: string) => ['kaneo', 'github-app-info', projectId] as const,
   board: (projectId: string, query?: string) => ['kaneo', 'board', projectId, query ?? ''] as const,
+  assignmentHealth: (projectId: string, window: string) =>
+    ['kaneo', 'assignment-health', projectId, window] as const,
   task: (taskId: string) => ['kaneo', 'task', taskId] as const,
   comments: (taskId: string) => ['kaneo', 'comments', taskId] as const,
   activity: (taskId: string) => ['kaneo', 'activity', taskId] as const,

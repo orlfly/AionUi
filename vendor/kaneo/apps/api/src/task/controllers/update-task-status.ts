@@ -3,10 +3,11 @@ import { isHumanRequiredRole } from "@kaneo/permissions";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { columnTable, taskTable } from "../../database/schema";
+import { columnTable, projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { assertValidTaskStatus } from "../validate-task-fields";
 import { nextClaimExpiry } from "../claim-lease";
+import { handoffGap } from "../handoff";
 import { actorFrom, writeTaskRecord, type TaskActor } from "./task-record";
 import {
   gateRequiredRole,
@@ -128,6 +129,20 @@ async function updateTaskStatus({
     claimedBy: existingTask.claimedBy,
   });
 
+  // A write that repeats the current status is a lease renewal, not a stage
+  // transition. Agents re-affirm the stage they are working in, and every such
+  // write used to append a `status_changed` record whose old and new status
+  // were identical, which buried the real transitions in the activity feed.
+  // The guards above still run, so an unsafe repeat (a human handoff, a
+  // reviewer resubmit) is still rejected.
+  if (existingStatus === status) {
+    // The task router already renews the lease of a holding caller after every
+    // successful agent write, so returning the unchanged row is the whole
+    // mutation: no record, no `updated_at` bump, nothing for the board to
+    // re-read.
+    return existingTask;
+  }
+
   // Keep requiredRole aligned with the stage the task is entering. Gate
   // stages are claimable only by their owning role; leaving a gate frees the
   // stage claim so the next role can pick it up.
@@ -163,6 +178,23 @@ async function updateTaskStatus({
   // Leaving in-review releases the review lock. The lock is only meaningful
   // while a task is under review, so clear it on any non-in-review status.
   const releaseReviewLock = status !== "in-review";
+
+  // Entering a stage the roster cannot take is recorded, not rejected: the work
+  // still moves, and the gap shows up on the board read for a person to pick up.
+  const [projectRow] = await db
+    .select({ teamId: projectTable.teamId })
+    .from(projectTable)
+    .where(eq(projectTable.id, existingTask.projectId))
+    .limit(1);
+  const gapRole = await handoffGap(
+    {
+      status,
+      requiredRole: nextRequiredRole,
+      submittedRole: nextSubmittedRole,
+      userId: existingTask.userId,
+    },
+    projectRow?.teamId,
+  );
 
   const [updatedTask] = await db.transaction(async (tx) => {
     const [row] = await tx
@@ -209,6 +241,17 @@ async function updateTaskStatus({
         ...(pauseReason ? { reason: pauseReason } : {}),
       },
     });
+
+    if (gapRole) {
+      await writeTaskRecord(tx, {
+        taskId: row.id,
+        projectId: row.projectId,
+        type: "handoff_required",
+        actor:
+          actor ?? actorFrom({ userId: currentUserId, agentKeyId, agentRole }),
+        eventData: { status, role: gapRole },
+      });
+    }
 
     return [row] as const;
   });

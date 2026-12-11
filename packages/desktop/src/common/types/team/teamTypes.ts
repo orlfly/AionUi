@@ -110,6 +110,8 @@ export type ITeamSlotWork = {
   active_turn_slow: boolean | null;
   active_turn_slow_threshold_ms: number | null;
   blocked_reason: TeamSlotBlockedReason | null;
+  /** Why the slot was paused, e.g. `delivery_retry_exhausted` or `paused_by_user`. */
+  paused_reason?: string | null;
   team_run_id: string | null;
 };
 

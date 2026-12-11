@@ -1,5 +1,5 @@
 import type { AgentRole } from "@kaneo/permissions";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { taskTable } from "../../database/schema";
@@ -14,12 +14,22 @@ export async function releaseTask({
   agentRole,
   agentKeyId,
   actor,
+  reason,
+  expectClaimedBy,
 }: {
   taskId: string;
   currentUserId: string;
   agentRole?: AgentRole;
   agentKeyId?: string;
   actor?: TaskActor;
+  /** Why the work is going back to the pool; recorded on the release. */
+  reason?: string;
+  /**
+   * Compare-and-set on the claim identity. A release whose expected claimant no
+   * longer holds the task does nothing, so a runtime releasing work after a
+   * failure cannot clobber a member that just re-claimed it.
+   */
+  expectClaimedBy?: string;
 }) {
   const isReviewer = agentRole === "code-review";
 
@@ -104,7 +114,25 @@ export async function releaseTask({
   }
 
   // Implementation release: the assignee returns the task to the to-do pool.
-  await assertTaskOwnership(taskId, currentUserId);
+  // An agent key authorizes by holding the claim, which is the identity the
+  // claim recorded; a human authorizes by being the assignee.
+  if (agentKeyId) {
+    if (target.claimedBy !== agentKeyId) {
+      throw new HTTPException(403, {
+        message: "Task is not claimed by you",
+      });
+    }
+  } else {
+    await assertTaskOwnership(taskId, currentUserId);
+  }
+
+  if (expectClaimedBy !== undefined && target.claimedBy !== expectClaimedBy) {
+    throw new HTTPException(409, {
+      message: "Task claim changed; the release was not applied",
+    });
+  }
+
+  const releaseReason = reason?.trim() ? reason.trim() : null;
 
   const releasedTask = await db.transaction(async (tx) => {
     const [row] = await tx
@@ -119,12 +147,21 @@ export async function releaseTask({
         reviewClaimedAt: null,
         pausedReason: null,
       })
-      .where(eq(taskTable.id, taskId))
+      // Compare-and-set on the claim: a row that changed identity in between is
+      // left alone rather than released twice.
+      .where(
+        expectClaimedBy === undefined
+          ? eq(taskTable.id, taskId)
+          : and(eq(taskTable.id, taskId), eq(taskTable.claimedBy, expectClaimedBy)),
+      )
       .returning();
 
     if (!row) {
-      throw new HTTPException(500, {
-        message: "Failed to release task",
+      throw new HTTPException(expectClaimedBy === undefined ? 500 : 409, {
+        message:
+          expectClaimedBy === undefined
+            ? "Failed to release task"
+            : "Task claim changed; the release was not applied",
       });
     }
 
@@ -137,6 +174,7 @@ export async function releaseTask({
         oldStatus: target.status,
         newStatus: "to-do",
         previousClaimant: target.claimedBy ?? null,
+        ...(releaseReason ? { reason: releaseReason } : {}),
       },
     });
 

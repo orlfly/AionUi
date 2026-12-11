@@ -13,6 +13,7 @@ import {
 import { requireWorkspacePermission } from "../utils/require-workspace-permission";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
 import { agentProjectScope } from "../utils/agent-project-scope";
+import { actorFromContext } from "../task/task-actor";
 import createActivity from "./controllers/create-activity";
 import createComment from "./controllers/create-comment";
 import deleteComment from "./controllers/delete-comment";
@@ -239,7 +240,7 @@ const activity = activityRouter
         c.get("userId"),
         message,
         eventData,
-        c.get("apiKey")?.id,
+        actorFromContext(c),
       ),
       200,
     );
@@ -252,7 +253,7 @@ const activity = activityRouter
         c.get("userId"),
         comment,
         undefined,
-        c.get("apiKey")?.id,
+        actorFromContext(c),
       ),
       200,
     );

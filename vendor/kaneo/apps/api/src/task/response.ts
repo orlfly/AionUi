@@ -45,6 +45,10 @@ export const taskSchema = z
       description:
         "When the current implementation claim lease ends. Null when nobody holds a lease.",
     }),
+    handoffRequired: z.boolean().optional().openapi({
+      description:
+        "True when no agent on the project's roster can advance the stage this task sits in, so a person has to take it.",
+    }),
     stalled: z.boolean().optional().openapi({
       description:
         "True when a claim lease elapsed while the task still needs work. The owning role may reclaim it.",

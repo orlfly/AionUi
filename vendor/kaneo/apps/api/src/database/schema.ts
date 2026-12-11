@@ -560,6 +560,12 @@ export const activityTable = pgTable(
     index("activity_userId_idx").on(table.userId),
     index("activity_project_created_idx").on(table.projectId, table.createdAt),
     index("activity_task_created_idx").on(table.taskId, table.createdAt),
+    // Assignment health reads one task's records by type in time order.
+    index("activity_task_created_type_idx").on(
+      table.taskId,
+      table.createdAt,
+      table.type,
+    ),
     unique("activity_task_external_source_external_url_unique").on(
       table.taskId,
       table.externalSource,

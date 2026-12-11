@@ -1,0 +1,1 @@
+CREATE INDEX "activity_task_created_type_idx" ON "activity" USING btree ("task_id","created_at","type");

@@ -275,7 +275,31 @@
     "missingRoles": "No online assistant covers these required roles: {{roles}}",
     "handToHuman": "Hand “{{title}}” to a human",
     "handToHumanDone": "Task handed to a human",
-    "projectLabel": "تخته پروژه"
+    "projectLabel": "تخته پروژه",
+    "handoffBadge": "هیچ عضوی از تیم نمی‌تواند این مرحله را تمام کند",
+    "handoffAction": "واگذاری به یک انسان",
+    "memberPaused": "عضو اختصاص‌یافته متوقف شده است: {{reason}}",
+    "memberPausedShort": "متوقف",
+    "health": {
+      "title": "سلامت تخصیص‌ها",
+      "window": {
+        "1h": "۱ ساعت",
+        "6h": "۶ ساعت",
+        "24h": "۲۴ ساعت",
+        "7d": "۷ روز",
+        "30d": "۳۰ روز"
+      },
+      "claimLatency": "تأخیر پذیرش p50 / p90",
+      "claimLatencyHint": "{{samples}} پذیرش در این بازه.",
+      "unclaimed": "بدون پذیرش پس از مهلت",
+      "unclaimedHint": "کارهای اختصاص‌یافته‌ای که کسی در {{seconds}} ثانیه نپذیرفته است.",
+      "releases": "آزادشده",
+      "abandoned": "رهاشده",
+      "gateCoverage": "پوشش مراحل",
+      "gateCovered": "همه پوشش داده شده",
+      "unknownAttribution": "رکوردهای بدون انتساب",
+      "unknownAttributionHint": "رکوردهای بدون انسان یا عامل، از {{total}}."
+    }
   },
   "roster": {
     "title": "Team roster",

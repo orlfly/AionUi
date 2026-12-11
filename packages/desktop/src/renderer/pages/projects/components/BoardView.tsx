@@ -30,11 +30,23 @@ type BoardViewProps = {
   onOpenTask: (taskId: string) => void;
   onMoveTask: (taskId: string, status: string) => Promise<void>;
   onAddTask: (status: string) => void;
+  /** Hand a task that no roster agent can advance to a person. */
+  onHandToHuman?: (taskId: string) => void;
+  /** Roster agents whose runtime is paused, mapped to the pause reason. */
+  pausedAssignees?: Map<string, string>;
 };
 
 const COLUMN_PAGE_SIZE = 50;
 
-const BoardView: React.FC<BoardViewProps> = ({ board, loading, onOpenTask, onMoveTask, onAddTask }) => {
+const BoardView: React.FC<BoardViewProps> = ({
+  board,
+  loading,
+  onOpenTask,
+  onMoveTask,
+  onAddTask,
+  onHandToHuman,
+  pausedAssignees,
+}) => {
   const { t, i18n } = useTranslation();
   const [activeTask, setActiveTask] = useState<KaneoTask | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -78,6 +90,8 @@ const BoardView: React.FC<BoardViewProps> = ({ board, loading, onOpenTask, onMov
             onOpenTask={onOpenTask}
             onAddTask={() => onAddTask(column.slug)}
             onMoveTask={onMoveTask}
+            onHandToHuman={onHandToHuman}
+            pausedAssignees={pausedAssignees}
           />
         ))}
         {board.columns.length === 0 && (
@@ -100,6 +114,7 @@ const BoardView: React.FC<BoardViewProps> = ({ board, loading, onOpenTask, onMov
             columns={board.columns}
             onOpen={() => undefined}
             onMove={() => undefined}
+            pausedReason={activeTask.assigneeId ? pausedAssignees?.get(activeTask.assigneeId) : undefined}
             overlay
           />
         ) : null}
@@ -116,6 +131,8 @@ type BoardColumnProps = {
   onOpenTask: (taskId: string) => void;
   onAddTask: () => void;
   onMoveTask: (taskId: string, status: string) => Promise<void>;
+  onHandToHuman?: (taskId: string) => void;
+  pausedAssignees?: Map<string, string>;
 };
 
 const BoardColumn: React.FC<BoardColumnProps> = ({
@@ -126,6 +143,8 @@ const BoardColumn: React.FC<BoardColumnProps> = ({
   onOpenTask,
   onAddTask,
   onMoveTask,
+  onHandToHuman,
+  pausedAssignees,
 }) => {
   const { t } = useTranslation();
   const { setNodeRef, isOver } = useDroppable({ id: column.slug });
@@ -166,6 +185,8 @@ const BoardColumn: React.FC<BoardColumnProps> = ({
             columns={columns}
             onOpen={() => onOpenTask(task.id)}
             onMove={(status) => void onMoveTask(task.id, status)}
+            onHandToHuman={onHandToHuman ? () => onHandToHuman(task.id) : undefined}
+            pausedReason={task.assigneeId ? pausedAssignees?.get(task.assigneeId) : undefined}
           />
         ))}
         {remaining > 0 && (
@@ -191,7 +212,9 @@ const DraggableTask: React.FC<{
   columns: KaneoBoard['columns'];
   onOpen: () => void;
   onMove: (status: string) => void;
-}> = ({ task, projectSlug, locale, columns, onOpen, onMove }) => {
+  onHandToHuman?: () => void;
+  pausedReason?: string;
+}> = ({ task, projectSlug, locale, columns, onOpen, onMove, onHandToHuman, pausedReason }) => {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: task.id });
   const style: React.CSSProperties = {
     ...(transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : {}),
@@ -220,6 +243,8 @@ const DraggableTask: React.FC<{
         columns={columns}
         onOpen={onOpen}
         onMove={onMove}
+        onHandToHuman={onHandToHuman}
+        pausedReason={pausedReason}
       />
     </div>
   );
@@ -232,8 +257,10 @@ const TaskCard: React.FC<{
   columns: KaneoBoard['columns'];
   onOpen: () => void;
   onMove: (status: string) => void;
+  onHandToHuman?: () => void;
+  pausedReason?: string;
   overlay?: boolean;
-}> = ({ task, projectSlug, locale, columns, onOpen, onMove, overlay }) => {
+}> = ({ task, projectSlug, locale, columns, onOpen, onMove, onHandToHuman, pausedReason, overlay }) => {
   const { t } = useTranslation();
   const overdue = isOverdue(task.dueDate);
   const dueSoon = !overdue && isDueSoon(task.dueDate);
@@ -279,6 +306,35 @@ const TaskCard: React.FC<{
           >
             {formatShortDate(task.dueDate, locale)}
           </span>
+        )}
+        {task.handoffRequired && (
+          <Tooltip content={t('team.board.handoffBadge', { defaultValue: 'No roster agent can finish this stage' })}>
+            <Tag
+              size='small'
+              color='orange'
+              data-testid={`task-handoff-${task.id}`}
+              className='cursor-pointer'
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                onHandToHuman?.();
+              }}
+            >
+              {t('team.board.handoffAction', { defaultValue: 'Hand to a person' })}
+            </Tag>
+          </Tooltip>
+        )}
+        {pausedReason && (
+          <Tooltip
+            content={t('team.board.memberPaused', {
+              defaultValue: 'The assigned agent is paused: {{reason}}',
+              reason: pausedReason,
+            })}
+          >
+            <Tag size='small' color='gray' data-testid={`task-paused-assignee-${task.id}`}>
+              {t('team.board.memberPausedShort', { defaultValue: 'paused' })}
+            </Tag>
+          </Tooltip>
         )}
         <div className='flex-1' />
         {!overlay && otherColumns.length > 0 && (

@@ -275,7 +275,31 @@
     "missingRoles": "No online assistant covers these required roles: {{roles}}",
     "handToHuman": "Hand “{{title}}” to a human",
     "handToHumanDone": "Task handed to a human",
-    "projectLabel": "プロジェクトボード"
+    "projectLabel": "プロジェクトボード",
+    "handoffBadge": "この段階を完了できるメンバーがいません",
+    "handoffAction": "人に引き継ぐ",
+    "memberPaused": "割り当てられたメンバーは一時停止中です：{{reason}}",
+    "memberPausedShort": "一時停止",
+    "health": {
+      "title": "割り当ての健全性",
+      "window": {
+        "1h": "1 時間",
+        "6h": "6 時間",
+        "24h": "24 時間",
+        "7d": "7 日",
+        "30d": "30 日"
+      },
+      "claimLatency": "引き受けまでの遅延 p50 / p90",
+      "claimLatencyHint": "この期間の引き受けは {{samples}} 件です。",
+      "unclaimed": "期限超過の未引き受け",
+      "unclaimedHint": "割り当て済みで {{seconds}} 秒以内に引き受けられなかったタスク。",
+      "releases": "解放済み",
+      "abandoned": "放棄",
+      "gateCoverage": "ゲートの担当",
+      "gateCovered": "すべて担当あり",
+      "unknownAttribution": "帰属不明の記録",
+      "unknownAttributionHint": "全 {{total}} 件のうち、実行者が記録されていない件数。"
+    }
   },
   "roster": {
     "title": "Team roster",

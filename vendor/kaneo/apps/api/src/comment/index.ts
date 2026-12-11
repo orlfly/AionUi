@@ -12,6 +12,7 @@ import {
 } from "../utils/require-workspace-permission";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
 import { agentProjectScope } from "../utils/agent-project-scope";
+import { actorFromContext } from "../task/task-actor";
 import createComment from "./controllers/create-comment";
 import deleteComment from "./controllers/delete-comment";
 import getComments from "./controllers/get-comments";
@@ -151,7 +152,7 @@ const comment = commentRouter
         c.get("userId"),
         content,
         external,
-        c.get("apiKey")?.id,
+        actorFromContext(c),
       ),
       200,
     );

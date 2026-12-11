@@ -112,6 +112,14 @@ vi.mock('@renderer/pages/projects/hooks/useKaneoProjects', () => ({
   useKaneoTeamLabels: () => ({ labels: [] }),
 }));
 
+// The health strip has its own suite; here it stays absent so this test focuses
+// on the board itself.
+vi.mock('@renderer/pages/projects/hooks/useAssignmentHealth', () => ({
+  DEFAULT_ASSIGNMENT_HEALTH_WINDOW: '24h',
+  ASSIGNMENT_HEALTH_WINDOWS: ['1h', '6h', '24h', '7d', '30d'],
+  useAssignmentHealth: () => ({ health: undefined, loading: false, error: undefined, refresh: vi.fn() }),
+}));
+
 vi.mock('@renderer/pages/projects/components/BoardView', () => ({
   default: ({ board }: { board: { columns: Array<{ tasks: Array<{ assigneeName?: string }> }> } }) => (
     <div>

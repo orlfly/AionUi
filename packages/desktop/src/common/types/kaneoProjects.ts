@@ -127,6 +127,10 @@ export type KaneoTask = {
   createdAt: string | null;
   requiredRole?: string | null;
   submittedRole?: string | null;
+  /** A claim lease elapsed while the task still needs work. */
+  stalled?: boolean;
+  /** No agent on the project's roster can advance the stage it sits in. */
+  handoffRequired?: boolean;
   labels?: KaneoLabel[];
   externalLinks?: unknown[];
 };
@@ -433,4 +437,68 @@ export type KaneoAgentSession = {
   projectId: string;
   agentRole: string;
   agentId?: string;
+};
+
+/** Windows the assignment-health projection accepts, mirroring the API. */
+export type KaneoAssignmentHealthWindow = '1h' | '6h' | '24h' | '7d' | '30d';
+
+export type KaneoAssignmentLatencyBucket = {
+  key: string;
+  maxSeconds: number | null;
+  count: number;
+  taskIds: string[];
+};
+
+export type KaneoAssignmentUnclaimedTask = {
+  taskId: string;
+  number: number | null;
+  title: string;
+  assigneeAgentId: string;
+  requiredRole: string | null;
+  waitingSeconds: number;
+  stalled: boolean;
+};
+
+export type KaneoAssignmentGateRole = {
+  role: string;
+  stage: string;
+  rosterAgents: number;
+  covered: boolean;
+  waitingTaskIds: string[];
+};
+
+/**
+ * Assignment health for one project and window, computed on the server from the
+ * board records alone. Every actionable number lists the task ids behind it.
+ */
+export type KaneoAssignmentHealth = {
+  projectId: string;
+  window: { key: string; seconds: number; from: string; to: string };
+  claimLatency: {
+    samples: number;
+    p50Seconds: number | null;
+    p90Seconds: number | null;
+    buckets: KaneoAssignmentLatencyBucket[];
+    taskIds: string[];
+  };
+  unclaimed: {
+    count: number;
+    claimDeadlineSeconds: number;
+    tasks: KaneoAssignmentUnclaimedTask[];
+  };
+  pastDeadline: { count: number; taskIds: string[] };
+  releases: {
+    count: number;
+    abandonedCount: number;
+    records: { activityId: string; taskId: string | null; createdAt: string; reason: string }[];
+  };
+  gateCoverage: { covered: boolean; roles: KaneoAssignmentGateRole[] };
+  attribution: {
+    human: number;
+    agent: number;
+    system: number;
+    unknown: number;
+    total: number;
+    bySource: Record<string, number>;
+  };
 };

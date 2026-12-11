@@ -2,6 +2,25 @@ import { z } from "../openapi";
 
 export const projectParam = z.object({ id: z.string() });
 
+/** Windows the assignment-health projection may be asked for. */
+export const assignmentHealthWindows = [
+  "1h",
+  "6h",
+  "24h",
+  "7d",
+  "30d",
+] as const;
+
+export const assignmentHealthQuery = z.object({
+  window: z
+    .enum(assignmentHealthWindows)
+    .optional()
+    .openapi({
+      description:
+        "How far back to read records. Defaults to 7d. The response states the window it used.",
+    }),
+});
+
 export const teamIdQuery = z.object({ teamId: z.string() });
 
 export const listProjectsQuery = z.object({

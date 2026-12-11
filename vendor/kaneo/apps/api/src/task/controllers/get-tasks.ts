@@ -23,6 +23,7 @@ import {
 
 import { boundedTaskRead, type TaskReadDatabase } from "../bounded-read";
 import { isStalledClaim } from "../claim-lease";
+import { loadRosterRoles, needsHumanHandoff } from "../handoff";
 import {
   boardDescription,
   boardProjectDescription,
@@ -197,6 +198,7 @@ async function getTasksPage(
     assigneeImage: sql<string | null>`null`,
     projectId: taskTable.projectId,
     requiredRole: taskTable.requiredRole,
+    submittedRole: taskTable.submittedRole,
   };
 
   const query = db
@@ -335,6 +337,18 @@ async function getTasksPage(
     linkCount = Number(links?.count ?? 0);
   }
 
+  // Handoff readiness is derived on read from the roster, so it cannot go stale
+  // in storage and every client sees the same answer.
+  const roster = project.teamId
+    ? await loadRosterRoles(project.teamId)
+    : {
+        roles: new Set<string>(),
+        size: 0,
+        roleByAgent: new Map<string, string | null>(),
+      };
+  const needsHandoff = (task: (typeof paginatedTasks)[number]): boolean =>
+    needsHumanHandoff(task, roster);
+
   const columns = projectColumns.map((column) => ({
     id: column.slug,
     slug: column.slug,
@@ -347,6 +361,7 @@ async function getTasksPage(
       .map((task) => ({
         ...task,
         stalled: isStalledClaim(task),
+        handoffRequired: needsHandoff(task),
         labels: taskLabelsMap.get(task.id) || [],
         externalLinks: taskExternalLinksMap.get(task.id) || [],
       })),
@@ -357,6 +372,7 @@ async function getTasksPage(
     .map((task) => ({
       ...task,
       stalled: isStalledClaim(task),
+      handoffRequired: needsHandoff(task),
       labels: taskLabelsMap.get(task.id) || [],
       externalLinks: taskExternalLinksMap.get(task.id) || [],
     }));
@@ -366,6 +382,7 @@ async function getTasksPage(
     .map((task) => ({
       ...task,
       stalled: isStalledClaim(task),
+      handoffRequired: needsHandoff(task),
       labels: taskLabelsMap.get(task.id) || [],
       externalLinks: taskExternalLinksMap.get(task.id) || [],
     }));
@@ -375,6 +392,7 @@ async function getTasksPage(
     .map((task) => ({
       ...task,
       stalled: isStalledClaim(task),
+      handoffRequired: needsHandoff(task),
       labels: taskLabelsMap.get(task.id) || [],
       externalLinks: taskExternalLinksMap.get(task.id) || [],
     }));

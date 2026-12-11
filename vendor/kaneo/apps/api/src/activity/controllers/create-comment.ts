@@ -10,6 +10,7 @@ import {
 } from "../../database/schema";
 import { publishEvent } from "../../events";
 import createNotification from "../../notification/controllers/create-notification";
+import type { TaskActor } from "../../task/controllers/task-record";
 import { parseMentionIds } from "../../utils/parse-mentions";
 
 async function createComment(
@@ -17,18 +18,35 @@ async function createComment(
   userId: string,
   content: string,
   external?: { userName: string; source: string },
-  agentKeyId?: string | null,
+  actor?: TaskActor | null,
 ) {
+  // Resolve the task first: the record needs the project so the project feed
+  // and the per-project history stay complete.
+  const [task] = await db
+    .select({
+      assigneeId: taskTable.userId,
+      projectId: taskTable.projectId,
+      title: taskTable.title,
+      teamId: projectTable.teamId,
+    })
+    .from(taskTable)
+    .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
+    .where(eq(taskTable.id, taskId));
+
   const [activity] = await db
     .insert(activityTable)
     .values({
       taskId,
       type: "comment",
+      projectId: task?.projectId ?? null,
       userId,
       content,
       // Persona attribution: several agent keys may share one human `userId`
       // while the persona lives in `metadata.agentRole`.
-      agentKeyId: agentKeyId ?? null,
+      agentKeyId: actor?.agentKeyId ?? null,
+      actorRole: actor?.agentRole ?? null,
+      actorAgentId: actor?.actorAgentId ?? null,
+      source: actor?.source ?? null,
       ...(external
         ? {
             externalUserName: external.userName,
@@ -48,17 +66,6 @@ async function createComment(
     .select({ name: userTable.name })
     .from(userTable)
     .where(eq(userTable.id, userId));
-
-  const [task] = await db
-    .select({
-      assigneeId: taskTable.userId,
-      projectId: taskTable.projectId,
-      title: taskTable.title,
-      teamId: projectTable.teamId,
-    })
-    .from(taskTable)
-    .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-    .where(eq(taskTable.id, taskId));
 
   if (task) {
     await publishEvent("comment.created", {

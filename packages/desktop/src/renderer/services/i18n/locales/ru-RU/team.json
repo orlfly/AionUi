@@ -277,7 +277,31 @@
     "missingRoles": "No online assistant covers these required roles: {{roles}}",
     "handToHuman": "Hand “{{title}}” to a human",
     "handToHumanDone": "Task handed to a human",
-    "projectLabel": "Доска проекта"
+    "projectLabel": "Доска проекта",
+    "handoffBadge": "Ни один участник не может завершить этот этап",
+    "handoffAction": "Передать человеку",
+    "memberPaused": "Назначенный участник приостановлен: {{reason}}",
+    "memberPausedShort": "приостановлен",
+    "health": {
+      "title": "Состояние назначений",
+      "window": {
+        "1h": "1 час",
+        "6h": "6 часов",
+        "24h": "24 часа",
+        "7d": "7 дней",
+        "30d": "30 дней"
+      },
+      "claimLatency": "Задержка принятия p50 / p90",
+      "claimLatencyHint": "Принятий за период: {{samples}}.",
+      "unclaimed": "Просроченные без принятия",
+      "unclaimedHint": "Задачи, назначенные, но не принятые за {{seconds}} секунд.",
+      "releases": "Освобождено",
+      "abandoned": "заброшено",
+      "gateCoverage": "Покрытие этапов",
+      "gateCovered": "все покрыты",
+      "unknownAttribution": "Записи без авторства",
+      "unknownAttributionHint": "Записи без указания человека или агента из {{total}}."
+    }
   },
   "roster": {
     "title": "Team roster",

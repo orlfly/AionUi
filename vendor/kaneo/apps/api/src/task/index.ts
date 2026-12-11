@@ -89,6 +89,7 @@ import {
   moveTaskBody,
   pauseTaskBody,
   projectIdParam,
+  releaseTaskBody,
   taskParam,
   updateAssigneeBody,
   updateDescriptionBody,
@@ -714,12 +715,18 @@ const releaseTaskRoute = createRoute({
   tags: ["Tasks"],
   summary: "Release a claimed task",
   description:
-    "Release a task claimed by the current user back to the to-do pool",
+    "Release a task claimed by the current user back to the to-do pool. An agent key releases the claim it holds; pass expectClaimedBy to make the release a compare-and-set and reason to record why the work came back.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
   ] as const,
-  request: { params: taskParam },
+  request: {
+    params: taskParam,
+    body: {
+      required: false,
+      content: { "application/json": { schema: releaseTaskBody } },
+    },
+  },
   responses: {
     200: jsonResponse("Task released successfully", taskSchema),
   },
@@ -879,6 +886,10 @@ const task = taskRouter
     const { id } = c.req.valid("param");
     const currentUserId = c.get("userId");
     const apiKey = c.get("apiKey");
+    const body = (c.req.valid("json") ?? {}) as {
+      reason?: string;
+      expectClaimedBy?: string;
+    };
 
     const task = await releaseTask({
       taskId: id,
@@ -886,6 +897,8 @@ const task = taskRouter
       agentRole: apiKey?.agentRole,
       agentKeyId: apiKey?.id,
       actor: actorFromContext(c),
+      reason: body.reason,
+      expectClaimedBy: body.expectClaimedBy,
     });
 
     return c.json(task, 200);

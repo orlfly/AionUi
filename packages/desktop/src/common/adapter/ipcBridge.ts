@@ -104,6 +104,8 @@ import type {
   KaneoAgentConfigPackage,
   KaneoAgentSession,
   KaneoAgentTemplates,
+  KaneoAssignmentHealth,
+  KaneoAssignmentHealthWindow,
   KaneoBoard,
   KaneoBulkTaskInput,
   KaneoComment,
@@ -2720,6 +2722,18 @@ export const kaneoProjects = {
   board: httpGet<KaneoBoard, { projectId: string; query?: string }>((p) => {
     const suffix = p?.query ? `?${p.query}` : '';
     return `/api/kaneo/projects/${kaneoId(p.projectId)}/board${suffix}`;
+  }),
+
+  /**
+   * Assignment health for the team board: latency, unclaimed and stalled work,
+   * releases, gate-role coverage, and the attribution split.
+   */
+  assignmentHealth: httpGet<
+    KaneoAssignmentHealth,
+    { projectId: string; window?: KaneoAssignmentHealthWindow }
+  >((p) => {
+    const suffix = p?.window ? `?window=${encodeURIComponent(p.window)}` : '';
+    return `/api/kaneo/projects/${kaneoId(p.projectId)}/assignment-health${suffix}`;
   }),
 
   integration: httpGet<KaneoProjectIntegration | null, { projectId: string; provider: KaneoIntegrationProvider }>(

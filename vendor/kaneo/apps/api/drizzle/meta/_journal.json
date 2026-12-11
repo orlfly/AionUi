@@ -414,6 +414,13 @@
       "when": 1796833622217,
       "tag": "0058_board_collaboration_integrity",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796953970224,
+      "tag": "0059_assignment_health_index",
+      "breakpoints": true
     }
   ]
 }

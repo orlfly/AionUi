@@ -275,7 +275,31 @@
     "missingRoles": "No online assistant covers these required roles: {{roles}}",
     "handToHuman": "Hand “{{title}}” to a human",
     "handToHumanDone": "Task handed to a human",
-    "projectLabel": "專案看板"
+    "projectLabel": "專案看板",
+    "handoffBadge": "團隊成員中沒有人能完成此階段",
+    "handoffAction": "交給人工",
+    "memberPaused": "被指派的成員已暫停：{{reason}}",
+    "memberPausedShort": "已暫停",
+    "health": {
+      "title": "分派健康度",
+      "window": {
+        "1h": "1 小時",
+        "6h": "6 小時",
+        "24h": "24 小時",
+        "7d": "7 天",
+        "30d": "30 天"
+      },
+      "claimLatency": "認領延遲 p50 / p90",
+      "claimLatencyHint": "此時間窗內共 {{samples}} 次認領。",
+      "unclaimed": "逾時未認領",
+      "unclaimedHint": "已指派但 {{seconds}} 秒內無人認領的任務。",
+      "releases": "已釋放",
+      "abandoned": "放棄",
+      "gateCoverage": "關卡覆蓋",
+      "gateCovered": "全部覆蓋",
+      "unknownAttribution": "缺少歸屬的紀錄",
+      "unknownAttributionHint": "共 {{total}} 筆紀錄中未記錄操作者身分的筆數。"
+    }
   },
   "roster": {
     "title": "Team roster",

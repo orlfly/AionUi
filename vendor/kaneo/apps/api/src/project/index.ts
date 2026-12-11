@@ -15,13 +15,19 @@ import { agentProjectScope } from "../utils/agent-project-scope";
 import archiveProjectCtrl from "./controllers/archive-project";
 import createProjectCtrl from "./controllers/create-project";
 import deleteProjectCtrl from "./controllers/delete-project";
+import getAssignmentHealth from "./controllers/get-assignment-health";
 import getProjectCtrl from "./controllers/get-project";
 import getProjectsCtrl from "./controllers/get-projects";
 import reorderProjectsCtrl from "./controllers/reorder-projects";
 import unarchiveProjectCtrl from "./controllers/unarchive-project";
 import updateProjectCtrl from "./controllers/update-project";
-import { projectListSchema, projectSchema } from "./response";
 import {
+  assignmentHealthSchema,
+  projectListSchema,
+  projectSchema,
+} from "./response";
+import {
+  assignmentHealthQuery,
   createProjectBody,
   listProjectsQuery,
   projectParam,
@@ -248,6 +254,27 @@ const listProjectTaskRelationsRoute = createRoute({
   },
 });
 
+const assignmentHealthRoute = createRoute({
+  method: "get",
+  operationId: "getAssignmentHealth",
+  path: "/{id}/assignment-health",
+  tags: ["Projects"],
+  summary: "Assignment health",
+  description:
+    "How well assignments land in this project over a window: claim latency buckets with p50/p90, assignments that never turned into a claim, claims past their lease, releases with their reason, gate-role coverage, and the human/agent/system/unknown split of the records. Computed from the board records alone, so every client gets the same answer. Every actionable number lists the task ids behind it.",
+  middleware: [workspaceAccess.fromProject()] as const,
+  request: { params: projectParam, query: assignmentHealthQuery },
+  responses: {
+    200: jsonResponse(
+      "Assignment health for the requested window",
+      assignmentHealthSchema,
+    ),
+    400: errorResponse("Workspace ID could not be determined"),
+    403: errorResponse("No access to the workspace"),
+    404: errorResponse("Project not found"),
+  },
+});
+
 const projectRouter = apiRouter<BaseVariables & { teamId: string }>();
 projectRouter.use("*", agentProjectScope());
 
@@ -274,6 +301,14 @@ const project = projectRouter
     const { id } = c.req.valid("param");
     const relations = await getProjectTaskRelations(id, c.get("teamId"));
     return c.json(relations, 200);
+  })
+  .openapi(assignmentHealthRoute, async (c) => {
+    const { id } = c.req.valid("param");
+    const { window } = c.req.valid("query");
+    return c.json(
+      await getAssignmentHealth({ projectId: id, window: window ?? "7d" }),
+      200,
+    );
   })
   .openapi(reorderProjectsRoute, async (c) => {
     const teamId = c.get("teamId");

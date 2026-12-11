@@ -275,7 +275,31 @@
     "missingRoles": "No online assistant covers these required roles: {{roles}}",
     "handToHuman": "Hand “{{title}}” to a human",
     "handToHumanDone": "Task handed to a human",
-    "projectLabel": "프로젝트 보드"
+    "projectLabel": "프로젝트 보드",
+    "handoffBadge": "이 단계를 완료할 팀원이 없습니다",
+    "handoffAction": "사람에게 넘기기",
+    "memberPaused": "배정된 멤버가 일시 중지되었습니다: {{reason}}",
+    "memberPausedShort": "일시 중지",
+    "health": {
+      "title": "배정 상태",
+      "window": {
+        "1h": "1시간",
+        "6h": "6시간",
+        "24h": "24시간",
+        "7d": "7일",
+        "30d": "30일"
+      },
+      "claimLatency": "수락 지연 p50 / p90",
+      "claimLatencyHint": "해당 기간의 수락 {{samples}}건.",
+      "unclaimed": "기한 초과 미수락",
+      "unclaimedHint": "배정되었지만 {{seconds}}초 안에 아무도 수락하지 않은 작업.",
+      "releases": "해제됨",
+      "abandoned": "포기",
+      "gateCoverage": "게이트 담당",
+      "gateCovered": "모두 담당 있음",
+      "unknownAttribution": "귀속 불명 기록",
+      "unknownAttributionHint": "전체 {{total}}건 중 실행자가 기록되지 않은 건수."
+    }
   },
   "roster": {
     "title": "Team roster",

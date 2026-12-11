@@ -275,7 +275,31 @@
     "missingRoles": "No online assistant covers these required roles: {{roles}}",
     "handToHuman": "Hand “{{title}}” to a human",
     "handToHumanDone": "Task handed to a human",
-    "projectLabel": "Proje panosu"
+    "projectLabel": "Proje panosu",
+    "handoffBadge": "Bu aşamayı tamamlayabilecek ekip üyesi yok",
+    "handoffAction": "Bir kişiye devret",
+    "memberPaused": "Atanan üye duraklatıldı: {{reason}}",
+    "memberPausedShort": "duraklatıldı",
+    "health": {
+      "title": "Atama sağlığı",
+      "window": {
+        "1h": "1 saat",
+        "6h": "6 saat",
+        "24h": "24 saat",
+        "7d": "7 gün",
+        "30d": "30 gün"
+      },
+      "claimLatency": "Üstlenme gecikmesi p50 / p90",
+      "claimLatencyHint": "Bu aralıkta {{samples}} üstlenme.",
+      "unclaimed": "Süresi geçmiş üstlenilmeyen",
+      "unclaimedHint": "Atanmış ancak {{seconds}} saniye içinde kimsenin üstlenmediği görevler.",
+      "releases": "Serbest bırakıldı",
+      "abandoned": "terk edildi",
+      "gateCoverage": "Aşama kapsamı",
+      "gateCovered": "tamamı kapsanmış",
+      "unknownAttribution": "Atfı eksik kayıtlar",
+      "unknownAttributionHint": "Toplam {{total}} kayıttan kişi ya da ajan bilgisi olmayanlar."
+    }
   },
   "roster": {
     "title": "Team roster",

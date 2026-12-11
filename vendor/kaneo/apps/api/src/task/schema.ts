@@ -159,6 +159,22 @@ export const moveTaskBody = z.object({
   }),
 });
 
+/**
+ * Optional release payload. `reason` explains why the work is going back to the
+ * pool (a runtime uses `delivery_abandoned`); `expectClaimedBy` makes the
+ * release a compare-and-set on the claim identity.
+ */
+export const releaseTaskBody = z.object({
+  reason: z.string().max(200).optional().openapi({
+    description:
+      "Why the task is being released, recorded on the released activity row.",
+  }),
+  expectClaimedBy: z.string().optional().openapi({
+    description:
+      "Expected claimant identity. A release whose expected claimant no longer holds the task is rejected with 409 instead of clobbering the new claim.",
+  }),
+});
+
 export const importTasksBody = z.object({
   tasks: z.array(
     z.object({

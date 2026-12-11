@@ -201,7 +201,31 @@
     "missingRoles": "当前没有在线助手覆盖这些所需角色：{{roles}}",
     "handToHuman": "将“{{title}}”交给人工",
     "handToHumanDone": "任务已交给人工",
-    "projectLabel": "项目看板"
+    "projectLabel": "项目看板",
+    "handoffBadge": "团队成员中没有能完成此阶段的人",
+    "handoffAction": "交给人工",
+    "memberPaused": "被指派的成员已暂停：{{reason}}",
+    "memberPausedShort": "已暂停",
+    "health": {
+      "title": "分派健康度",
+      "window": {
+        "1h": "1 小时",
+        "6h": "6 小时",
+        "24h": "24 小时",
+        "7d": "7 天",
+        "30d": "30 天"
+      },
+      "claimLatency": "认领延迟 p50 / p90",
+      "claimLatencyHint": "该时间窗内共 {{samples}} 次认领。",
+      "unclaimed": "超时未认领",
+      "unclaimedHint": "已指派但 {{seconds}} 秒内无人认领的任务。",
+      "releases": "已释放",
+      "abandoned": "放弃",
+      "gateCoverage": "关卡覆盖",
+      "gateCovered": "全部覆盖",
+      "unknownAttribution": "缺少归属的记录",
+      "unknownAttributionHint": "共 {{total}} 条记录中未记录操作者身份的条数。"
+    }
   },
   "warmup": {
     "title": "正在唤醒团队…",

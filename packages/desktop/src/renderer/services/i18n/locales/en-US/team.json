@@ -201,7 +201,31 @@
     "missingRoles": "No online assistant covers these required roles: {{roles}}",
     "handToHuman": "Hand “{{title}}” to a human",
     "handToHumanDone": "Task handed to a human",
-    "projectLabel": "Project board"
+    "projectLabel": "Project board",
+    "handoffBadge": "No roster agent can finish this stage",
+    "handoffAction": "Hand to a person",
+    "memberPaused": "The assigned agent is paused: {{reason}}",
+    "memberPausedShort": "paused",
+    "health": {
+      "title": "Assignment health",
+      "window": {
+        "1h": "1 hour",
+        "6h": "6 hours",
+        "24h": "24 hours",
+        "7d": "7 days",
+        "30d": "30 days"
+      },
+      "claimLatency": "Claim latency p50 / p90",
+      "claimLatencyHint": "{{samples}} claims in the window.",
+      "unclaimed": "Unclaimed past the deadline",
+      "unclaimedHint": "Assigned tasks nobody claimed within {{seconds}} seconds.",
+      "releases": "Released",
+      "abandoned": "abandoned",
+      "gateCoverage": "Gate coverage",
+      "gateCovered": "all covered",
+      "unknownAttribution": "Unattributed records",
+      "unknownAttributionHint": "Records with no person or agent recorded, out of {{total}}."
+    }
   },
   "warmup": {
     "title": "Waking up the team…",

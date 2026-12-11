@@ -9,6 +9,8 @@ import { Alert, Button, Empty, Message, Select, Spin } from '@arco-design/web-re
 import { useTranslation } from 'react-i18next';
 import useSWR from 'swr';
 import type { TTeam } from '@/common/types/team/teamTypes';
+import type { KaneoAssignmentHealthWindow } from '@/common/types/kaneoProjects';
+import type { ITeamSlotWork } from '@/common/types/team/teamTypes';
 import type {
   KaneoBoard,
   KaneoMember,
@@ -27,6 +29,8 @@ import BoardView from '@renderer/pages/projects/components/BoardView';
 import FilterBar from '@renderer/pages/projects/components/FilterBar';
 import TaskDetailPanel from '@renderer/pages/projects/components/TaskDetailPanel';
 import NewTaskDialog, { type NewTaskValues } from '@renderer/pages/projects/components/NewTaskDialog';
+import { DEFAULT_ASSIGNMENT_HEALTH_WINDOW } from '@renderer/pages/projects/hooks/useAssignmentHealth';
+import AssignmentHealthStrip from './AssignmentHealthStrip';
 import { moveTaskInBoard } from '@renderer/pages/projects/utils/tasks';
 import { toKaneoDate } from '@renderer/pages/projects/utils/dates';
 import {
@@ -38,6 +42,8 @@ import {
 
 type Props = {
   team: TTeam;
+  /** Slot work of this client, used to mark tasks whose assignee is paused. */
+  slotWorkBySlot?: Record<string, ITeamSlotWork>;
 };
 
 function rosterToMember(agent: KaneoTeamAgent): KaneoMember {
@@ -58,7 +64,7 @@ function assigneeLabel(agent: KaneoTeamAgent | undefined): string | undefined {
 }
 
 /** Shared Kaneo project board for a team runtime. */
-const TeamBoardPanel: React.FC<Props> = ({ team }) => {
+const TeamBoardPanel: React.FC<Props> = ({ team, slotWorkBySlot }) => {
   const { t } = useTranslation();
   // The team's projects are resolved from Kaneo by reverse lookup; the chosen
   // board is a local view preference, not a team field.
@@ -71,6 +77,8 @@ const TeamBoardPanel: React.FC<Props> = ({ team }) => {
   const [submitting, setSubmitting] = useState(false);
   const [optimisticBoard, setOptimisticBoard] = useState<KaneoBoard | null>(null);
   const [boardNotice, setBoardNotice] = useState(false);
+  const [healthWindow, setHealthWindow] = useState<KaneoAssignmentHealthWindow>(DEFAULT_ASSIGNMENT_HEALTH_WINDOW);
+  const [healthToken, setHealthToken] = useState(0);
   const previousBoardRef = useRef<KaneoBoard | undefined>(undefined);
 
   const projects = useSWR(team.id ? `kaneo/team-projects/${team.id}` : null, () =>
@@ -92,6 +100,27 @@ const TeamBoardPanel: React.FC<Props> = ({ team }) => {
     () => new Set(rosterAgents.map((agent) => agent.role).filter((role): role is string => Boolean(role))),
     [rosterAgents]
   );
+
+  // A paused member's claim is parked, so its assigned tasks are labelled with
+  // the reason instead of looking like ordinary queue delay.
+  const pausedAssignees = useMemo(() => {
+    const paused = new Map<string, string>();
+    if (!slotWorkBySlot) return paused;
+    const pausedByAssistantId = new Map<string, string>();
+    for (const work of Object.values(slotWorkBySlot)) {
+      if (work.state !== 'paused') continue;
+      const reason = work.paused_reason ?? 'paused';
+      const assistant = team.assistants?.find((candidate) => candidate.slot_id === work.slot_id);
+      if (assistant?.assistant_id) pausedByAssistantId.set(assistant.assistant_id, reason);
+    }
+    for (const agent of rosterAgents) {
+      const assistantId = agent.localAssistantId;
+      if (!assistantId) continue;
+      const reason = pausedByAssistantId.get(assistantId);
+      if (reason) paused.set(agent.id, reason);
+    }
+    return paused;
+  }, [rosterAgents, slotWorkBySlot, team.assistants]);
 
   const selectProject = (nextProjectId: string) => {
     if (!nextProjectId || nextProjectId === projectId) return;
@@ -175,6 +204,7 @@ const TeamBoardPanel: React.FC<Props> = ({ team }) => {
 
   const refreshAfterChange = () => {
     void refresh();
+    setHealthToken((token) => token + 1);
     void ipcBridge.team.boardKick.invoke({ teamId: team.id, projectId: projectId ?? undefined }).catch(() => {});
   };
 
@@ -298,6 +328,12 @@ const TeamBoardPanel: React.FC<Props> = ({ team }) => {
 
   return (
     <div className='flex h-full min-h-0 flex-col' data-testid='team-board-panel'>
+      <AssignmentHealthStrip
+        projectId={projectId}
+        window={healthWindow}
+        onWindowChange={setHealthWindow}
+        refreshToken={healthToken}
+      />
       {missingRoleTasks.length > 0 && (
         <Alert
           type='warning'
@@ -369,6 +405,8 @@ const TeamBoardPanel: React.FC<Props> = ({ team }) => {
             loading={loading}
             onOpenTask={setSelectedTaskId}
             onMoveTask={moveTask}
+            onHandToHuman={(taskId) => void handToHuman(taskId)}
+            pausedAssignees={pausedAssignees}
             onAddTask={(status) => {
               setNewTaskStatus(status);
               setNewTaskDueDate(undefined);

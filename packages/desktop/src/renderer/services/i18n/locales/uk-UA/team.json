@@ -277,7 +277,31 @@
     "missingRoles": "No online assistant covers these required roles: {{roles}}",
     "handToHuman": "Hand “{{title}}” to a human",
     "handToHumanDone": "Task handed to a human",
-    "projectLabel": "Дошка проєкту"
+    "projectLabel": "Дошка проєкту",
+    "handoffBadge": "Жоден учасник не може завершити цей етап",
+    "handoffAction": "Передати людині",
+    "memberPaused": "Призначеного учасника призупинено: {{reason}}",
+    "memberPausedShort": "призупинено",
+    "health": {
+      "title": "Стан призначень",
+      "window": {
+        "1h": "1 година",
+        "6h": "6 годин",
+        "24h": "24 години",
+        "7d": "7 днів",
+        "30d": "30 днів"
+      },
+      "claimLatency": "Затримка прийняття p50 / p90",
+      "claimLatencyHint": "Прийняттів за період: {{samples}}.",
+      "unclaimed": "Прострочені без прийняття",
+      "unclaimedHint": "Завдання, призначені, але не прийняті за {{seconds}} секунд.",
+      "releases": "Звільнено",
+      "abandoned": "занедбано",
+      "gateCoverage": "Покриття етапів",
+      "gateCovered": "усі покриті",
+      "unknownAttribution": "Записи без авторства",
+      "unknownAttributionHint": "Записи без зазначення людини чи агента з {{total}}."
+    }
   },
   "roster": {
     "title": "Team roster",

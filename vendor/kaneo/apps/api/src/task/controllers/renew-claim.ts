@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { taskTable } from "../../database/schema";
@@ -16,7 +16,12 @@ export async function renewHeldClaim(
 ): Promise<boolean> {
   const result = await db
     .update(taskTable)
-    .set({ claimExpiresAt: nextClaimExpiry() })
+    .set({
+      claimExpiresAt: nextClaimExpiry(),
+      // A renewal is not an edit: keep `updated_at` so the incremental board
+      // read does not re-send a task nobody changed.
+      updatedAt: sql`${taskTable.updatedAt}`,
+    })
     .where(and(eq(taskTable.id, taskId), eq(taskTable.claimedBy, agentKeyId)));
   return (result.rowCount ?? 0) > 0;
 }

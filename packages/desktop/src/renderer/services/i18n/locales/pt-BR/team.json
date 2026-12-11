@@ -275,7 +275,31 @@
     "missingRoles": "No online assistant covers these required roles: {{roles}}",
     "handToHuman": "Hand “{{title}}” to a human",
     "handToHumanDone": "Task handed to a human",
-    "projectLabel": "Quadro do projeto"
+    "projectLabel": "Quadro do projeto",
+    "handoffBadge": "Nenhum membro da equipe pode concluir esta etapa",
+    "handoffAction": "Entregar a uma pessoa",
+    "memberPaused": "O membro atribuído está pausado: {{reason}}",
+    "memberPausedShort": "pausado",
+    "health": {
+      "title": "Saúde das atribuições",
+      "window": {
+        "1h": "1 hora",
+        "6h": "6 horas",
+        "24h": "24 horas",
+        "7d": "7 dias",
+        "30d": "30 dias"
+      },
+      "claimLatency": "Latência de assunção p50 / p90",
+      "claimLatencyHint": "{{samples}} assunções no período.",
+      "unclaimed": "Não assumidas no prazo",
+      "unclaimedHint": "Tarefas atribuídas que ninguém assumiu em {{seconds}} segundos.",
+      "releases": "Liberadas",
+      "abandoned": "abandonadas",
+      "gateCoverage": "Cobertura das etapas",
+      "gateCovered": "todas cobertas",
+      "unknownAttribution": "Registros sem atribuição",
+      "unknownAttributionHint": "Registros sem pessoa ou agente, de {{total}}."
+    }
   },
   "roster": {
     "title": "Team roster",

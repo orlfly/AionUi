@@ -55,3 +55,99 @@ export const projectListItemSchema = projectSchema
   .openapi("ProjectListItem");
 
 export const projectListSchema = z.array(projectListItemSchema);
+
+/** One latency bucket; `taskIds` are the tasks behind the count. */
+export const assignmentLatencyBucketSchema = z.object({
+  key: z.string(),
+  maxSeconds: z.number().nullable(),
+  count: z.number(),
+  taskIds: z.array(z.string()),
+});
+
+export const assignmentUnclaimedTaskSchema = z.object({
+  taskId: z.string(),
+  number: z.number().nullable(),
+  title: z.string(),
+  assigneeAgentId: z.string(),
+  requiredRole: z.string().nullable(),
+  waitingSeconds: z.number(),
+  /** True once the claim deadline has passed without a claim. */
+  stalled: z.boolean(),
+});
+
+export const assignmentGateRoleSchema = z.object({
+  role: z.string(),
+  stage: z.string(),
+  rosterAgents: z.number(),
+  /** False when the team has no agent for the role that owns the stage. */
+  covered: z.boolean(),
+  waitingTaskIds: z.array(z.string()),
+});
+
+/**
+ * Everything a client needs to answer "did this assignment land, and if not
+ * why", computed from the board records alone. Every actionable number carries
+ * the task ids behind it, and the window plus the unknown-attribution count are
+ * stated explicitly.
+ */
+export const assignmentHealthSchema = z
+  .object({
+    projectId: z.string(),
+    window: z.object({
+      key: z.string(),
+      seconds: z.number(),
+      from: responseTimestamp,
+      to: responseTimestamp,
+    }),
+    claimLatency: z.object({
+      samples: z.number().openapi({
+        description:
+          "Number of first claims in the window that had a known assignment moment.",
+      }),
+      p50Seconds: z.number().nullable(),
+      p90Seconds: z.number().nullable(),
+      buckets: z.array(assignmentLatencyBucketSchema),
+      taskIds: z.array(z.string()),
+    }),
+    unclaimed: z.object({
+      count: z.number(),
+      claimDeadlineSeconds: z.number(),
+      tasks: z.array(assignmentUnclaimedTaskSchema),
+    }),
+    pastDeadline: z.object({
+      count: z.number(),
+      taskIds: z.array(z.string()),
+    }),
+    releases: z.object({
+      count: z.number(),
+      abandonedCount: z.number().openapi({
+        description:
+          "Releases whose record states the delivery was abandoned, not a manual hand-back.",
+      }),
+      records: z.array(
+        z.object({
+          activityId: z.string(),
+          taskId: z.string().nullable(),
+          createdAt: responseTimestamp,
+          reason: z.string(),
+        }),
+      ),
+    }),
+    gateCoverage: z.object({
+      /** True when every gate role in use has at least one roster agent. */
+      covered: z.boolean(),
+      roles: z.array(assignmentGateRoleSchema),
+    }),
+    attribution: z.object({
+      human: z.number(),
+      agent: z.number(),
+      system: z.number(),
+      /** Records written before persona attribution existed. */
+      unknown: z.number(),
+      total: z.number(),
+      bySource: z.record(z.string(), z.number()),
+    }),
+  })
+  .openapi("AssignmentHealth");
+
+export type AssignmentHealth = z.infer<typeof assignmentHealthSchema>;
