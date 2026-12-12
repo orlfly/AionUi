@@ -8,7 +8,7 @@ import type { IChannelPairingRequest, IChannelPluginStatus, IChannelUser } from 
 import { assistants, channel } from '@/common/adapter/ipcBridge';
 import { isAionrsAssistant, type Assistant } from '@/common/types/agent/assistantTypes';
 import { resolveLocaleKey } from '@/common/utils';
-import { getBaseUrl } from '@/common/adapter/httpBridge';
+import { getAuthToken, getBaseUrl } from '@/common/adapter/httpBridge';
 import { resolveAssistantName } from '@/renderer/utils/model/assistantDisplay';
 import { formatDateTime } from '@/renderer/services/i18n/format';
 import GoogleModelSelector from '@/renderer/pages/conversation/platforms/gemini/GoogleModelSelector';
@@ -252,7 +252,15 @@ const WeixinConfigForm: React.FC<WeixinConfigFormProps> = ({ pluginStatus, model
     setLoginState('loading_qr');
     setQrcodeDataUrl(null);
 
-    const es = new EventSource(`${getBaseUrl()}/api/channel/weixin/login`);
+    // `EventSource` cannot set an Authorization header, so the session token
+    // rides in the query string; the route is one of the few allowed to accept
+    // it that way. Without it the stream 401s and the dialog reports a login
+    // failure before any QR code can arrive.
+    const token = getAuthToken();
+    const loginUrl = `${getBaseUrl()}/api/channel/weixin/login${
+      token ? `?access_token=${encodeURIComponent(token)}` : ''
+    }`;
+    const es = new EventSource(loginUrl);
     eventSourceRef.current = es;
 
     es.addEventListener('qr', (e: MessageEvent) => {
