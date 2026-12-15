@@ -103,8 +103,12 @@ transition that enters a gate (`handoffGap`):
 
 - the stage owner comes from `task-stage.ts` (`code-review`, `testing`,
   `product-design`/`devops`), so the flag cannot drift from the guard;
-- a task held by an agent whose role cannot advance the stage is flagged even
-  when the roster covers the role (`5.3`);
+- the gap is roster coverage only: a stage whose owning role has no roster
+  agent (`5.3`). An earlier rule also flagged an assignee whose role could not
+  advance the stage, but a task entering a gate still carries the previous
+  stage's assignee, so that rule fired on every submission (103 `handoff_required`
+  records, `ready-for-release` tasks badged "needs a person" while a devops agent
+  claimed them minutes later) and was removed;
 - a task already marked `requiredRole === 'human'` is not flagged again;
 - a single-agent roster never flags: there is no team to hand work around, and
   the person working the project is the fallback already.

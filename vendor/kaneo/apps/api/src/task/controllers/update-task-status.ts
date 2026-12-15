@@ -191,7 +191,6 @@ async function updateTaskStatus({
       status,
       requiredRole: nextRequiredRole,
       submittedRole: nextSubmittedRole,
-      userId: existingTask.userId,
     },
     projectRow?.teamId,
   );

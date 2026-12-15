@@ -37,7 +37,7 @@
 
 - [x] 5.1 Derive `handoff_required` on the board read for gate stages whose owning role has no roster agent in the project's team.
 - [x] 5.2 Record the gap on the transition that enters such a stage, without rejecting it.
-- [x] 5.3 Flag an assignment whose agent role cannot advance the stage the task is entering.
+- [x] 5.3 Keep the flag to roster coverage only: an assignee whose role cannot advance the stage is not flagged while a roster agent holds that role (the stricter rule fired on every gate entry and was removed).
 - [x] 5.4 Tests: no reviewer on the roster marks the task for handoff; a covered stage is unaffected; single-agent projects never show the flag.
 
 ## 6. Renderer surface

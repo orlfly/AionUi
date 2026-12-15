@@ -51,9 +51,12 @@ export async function loadRosterRoles(teamId: string): Promise<RosterRoles> {
  * True when this assignment cannot be finished by the agents on the roster, so a
  * person has to take it.
  *
- * Two shapes of the same gap:
- * 1. The stage's owning role has no agent on the roster.
- * 2. The task is held by an agent whose role cannot advance that stage.
+ * The gap is roster coverage: a gate stage whose owning role has no agent on the
+ * team. The former second rule (an assignee whose role cannot advance the stage)
+ * was wrong, not stricter: a task entering a gate still carries the *previous*
+ * stage's assignee, so every submission flagged a handoff and the badges were
+ * noise — `ready-for-release` tasks showed "needs a person" while a devops agent
+ * on the roster claimed them minutes later.
  *
  * A single-agent roster never flags: there is no team to hand work around, and
  * the person working the project is already the fallback.
@@ -63,7 +66,6 @@ export function needsHumanHandoff(
     status: string;
     requiredRole: string | null;
     submittedRole: string | null;
-    userId: string | null;
   },
   roster: RosterRoles,
 ): boolean {
@@ -72,11 +74,6 @@ export function needsHumanHandoff(
   const stageRole = stageOwningRole(task);
   if (!stageRole) return false;
   if (roster.size <= 1) return false;
-
-  const assigneeRole = task.userId
-    ? (roster.roleByAgent.get(task.userId) ?? null)
-    : null;
-  if (assigneeRole) return assigneeRole !== stageRole;
   return !roster.roles.has(stageRole);
 }
 
@@ -90,7 +87,6 @@ export async function handoffGap(
     status: string;
     requiredRole: string | null;
     submittedRole: string | null;
-    userId: string | null;
   },
   teamId: string | null | undefined,
 ): Promise<string | null> {

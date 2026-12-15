@@ -28,7 +28,7 @@ When the board cannot be loaded or a mutation conflicts with newer server state,
 
 ### Requirement: Gate roles are ready before work enters a gate
 
-A board stage that only its owning role can advance SHALL be entered only when that role is present in the team roster. When a task would enter such a stage and no roster agent holds the role, the board SHALL record the gap and mark the task for explicit human handoff, and the team view SHALL show the task as needing a person. Assignment to an agent whose roster role does not cover the stage the task is entering MUST be flagged before the task is left in that stage.
+A board stage that only its owning role can advance SHALL be entered only when that role is present in the team roster. When a task would enter such a stage and no roster agent holds the role, the board SHALL record the gap and mark the task for explicit human handoff, and the team view SHALL show the task as needing a person. The gap is roster coverage alone: a stage that a roster agent covers MUST NOT be flagged merely because the task still carries the previous stage's assignee, since a task entering a gate is claimed by the covering agent rather than handed to a person.
 
 #### Scenario: No reviewer on the roster
 
@@ -40,10 +40,10 @@ A board stage that only its owning role can advance SHALL be entered only when t
 - **WHEN** a task moves to a stage whose role has a roster agent
 - **THEN** no handoff is recorded and the normal wake and claim path applies
 
-#### Scenario: Assignee role does not cover the next stage
+#### Scenario: Covered stage still carries the previous assignee
 
-- **WHEN** a task is assigned to a roster agent whose role cannot advance the stage the task is entering
-- **THEN** the assignment surfaces the mismatch instead of leaving the task to stall silently
+- **WHEN** a task enters a gate stage whose role a roster agent holds, and the task's assignee is still the agent of the previous stage
+- **THEN** no handoff is recorded, so the covering agent's normal claim and wake path stays the only signal
 
 ### Requirement: Assignment health is visible from the records
 

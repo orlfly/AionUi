@@ -77,6 +77,7 @@ describe.skipIf(!enabled)('Kaneo handoff readiness', () => {
       })
     ).body as { id: string };
 
+    const agentIds = new Map<string, string>();
     for (const role of roles) {
       const reply = await request(`/api/team/${team.id}/agents`, {
         method: 'POST',
@@ -88,6 +89,7 @@ describe.skipIf(!enabled)('Kaneo handoff readiness', () => {
         cookie,
       });
       expect(reply.status, JSON.stringify(reply.body)).toBe(200);
+      agentIds.set(role, (reply.body as { id: string }).id);
     }
 
     const createTask = async (body: Record<string, unknown> = {}) => {
@@ -123,7 +125,7 @@ describe.skipIf(!enabled)('Kaneo handoff readiness', () => {
       return reply.body as Record_[];
     };
 
-    return { cookie, team, project, createTask, boardTask, records };
+    return { cookie, team, project, agentIds, createTask, boardTask, records };
   }
 
   it('flags a gate stage no roster agent owns', async () => {
@@ -139,6 +141,20 @@ describe.skipIf(!enabled)('Kaneo handoff readiness', () => {
     const ctx = await setup(['coding']);
     const review = await ctx.createTask({ status: 'in-review' });
     expect((await ctx.boardTask(review.id)).handoffRequired).toBe(false);
+  });
+
+  it('does not flag a covered stage that is still held by the previous role', async () => {
+    const ctx = await setup(['coding', 'testing']);
+    // The task enters in-testing while the coding agent is still its assignee:
+    // the testing agent on the roster is about to claim it, so nobody needs a
+    // person here.
+    const task = await ctx.createTask({
+      status: 'in-testing',
+      requiredRole: 'testing',
+      userId: ctx.agentIds.get('coding'),
+    });
+
+    expect((await ctx.boardTask(task.id)).handoffRequired).toBe(false);
   });
 
   it('records the gap when a transition enters an uncovered stage', async () => {
