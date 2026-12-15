@@ -8,6 +8,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useKaneoRealtime } from '@/renderer/pages/projects/hooks/useKaneoRealtime';
+import { kaneoRelayConnectionCount } from '@/renderer/services/kaneo/kaneoRelay';
 
 vi.mock('@/common/adapter/httpBridge', () => ({
   getBaseUrl: () => 'http://core.test',
@@ -110,7 +111,7 @@ describe('useKaneoRealtime', () => {
 
     act(() => source.emit('snapshot'));
     expect(result.current.degraded).toBe(false);
-    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent).toHaveBeenCalled();
   });
 
   it('does not connect while disabled and closes on unmount', () => {
@@ -121,22 +122,23 @@ describe('useKaneoRealtime', () => {
     const { unmount } = renderHook(() => useKaneoRealtime(true));
     const source = FakeEventSource.instances[0];
     unmount();
+    // The relay belongs to the module, not the component: the last subscriber
+    // leaving is what closes the shared stream.
     expect(source.closed).toBe(true);
-    expect(source.listeners.get('snapshot')?.size).toBe(0);
+    expect(kaneoRelayConnectionCount()).toBe(0);
   });
 
-  it('refreshes each subscribed client independently', () => {
+  it('serves every client from one shared connection', () => {
     const first = vi.fn();
     const second = vi.fn();
     renderHook(() => useKaneoRealtime(true, first));
     renderHook(() => useKaneoRealtime(true, second));
 
-    expect(FakeEventSource.instances).toHaveLength(2);
+    // One stream for the whole renderer: a second surface must not double the
+    // polling behind the relay.
+    expect(FakeEventSource.instances).toHaveLength(1);
     act(() => FakeEventSource.instances[0].emit('snapshot'));
     expect(first).toHaveBeenCalledTimes(1);
-    expect(second).not.toHaveBeenCalled();
-
-    act(() => FakeEventSource.instances[1].emit('snapshot'));
     expect(second).toHaveBeenCalledTimes(1);
   });
 });
