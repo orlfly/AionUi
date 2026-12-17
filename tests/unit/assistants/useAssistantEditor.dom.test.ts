@@ -53,8 +53,15 @@ vi.mock('@/renderer/hooks/mcp/catalog', () => ({
   })),
 }));
 
+const kaneoSyncMock = vi.hoisted(() => ({
+  syncKaneoSkillCatalog: vi.fn(),
+}));
+
+vi.mock('@/renderer/services/kaneo/kaneoSync', () => kaneoSyncMock);
+
 import { useAssistantEditor } from '@/renderer/hooks/assistant/useAssistantEditor';
 import { ipcBridge } from '@/common';
+import { syncKaneoSkillCatalog } from '@/renderer/services/kaneo/kaneoSync';
 import type { AssistantListItem } from '@/renderer/pages/settings/AssistantSettings/types';
 import { mutate as swrMutate } from 'swr';
 
@@ -127,6 +134,7 @@ describe('useAssistantEditor', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(syncKaneoSkillCatalog).mockResolvedValue([]);
     (ipcBridge.assistants.get.invoke as any).mockResolvedValue(mockAssistantDetail);
     (ipcBridge.fs.listAvailableSkills.invoke as any).mockResolvedValue([]);
     (ipcBridge.mcpService.listServers.invoke as any).mockResolvedValue([
@@ -324,6 +332,41 @@ describe('useAssistantEditor', () => {
     expect(result.current.defaultPermissionMode).toBe('auto');
     expect((result.current as any).defaultThoughtLevelMode).toBe('auto');
     expect(result.current.defaultMcpMode).toBe('auto');
+  });
+
+  it('reloads the skill catalog when Kaneo imports skills for the picker', async () => {
+    (ipcBridge.fs.listAvailableSkills.invoke as any)
+      .mockResolvedValueOnce([{ name: 'kaneo-claim-task' }])
+      .mockResolvedValueOnce([{ name: 'kaneo-claim-task' }, { name: 'kaneo-openspec-propose' }]);
+    vi.mocked(syncKaneoSkillCatalog).mockResolvedValue(['kaneo-openspec-propose']);
+
+    const { result } = renderHook(() => useAssistantEditor(defaultParams));
+
+    await act(async () => {
+      await result.current.handleCreate();
+    });
+
+    await waitFor(() =>
+      expect(result.current.availableSkills.map((skill) => skill.name)).toEqual([
+        'kaneo-claim-task',
+        'kaneo-openspec-propose',
+      ])
+    );
+    expect(syncKaneoSkillCatalog).toHaveBeenCalledWith([{ name: 'kaneo-claim-task' }]);
+    expect(ipcBridge.fs.listAvailableSkills.invoke).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the first skill list when Kaneo has nothing new to import', async () => {
+    (ipcBridge.fs.listAvailableSkills.invoke as any).mockResolvedValue([{ name: 'kaneo-claim-task' }]);
+
+    const { result } = renderHook(() => useAssistantEditor(defaultParams));
+
+    await act(async () => {
+      await result.current.handleCreate();
+    });
+
+    expect(result.current.availableSkills.map((skill) => skill.name)).toEqual(['kaneo-claim-task']);
+    expect(ipcBridge.fs.listAvailableSkills.invoke).toHaveBeenCalledTimes(1);
   });
 
   it('calls handleSave for creating new assistant', async () => {

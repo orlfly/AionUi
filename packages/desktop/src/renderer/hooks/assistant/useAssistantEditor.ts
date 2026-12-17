@@ -10,6 +10,7 @@ import type {
 } from '@/renderer/pages/settings/AssistantSettings/types';
 import { ensureBackendMcpCatalog } from '@/renderer/hooks/mcp/catalog';
 import { getSkillImportErrorMessage } from '@/renderer/pages/settings/SkillsSettings/skillImportMessages';
+import { syncKaneoSkillCatalog } from '@/renderer/services/kaneo/kaneoSync';
 import { emitter } from '@/renderer/utils/emitter';
 import { assistantOrderAfterToggle, selectableAssistants } from '@/renderer/utils/model/assistantSelection';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -127,16 +128,33 @@ export const useAssistantEditor = ({
     [localeKey]
   );
 
+  /**
+   * Load the skill catalog for the editor's skill picker, first importing
+   * Kaneo role-template skills that the local catalog is still missing.
+   *
+   * Assistant creation from the Kaneo tab imports the skills of the role it
+   * creates but an assistant that already exists has no such trigger, so a
+   * skill shipped by a newer Kaneo bundle (or a role it does not use) would
+   * never appear among the selectable skills. The sync is idempotent and
+   * best-effort: with no Kaneo link the local catalog is used as-is.
+   */
+  const loadSkillCatalog = useCallback(async () => {
+    const skillsList = await ipcBridge.fs.listAvailableSkills.invoke();
+    const imported = await syncKaneoSkillCatalog(skillsList);
+    if (imported.length === 0) return skillsList;
+    return ipcBridge.fs.listAvailableSkills.invoke();
+  }, []);
+
   const loadEditorResources = useCallback(
     async (assistantId: string) => {
       const [detail, skillsList, mcpServers] = await Promise.all([
         loadAssistantDetail(assistantId),
-        ipcBridge.fs.listAvailableSkills.invoke(),
+        loadSkillCatalog(),
         ensureBackendMcpCatalog().then(({ allServers }) => allServers),
       ]);
       return { detail, skillsList, autoSkills: deriveBuiltinAutoSkills(skillsList), mcpServers };
     },
-    [loadAssistantDetail]
+    [loadAssistantDetail, loadSkillCatalog]
   );
 
   useEffect(() => {
@@ -297,7 +315,7 @@ export const useAssistantEditor = ({
 
     try {
       const [skillsList, mcpServers] = await Promise.all([
-        ipcBridge.fs.listAvailableSkills.invoke(),
+        loadSkillCatalog(),
         ensureBackendMcpCatalog().then(({ allServers }) => allServers),
       ]);
       setAvailableSkills(skillsList);

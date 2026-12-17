@@ -393,6 +393,48 @@ export async function importKaneoSkill(
 }
 
 /**
+ * Import the Kaneo role-template skills that are missing from the user catalog.
+ *
+ * `listAvailableSkills` is the only source the assistant editor's skill picker
+ * reads, so a skill shipped by a newer Kaneo bundle (a role's new workflow
+ * skill, say) stays invisible there until it has been imported as
+ * `kaneo-<skill>`. The Kaneo create tab imports the skills of the one role it
+ * is creating; assistants that already exist never pass through that path, so
+ * the editor refreshes the catalog first. Idempotent and best-effort: a
+ * logged-out, unlinked or unreachable Kaneo leaves the catalog untouched.
+ *
+ * Returns the imported names (empty when nothing was missing).
+ */
+export async function syncKaneoSkillCatalog(installed: Array<{ name: string }>): Promise<string[]> {
+  try {
+    const installedNames = new Set(installed.map((skill) => skill.name).filter((name) => name !== ''));
+    const templates = await kaneoProjectApi.agentTemplates.invoke();
+    const skills = Array.isArray(templates?.skills) ? templates.skills : [];
+    const missing = skills
+      .map((skill) => skill.name)
+      .filter((name) => typeof name === 'string' && name !== '' && !installedNames.has(kaneoSkillName(name)));
+    if (missing.length === 0) return [];
+
+    // Only fetched once something is actually missing: the package carries
+    // every skill body and is not needed when the catalog is already current.
+    const pkg = await kaneoProjectApi.agentConfigPackage.invoke();
+    const contents = pkg && typeof pkg.skills === 'object' && pkg.skills !== null ? pkg.skills : null;
+    if (!contents) return [];
+
+    const imported: string[] = [];
+    for (const name of missing) {
+      const content = contents[name];
+      if (typeof content !== 'string' || content.trim() === '') continue;
+      const result = await importKaneoSkill(name, content);
+      if (result.ok === true) imported.push(result.name);
+    }
+    return imported;
+  } catch {
+    return [];
+  }
+}
+
+/**
  * MCP-precedence note (design D5/6.3): prepended to imported SKILL.md content
  * at staging time. Kaneo MCP tools (session-injected) take precedence over the
  * curl snippets in the skill body; env-var references degrade to "provided by
