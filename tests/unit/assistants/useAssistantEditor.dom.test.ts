@@ -54,6 +54,8 @@ vi.mock('@/renderer/hooks/mcp/catalog', () => ({
 }));
 
 const kaneoSyncMock = vi.hoisted(() => ({
+  kaneoAssistantTemplateRole: vi.fn(),
+  syncKaneoAssistantTemplates: vi.fn(),
   syncKaneoSkillCatalog: vi.fn(),
 }));
 
@@ -61,7 +63,11 @@ vi.mock('@/renderer/services/kaneo/kaneoSync', () => kaneoSyncMock);
 
 import { useAssistantEditor } from '@/renderer/hooks/assistant/useAssistantEditor';
 import { ipcBridge } from '@/common';
-import { syncKaneoSkillCatalog } from '@/renderer/services/kaneo/kaneoSync';
+import {
+  kaneoAssistantTemplateRole,
+  syncKaneoAssistantTemplates,
+  syncKaneoSkillCatalog,
+} from '@/renderer/services/kaneo/kaneoSync';
 import type { AssistantListItem } from '@/renderer/pages/settings/AssistantSettings/types';
 import { mutate as swrMutate } from 'swr';
 
@@ -134,6 +140,8 @@ describe('useAssistantEditor', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(kaneoAssistantTemplateRole).mockReturnValue(null);
+    vi.mocked(syncKaneoAssistantTemplates).mockResolvedValue({ importedSkills: [], updatedAssistants: [] });
     vi.mocked(syncKaneoSkillCatalog).mockResolvedValue([]);
     (ipcBridge.assistants.get.invoke as any).mockResolvedValue(mockAssistantDetail);
     (ipcBridge.fs.listAvailableSkills.invoke as any).mockResolvedValue([]);
@@ -354,6 +362,64 @@ describe('useAssistantEditor', () => {
     );
     expect(syncKaneoSkillCatalog).toHaveBeenCalledWith([{ name: 'kaneo-claim-task' }]);
     expect(ipcBridge.fs.listAvailableSkills.invoke).toHaveBeenCalledTimes(2);
+  });
+
+  it('syncs a Kaneo role assistant rules and role skills before loading its detail', async () => {
+    vi.mocked(kaneoAssistantTemplateRole).mockReturnValue('coding');
+    vi.mocked(syncKaneoAssistantTemplates).mockResolvedValue({
+      importedSkills: [],
+      updatedAssistants: ['kaneo-1'],
+    });
+    (ipcBridge.assistants.get.invoke as any).mockResolvedValue({
+      ...mockAssistantDetail,
+      id: 'kaneo-1',
+      template_id: 'kaneo:coding',
+      rules: { content: 'Updated role rules', storage_mode: 'user_file' },
+    });
+    const assistant: AssistantListItem = {
+      id: 'kaneo-1',
+      name: 'Coding01',
+      description: 'Coding Agent',
+      avatar: '🧩',
+      agent_id: 'agent-claude',
+      sort_order: 1,
+      source: 'user',
+      enabled: true,
+      template_id: 'kaneo:coding',
+    };
+
+    const { result } = renderHook(() => useAssistantEditor(defaultParams));
+
+    await act(async () => {
+      await result.current.handleEdit(assistant);
+    });
+
+    await waitFor(() => expect(result.current.editContext).toBe('Updated role rules'));
+    expect(syncKaneoAssistantTemplates).toHaveBeenCalledWith({ assistants: [assistant], locale: 'en' });
+    expect(vi.mocked(syncKaneoAssistantTemplates).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(ipcBridge.assistants.get.invoke).mock.invocationCallOrder[0]
+    );
+  });
+
+  it('does not sync non-Kaneo assistants on edit', async () => {
+    const assistant: AssistantListItem = {
+      id: 'a1',
+      name: 'TestAssistant',
+      description: 'Test desc',
+      avatar: '🤖',
+      agent_id: 'agent-claude',
+      sort_order: 1,
+      source: 'user',
+      enabled: true,
+    };
+
+    const { result } = renderHook(() => useAssistantEditor(defaultParams));
+
+    await act(async () => {
+      await result.current.handleEdit(assistant);
+    });
+
+    expect(syncKaneoAssistantTemplates).not.toHaveBeenCalled();
   });
 
   it('keeps the first skill list when Kaneo has nothing new to import', async () => {

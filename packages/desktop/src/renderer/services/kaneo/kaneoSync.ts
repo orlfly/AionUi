@@ -34,6 +34,7 @@ import {
   type KaneoAssistantRoleHint,
 } from './kaneoTeamProject';
 import {
+  KANEO_AGENT_ROLES,
   type KaneoConfigPackage,
   type KaneoTemplates,
   type KaneoProjectRepo,
@@ -42,6 +43,7 @@ import {
   skillAppliesToRole,
   skillsForRoleFromTemplates,
 } from './kaneoClient';
+import type { KaneoAgentConfigPackage, KaneoAgentTemplates } from '@/common/types/kaneoProjects';
 import { type KaneoEnvironmentManifest, isManifestVersionNewer, primaryRepository } from './kaneoManifest';
 import {
   type KaneoContext,
@@ -434,6 +436,270 @@ export async function syncKaneoSkillCatalog(installed: Array<{ name: string }>):
   }
 }
 
+export type KaneoAssistantTemplateSyncOptions = {
+  assistants: readonly Assistant[];
+  locale?: string;
+};
+
+export type KaneoAssistantTemplateSyncResult = {
+  /** Kaneo skills imported into the local catalog during this sync. */
+  importedSkills: string[];
+  /** Assistant ids whose rules or role skill list were updated. */
+  updatedAssistants: string[];
+};
+
+/**
+ * Role of an assistant created from a Kaneo role template.
+ *
+ * Template-created assistants carry `template_id = kaneo:<role>`. Assistants
+ * from the explicit-binding flow are named `Kaneo · <project> · <role>[...]`,
+ * so their rightmost role segment is the fallback. Anything else is not a
+ * Kaneo assistant and must never be rewritten.
+ */
+export function kaneoAssistantTemplateRole(
+  assistant: Pick<Assistant, 'template_id' | 'name'> | null | undefined
+): string | null {
+  const templateId = assistant?.template_id?.trim() ?? '';
+  if (templateId.startsWith('kaneo:')) {
+    const role = templateId.slice('kaneo:'.length).trim();
+    if ((KANEO_AGENT_ROLES as readonly string[]).includes(role)) return role;
+  }
+  const name = assistant?.name?.trim() ?? '';
+  if (!name.startsWith(KANEO_ASSISTANT_NAME_PREFIX)) return null;
+  const segments = name.split('·').map((segment) => segment.trim().toLowerCase());
+  for (let index = segments.length - 1; index >= 0; index -= 1) {
+    if ((KANEO_AGENT_ROLES as readonly string[]).includes(segments[index])) return segments[index];
+  }
+  return null;
+}
+
+/** Extract the rendered project-environment segment from an assistant rule. */
+export function extractKaneoEnvironmentSegment(content: string): string | null {
+  const start = content.indexOf(KANEO_ENV_SEGMENT_START);
+  if (start === -1) return null;
+  const end = content.indexOf(KANEO_ENV_SEGMENT_END, start);
+  if (end === -1) return null;
+  return content.slice(start, end + KANEO_ENV_SEGMENT_END.length);
+}
+
+type KaneoRichRoleTemplate = {
+  role: string;
+  content: string;
+  skills: string[];
+};
+
+function extractRichRoleTemplates(templates: KaneoAgentTemplates): KaneoRichRoleTemplate[] {
+  if (!Array.isArray(templates.templates)) return [];
+  return templates.templates
+    .map((template): KaneoRichRoleTemplate | null => {
+      const rawId = typeof template.id === 'string' ? template.id.trim() : '';
+      const role =
+        typeof template.role === 'string' && template.role.trim()
+          ? template.role.trim()
+          : rawId.startsWith('kaneo:')
+            ? rawId.slice('kaneo:'.length).trim()
+            : '';
+      if (!role) return null;
+      return {
+        role,
+        content: typeof template.content === 'string' ? template.content : '',
+        skills: Array.isArray(template.skills)
+          ? template.skills.filter((name): name is string => typeof name === 'string' && name.trim() !== '')
+          : [],
+      };
+    })
+    .filter((template): template is KaneoRichRoleTemplate => template !== null);
+}
+
+function normalizeRuleText(content: string): string {
+  return content.replace(/\r\n/g, '\n').trim();
+}
+
+function stringRecord(input: unknown): Record<string, string> {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
+  return Object.fromEntries(
+    Object.entries(input as Record<string, unknown>).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string'
+    )
+  );
+}
+
+/**
+ * Synchronize existing Kaneo assistants with the current Kaneo role
+ * templates: refresh stale installed `kaneo-<skill>` bodies, refresh their
+ * role rules (AGENTS.md, preserving an appended project-environment segment),
+ * and enable role skills that are new in this template bundle.
+ *
+ * Assistants materialized from an earlier bundle keep their old rules and
+ * role skill list forever otherwise. Only Kaneo template/binding assistants
+ * are touched, only missing role skills are added (user customizations stay),
+ * and the sync is best-effort and idempotent. Returns the ids that changed.
+ */
+export async function syncKaneoAssistantTemplates(
+  options: KaneoAssistantTemplateSyncOptions
+): Promise<KaneoAssistantTemplateSyncResult> {
+  const targets = options.assistants
+    .map((assistant) => ({ assistant, role: kaneoAssistantTemplateRole(assistant) }))
+    .filter((target): target is { assistant: Assistant; role: string } => target.role !== null);
+  if (targets.length === 0) return { importedSkills: [], updatedAssistants: [] };
+
+  try {
+    const installed = await ipcBridge.fs.listAvailableSkills.invoke();
+    const importedSkills = await syncKaneoSkillCatalog(installed);
+    let templates: KaneoAgentTemplates;
+    try {
+      templates = await kaneoProjectApi.agentTemplates.invoke();
+    } catch {
+      return { importedSkills, updatedAssistants: [] };
+    }
+    const richTemplates = extractRichRoleTemplates(templates);
+    const availableSkills = importedSkills.length > 0 ? await ipcBridge.fs.listAvailableSkills.invoke() : installed;
+    const availableNames = new Set(
+      availableSkills.map((skill) => skill.name).filter((name): name is string => typeof name === 'string')
+    );
+
+    let configPackage: KaneoAgentConfigPackage | null | undefined;
+    const loadConfigPackage = async (): Promise<KaneoAgentConfigPackage | null> => {
+      if (configPackage !== undefined) return configPackage;
+      try {
+        const raw = await kaneoProjectApi.agentConfigPackage.invoke();
+        configPackage = {
+          roles: stringRecord(raw?.roles),
+          skills: stringRecord(raw?.skills),
+        };
+      } catch {
+        configPackage = null;
+      }
+      return configPackage;
+    };
+
+    // Refresh installed copies of template skills that changed since the
+    // assistant was created (e.g. a newer bundle's workflow edits). Missing
+    // skills were already imported by syncKaneoSkillCatalog above.
+    const templateSkillNames = new Set<string>();
+    for (const skill of Array.isArray(templates.skills) ? templates.skills : []) {
+      if (typeof skill.name === 'string' && skill.name.trim() !== '') templateSkillNames.add(skill.name);
+    }
+    for (const template of richTemplates) {
+      for (const name of template.skills) {
+        if (name.trim() !== '') templateSkillNames.add(name);
+      }
+    }
+    const refreshedSkills: string[] = [];
+    const installedTemplateSkills = [...templateSkillNames].filter((name) => availableNames.has(kaneoSkillName(name)));
+    if (installedTemplateSkills.length > 0) {
+      const pkg = await loadConfigPackage();
+      if (pkg) {
+        for (const name of installedTemplateSkills) {
+          const source = pkg.skills[name];
+          if (typeof source !== 'string' || source.trim() === '') continue;
+          const targetName = kaneoSkillName(name);
+          const installedContent = await readInstalledSkillContentFrom(availableSkills, targetName);
+          if (installedContent === null) continue;
+          const expected = renderInstalledKaneoSkillContent(targetName, source);
+          if (normalizeSkillContent(installedContent) === normalizeSkillContent(expected)) continue;
+          const result = await importKaneoSkill(name, source);
+          if (result.ok === true) refreshedSkills.push(result.name);
+        }
+      }
+    }
+    const syncedSkills = Array.from(new Set([...importedSkills, ...refreshedSkills]));
+
+    const localeOption = options.locale ? { locale: options.locale } : {};
+    const updatedAssistants: string[] = [];
+
+    for (const { assistant, role } of targets) {
+      try {
+        const roleTemplate = richTemplates.find((template) => template.role === role);
+        let roleContent = roleTemplate?.content ?? '';
+        if (!roleContent.trim()) {
+          const pkg = await loadConfigPackage();
+          roleContent = pkg?.roles?.[role] ?? '';
+        }
+        if (!roleContent.trim()) continue;
+
+        const roleSkillNames = roleTemplate
+          ? roleTemplate.skills
+          : (Array.isArray(templates.skills) ? templates.skills : [])
+              .filter((skill) => skillAppliesToRole(skill.forRoles ?? null, role))
+              .map((skill) => skill.name)
+              .filter((name): name is string => typeof name === 'string' && name.trim() !== '');
+        const roleSkillIds = roleSkillNames
+          .map((name) => kaneoSkillName(name))
+          .filter((name) => availableNames.has(name));
+
+        const existingCustomSkills = Array.isArray(assistant.custom_skill_names)
+          ? assistant.custom_skill_names.filter((name): name is string => typeof name === 'string' && name !== '')
+          : [];
+        const nextCustomSkills = [...existingCustomSkills];
+        for (const skillId of roleSkillIds) {
+          if (!nextCustomSkills.includes(skillId)) nextCustomSkills.push(skillId);
+        }
+
+        let changed = false;
+        if (nextCustomSkills.length !== existingCustomSkills.length) {
+          await ipcBridge.assistants.update.invoke({
+            id: assistant.id,
+            custom_skill_names: nextCustomSkills,
+          });
+          changed = true;
+        }
+
+        const currentRules = await ipcBridge.fs.readAssistantRule
+          .invoke({ assistant_id: assistant.id, ...localeOption })
+          .catch((): string => '');
+        const envSegment = extractKaneoEnvironmentSegment(currentRules);
+        const nextRules = envSegment ? appendEnvironmentSegment(roleContent, envSegment) : roleContent;
+        if (normalizeRuleText(currentRules) !== normalizeRuleText(nextRules)) {
+          await ipcBridge.fs.writeAssistantRule.invoke({
+            assistant_id: assistant.id,
+            content: nextRules,
+            ...localeOption,
+          });
+          changed = true;
+        }
+
+        if (changed) updatedAssistants.push(assistant.id);
+      } catch (error) {
+        console.warn(`[kaneo] failed to sync assistant ${assistant.id} (${role})`, error);
+      }
+    }
+
+    return { importedSkills: syncedSkills, updatedAssistants };
+  } catch {
+    return { importedSkills: [], updatedAssistants: [] };
+  }
+}
+
+let assistantTemplateSyncInFlight: Promise<KaneoAssistantTemplateSyncResult> | null = null;
+
+/**
+ * Best-effort app-start sync of every existing Kaneo assistant. The assistant
+ * catalog is read fresh so a newly shipped bundle's role rules and role skills
+ * reach assistants created before it. Unlinked/offline installs stay quiet.
+ */
+export function syncExistingKaneoAssistants(locale?: string): Promise<KaneoAssistantTemplateSyncResult> {
+  if (assistantTemplateSyncInFlight) return assistantTemplateSyncInFlight;
+  const run = (async (): Promise<KaneoAssistantTemplateSyncResult> => {
+    try {
+      const assistants = await ipcBridge.assistants.list.invoke();
+      const result = await syncKaneoAssistantTemplates({ assistants, locale });
+      if (result.importedSkills.length > 0 || result.updatedAssistants.length > 0) {
+        const { mutate } = await import('swr');
+        await mutate('assistants.list').catch((): null => null);
+      }
+      return result;
+    } catch (error) {
+      console.warn('[kaneo] failed to sync existing assistants', error);
+      return { importedSkills: [], updatedAssistants: [] };
+    }
+  })();
+  assistantTemplateSyncInFlight = run.finally(() => {
+    assistantTemplateSyncInFlight = null;
+  });
+  return assistantTemplateSyncInFlight;
+}
+
 /**
  * MCP-precedence note (design D5/6.3): prepended to imported SKILL.md content
  * at staging time. Kaneo MCP tools (session-injected) take precedence over the
@@ -503,11 +769,14 @@ export function insertAfterFrontmatter(snippet: string, skillMdContent: string):
  * SKILL_INVALID_FRONTMATTER. It goes in only for skills that use the Kaneo
  * transport themselves; method-only skills are imported as written.
  */
-export function buildSkillZip(skillDir: string, skillMdContent: string): Blob {
+/** Content an installed `kaneo-<skill>` SKILL.md receives for a template body. */
+export function renderInstalledKaneoSkillContent(skillDir: string, skillMdContent: string): string {
   const renamed = rewriteSkillName(skillMdContent, skillDir);
-  const content = skillUsesKaneoTransport(skillMdContent)
-    ? insertAfterFrontmatter(kaneoMcpPrecedenceNote(), renamed)
-    : renamed;
+  return skillUsesKaneoTransport(skillMdContent) ? insertAfterFrontmatter(kaneoMcpPrecedenceNote(), renamed) : renamed;
+}
+
+export function buildSkillZip(skillDir: string, skillMdContent: string): Blob {
+  const content = renderInstalledKaneoSkillContent(skillDir, skillMdContent);
   const encoder = new TextEncoder();
   const nameBytes = encoder.encode(`${skillDir}/SKILL.md`);
   const dataBytes = encoder.encode(content);
@@ -910,8 +1179,19 @@ async function getKaneoContextsSnapshot(): Promise<KaneoContext[]> {
 async function readInstalledSkillContent(targetName: string): Promise<string | null> {
   try {
     const skills = await ipcBridge.fs.listAvailableSkills.invoke();
-    const found = skills.find((s: { name: string }) => s.name === targetName);
-    if (!found?.location) return null;
+    return await readInstalledSkillContentFrom(skills, targetName);
+  } catch {
+    return null;
+  }
+}
+
+async function readInstalledSkillContentFrom(
+  skills: ReadonlyArray<{ name: string; location?: string }>,
+  targetName: string
+): Promise<string | null> {
+  const found = skills.find((skill) => skill.name === targetName);
+  if (!found?.location) return null;
+  try {
     const content = await ipcBridge.fs.readFile.invoke({
       path: `${found.location}${found.location.endsWith('/') ? '' : '/'}SKILL.md`,
     });

@@ -10,7 +10,11 @@ import type {
 } from '@/renderer/pages/settings/AssistantSettings/types';
 import { ensureBackendMcpCatalog } from '@/renderer/hooks/mcp/catalog';
 import { getSkillImportErrorMessage } from '@/renderer/pages/settings/SkillsSettings/skillImportMessages';
-import { syncKaneoSkillCatalog } from '@/renderer/services/kaneo/kaneoSync';
+import {
+  kaneoAssistantTemplateRole,
+  syncKaneoAssistantTemplates,
+  syncKaneoSkillCatalog,
+} from '@/renderer/services/kaneo/kaneoSync';
 import { emitter } from '@/renderer/utils/emitter';
 import { assistantOrderAfterToggle, selectableAssistants } from '@/renderer/utils/model/assistantSelection';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -146,15 +150,18 @@ export const useAssistantEditor = ({
   }, []);
 
   const loadEditorResources = useCallback(
-    async (assistantId: string) => {
+    async (assistant: AssistantListItem) => {
+      if (kaneoAssistantTemplateRole(assistant)) {
+        await syncKaneoAssistantTemplates({ assistants: [assistant], locale: localeKey });
+      }
       const [detail, skillsList, mcpServers] = await Promise.all([
-        loadAssistantDetail(assistantId),
+        loadAssistantDetail(assistant.id),
         loadSkillCatalog(),
         ensureBackendMcpCatalog().then(({ allServers }) => allServers),
       ]);
       return { detail, skillsList, autoSkills: deriveBuiltinAutoSkills(skillsList), mcpServers };
     },
-    [loadAssistantDetail, loadSkillCatalog]
+    [loadAssistantDetail, loadSkillCatalog, localeKey]
   );
 
   useEffect(() => {
@@ -256,7 +263,7 @@ export const useAssistantEditor = ({
     resetSkillEditorState();
 
     try {
-      const { detail, skillsList, autoSkills, mcpServers } = await loadEditorResources(assistant.id);
+      const { detail, skillsList, autoSkills, mcpServers } = await loadEditorResources(assistant);
       setEditName(
         resolveLocalizedProfileField(detail.profile.name, detail.profile.name_i18n, localeKey, assistant.name || '')
       );
@@ -343,7 +350,7 @@ export const useAssistantEditor = ({
     resetSkillEditorState();
 
     try {
-      const { detail, skillsList, autoSkills, mcpServers } = await loadEditorResources(assistant.id);
+      const { detail, skillsList, autoSkills, mcpServers } = await loadEditorResources(assistant);
       setEditContext(detail.rules.content || '');
       setEditRecommendedPromptsText(resolveLocalizedRecommendedPrompts(detail, localeKey).join('\n'));
       setDefaultModelMode(detail.defaults.model.mode === 'fixed' ? 'fixed' : 'auto');

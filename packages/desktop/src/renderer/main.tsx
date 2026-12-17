@@ -88,11 +88,12 @@ configService.initialize().catch((err) => {
 });
 
 // i18n
-import './services/i18n';
+import i18n from './services/i18n';
 import { isRtlLanguage } from './services/i18n/direction';
 import { registerPwa } from './services/registerPwa';
 
 import { ipcBridge } from '@/common';
+import { resolveLocaleKey } from '@/common/utils';
 import { repairAllCronJobTimeZonesOnce } from '@renderer/pages/cron/repairCronJobTimeZone';
 import { bootstrapRendererConfig } from '@renderer/services/bootstrapRenderer';
 
@@ -351,6 +352,13 @@ const Main = () => {
   useEffect(() => {
     if (!ready) return;
     void repairAllCronJobTimeZonesOnce();
+  }, [ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    void import('@/renderer/services/kaneo/kaneoSync')
+      .then(({ syncExistingKaneoAssistants }) => syncExistingKaneoAssistants(resolveLocaleKey(i18n.language)))
+      .catch((error) => console.warn('[kaneo] assistant template sync skipped:', error));
   }, [ready]);
 
   if (!ready || !configReady) {

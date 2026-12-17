@@ -193,3 +193,22 @@ disagreement.
   `in-acceptance` (artifact role). `submit-pr` also serves the artifact roles.
 - Tests: Kaneo `handoff-readiness` (5), `role-definitions` (7), full gate suite
   74 tests; AionUi team board DOM tests (missing-role filter + handoff badge).
+
+## Group 8 — existing assistants sync role rules and skills
+
+- Existing Kaneo assistants created from earlier bundles kept their old
+  `AGENTS.md` rules, role skill list and installed `kaneo-<skill>` bodies.
+  `syncKaneoAssistantTemplates` now refreshes them against the linked Kaneo
+  role templates: stale `kaneo-<skill>` bodies are re-imported, missing role
+  skills are appended to `custom_skill_names` (user custom skills kept), and
+  role rules are rewritten preserving any appended project-environment
+  segment. Only `template_id = kaneo:<role>` and `Kaneo · … · <role>`
+  assistants are touched; unlinked/offline installs stay quiet.
+- Runs once on app start (`Main` effect after auth ready, then invalidates
+  `assistants.list`) and again for the active assistant before the editor
+  loads its resources, so a stale install also catches up when opened.
+- Tests: new `kaneoAssistantTemplateSync` suite (11 cases: rules refresh,
+  custom-skill preservation, env-segment preservation, explicit-binding names,
+  missing-skill skip, package fallback, stale skill body refresh, per-assistant
+  failure isolation, startup list mutation) plus editor DOM tests for
+  sync-before-detail and non-Kaneo skip.
