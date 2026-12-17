@@ -415,6 +415,18 @@ export function kaneoMcpPrecedenceNote(): string {
 }
 
 /**
+ * Whether a skill talks to Kaneo itself and therefore wants the precedence note.
+ *
+ * Skills that only describe a method (design, review, the openspec workflows)
+ * carry no Kaneo transport: the note there talks about curl snippets that do
+ * not exist and tells the agent "never ask the user for a key" inside a workflow
+ * that is about files and validation.
+ */
+export function skillUsesKaneoTransport(skillMdContent: string): boolean {
+  return /\bKANEO_API_URL\b|\bKANEO_AGENT_TOKEN\b/.test(skillMdContent);
+}
+
+/**
  * Rewrite the `name:` field in a SKILL.md frontmatter to `skillDir`.
  * The skills import endpoint derives the installed skill name from the
  * frontmatter `name:` when present (falling back to the zip entry folder), so
@@ -446,10 +458,14 @@ export function insertAfterFrontmatter(snippet: string, skillMdContent: string):
  * The MCP-precedence note is inserted AFTER the frontmatter block (not at the
  * top of the file): the AionCore skills importer requires the `---` frontmatter
  * to start on line 1, so a leading note would make every import fail with
- * SKILL_INVALID_FRONTMATTER.
+ * SKILL_INVALID_FRONTMATTER. It goes in only for skills that use the Kaneo
+ * transport themselves; method-only skills are imported as written.
  */
 export function buildSkillZip(skillDir: string, skillMdContent: string): Blob {
-  const content = insertAfterFrontmatter(kaneoMcpPrecedenceNote(), rewriteSkillName(skillMdContent, skillDir));
+  const renamed = rewriteSkillName(skillMdContent, skillDir);
+  const content = skillUsesKaneoTransport(skillMdContent)
+    ? insertAfterFrontmatter(kaneoMcpPrecedenceNote(), renamed)
+    : renamed;
   const encoder = new TextEncoder();
   const nameBytes = encoder.encode(`${skillDir}/SKILL.md`);
   const dataBytes = encoder.encode(content);

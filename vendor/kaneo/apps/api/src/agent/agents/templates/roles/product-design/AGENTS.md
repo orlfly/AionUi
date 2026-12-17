@@ -65,6 +65,14 @@
 - 前置进入最终列或被归档后依赖自动解除，调度器会把你派回去，不需要手工 resume
 - 只有 `blocks` 阻止开工；`subtask`、`related` 不影响派单
 
+## 规格驱动（openspec）
+
+- **看板是唯一调度者**：`openspec` 只是任务内的方法。不要为了推进某个 change 自行认领任务或连建任务链；每条 change 都由各自认领到的看板任务驱动。
+- **change 关联**：任务描述里的 `openspec change: <id>` 就是这条任务的 change；没有就 `openspec list --json` 按标题匹配；仍匹配不到就按任务描述做，并在评论注明「未关联 change」。**你建任务时，凡属于某个 change 的，必须在描述里写一行 `openspec change: <id>`。**
+- **CLI**：`command -v openspec || ls "$HOME/.npm/bin/openspec"`。不可用时按任务描述交付并在评论注明「未执行 openspec」，不要停下，也不要 pause。
+- **无人在环**：不要向用户提问、不要等确认；歧义写进产出文档的 Assumptions / Non-goals 或任务评论；真受阻用 `pause` 带原因。
+- **你的 spec 技能**：`openspec-propose`（新建 change：proposal / specs 增量 / tasks）、`openspec-update-change`（修订既有 change）。`tasks.md` 由你拆分；不替 `coding` 勾 `- [x]`，不做 `openspec archive`。
+
 ## 处理中发现前置任务
 
 处理过程中如果发现必须先完成别的工作（缺仓库、缺接口、缺配置、缺设计等）才能继续：

@@ -13,12 +13,14 @@ import {
   type KaneoTemplates,
 } from '@renderer/services/kaneo/kaneoClient';
 import {
+  KANEO_PRECEDENCE_START,
   buildClaimPrompt,
   buildSkillZip,
   findKaneoAssistant,
   kaneoAssistantName,
   kaneoSkillName,
   rewriteSkillName,
+  skillUsesKaneoTransport,
 } from '@renderer/services/kaneo/kaneoSync';
 import type { Assistant } from '@common/types/agent/assistantTypes';
 
@@ -144,6 +146,25 @@ describe('buildSkillZip', () => {
       }
     }
     expect(found).toBe(true);
+  });
+
+  /** Entries are stored uncompressed, so the SKILL.md text is readable in the blob. */
+  const zipText = async (blob: Blob): Promise<string> => new TextDecoder().decode(new Uint8Array(await blob.arrayBuffer()));
+
+  it('adds the MCP precedence note only when the skill talks to Kaneo itself', async () => {
+    const kaneoSkill = '---\nname: claim\n---\n\ncurl "$KANEO_API_URL/api/task/claim-next" -H "Authorization: Bearer $KANEO_AGENT_TOKEN"\n';
+    const methodSkill = '---\nname: openspec-propose\n---\n\nRun openspec new change and write proposal.md.\n';
+
+    expect(await zipText(buildSkillZip('kaneo-claim-task', kaneoSkill))).toContain(KANEO_PRECEDENCE_START);
+    const methodZip = await zipText(buildSkillZip('kaneo-openspec-propose', methodSkill));
+    expect(methodZip).not.toContain(KANEO_PRECEDENCE_START);
+    // The name rewrite still applies, so the import keeps the kaneo- prefix.
+    expect(methodZip).toContain('name: kaneo-openspec-propose');
+  });
+
+  it('detects Kaneo transport by the credential env vars the host injects', () => {
+    expect(skillUsesKaneoTransport('curl "$KANEO_API_URL" -H "Authorization: Bearer $KANEO_AGENT_TOKEN"')).toBe(true);
+    expect(skillUsesKaneoTransport('openspec status --change demo')).toBe(false);
   });
 });
 

@@ -80,6 +80,58 @@ The file retains the upstream frontmatter (including `license: Complete terms in
 
 ---
 
+## Source 3: OpenSpec (@fission-ai/openspec, https://github.com/Fission-AI/OpenSpec)
+
+### License: MIT
+
+```
+MIT License
+
+Copyright (c) 2024 OpenSpec Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Bundled skills
+
+The following SKILL.md files are derived from the `openspec` CLI's bundled
+workflow skills (propose / update-change / apply-change / explore /
+sync-specs / archive-change):
+
+- `openspec-propose`
+- `openspec-update-change`
+- `openspec-apply-change`
+- `openspec-spec-check`
+- `openspec-archive-change`
+
+### Modifications
+
+Rewritten as headless team editions: the `openspec <subcommand>` steps are kept
+(the CLI is the interface contract), while the interactive "ask the user"
+branches are replaced with the board-task inputs, a per-role ownership table
+(who may write or archive which artifact), and the gate transitions the Kaneo
+claim/gate flow uses. The upstream `allowed-tools` frontmatter is dropped and a
+`for_roles` line is added so each template reaches only the roles that own its
+stage.
+
+---
+
 ## Patent Grant Notice (Apache 2.0 §3)
 
 By using, modifying, or distributing the `frontend-design` skill, recipients of the upstream Apache 2.0 grant receive a perpetual, worldwide, non-exclusive, royalty-free patent license from the upstream contributors to make, use, and distribute the skill, subject to the terms of the Apache License 2.0. This notice preserves the upstream patent grant as part of this redistributed work.
@@ -88,4 +140,4 @@ By using, modifying, or distributing the `frontend-design` skill, recipients of 
 
 ## Trademarks
 
-This notice does not grant permission to use the trade names, trademarks, service marks, or product names of the upstream projects (Anthropic, ECC, affaan-m) except as required for describing the origin of the work.
+This notice does not grant permission to use the trade names, trademarks, service marks, or product names of the upstream projects (Anthropic, ECC, affaan-m, OpenSpec) except as required for describing the origin of the work.

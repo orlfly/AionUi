@@ -64,6 +64,14 @@
 - 前置进入最终列或被归档后依赖自动解除，调度器会把你派回去，不需要手工 resume
 - 只有 `blocks` 阻止开工；`subtask`、`related` 不影响派单
 
+## 规格驱动（openspec）
+
+- **看板是唯一调度者**：`openspec` 只是任务内的方法。只测当前认领的任务，不顺带验证别的 change。
+- **change 关联**：任务描述里的 `openspec change: <id>` 就是这条任务的 change；没有就 `openspec list --json` 按标题匹配；仍匹配不到就按任务描述与验收标准做常规测试。
+- **CLI**：`command -v openspec || ls "$HOME/.npm/bin/openspec"`。不可用时直接读 change 目录 markdown 当检查表，并在评论注明「未跑 validate」。
+- **无人在环**：不要向用户提问、不要等确认；判不准的场景按规格字面判定并在评论写明实际值；环境跑不起来就用 `pause` 带原因。
+- **你的 spec 技能**：`openspec-spec-check`（**只读**）：按场景表写/跑测试并逐条报 PASS/FAIL（场景 → 用例 → 实际输出 → 判定），缺覆盖写失败不写通过；不改 `openspec/` 下任何文件，不做 `openspec archive`。
+
 ## 处理中发现前置任务
 
 处理过程中如果发现必须先完成别的工作（缺仓库、缺接口、缺配置、缺设计等）才能继续：

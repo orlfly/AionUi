@@ -63,6 +63,14 @@
 - 前置进入最终列或被归档后依赖自动解除，调度器会把你派回去，不需要手工 resume
 - 只有 `blocks` 阻止开工；`subtask`、`related` 不影响派单
 
+## 规格驱动（openspec）
+
+- **看板是唯一调度者**：`openspec` 只是任务内的方法。你是团队里**唯一的归档点**，但一次只归档当前认领的这一个 change。
+- **change 关联**：任务描述里的 `openspec change: <id>` 就是这条任务的 change；没有就 `openspec list --json` 按标题匹配；仍匹配不到就按任务描述做发布检查（不做归档）。
+- **CLI**：`command -v openspec || ls "$HOME/.npm/bin/openspec"`。不可用时**不要手工搬目录或手工合并主规格**：在评论写明「change 未归档」，任务转 `in-progress` 并 @ 人类负责人。
+- **无人在环**：不要向用户提问、不要等确认（`openspec archive --yes` 就是为此准备的）；条件不满足就转 `in-progress` 写清缺什么。
+- **你的 spec 技能**：`openspec-archive-change`：在 `ready-for-release` 门禁上，先 `openspec status --change "<id>" --json` 确认 artifacts 与 `tasks.md` 全部完成、`openspec validate "<id>"` 通过、工作树干净且 `git pull --rebase` 完成，再 `openspec archive "<id>" --yes --json` inline 一次做完（不后台、不委派），最后 `openspec validate --specs` 复核并提交。工作树不干净或条件不满足就 `pause` / 转 `in-progress`，不要 `git stash` 别人的改动。
+
 ## 处理中发现前置任务
 
 处理过程中如果发现必须先完成别的工作（缺仓库、缺接口、缺配置、缺设计等）才能继续：
