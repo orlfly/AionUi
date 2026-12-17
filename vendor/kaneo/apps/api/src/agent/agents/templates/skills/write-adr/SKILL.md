@@ -129,7 +129,7 @@ rg "app\.(get|post|put|delete)" repo/apps/api/src --type ts -l
 - **不要直接编写实现代码**（.ts/.tsx/.py/.go 等）
 - **不要修改数据库 schema 或 API 路由**（决策记录，不实施）
 - **不要运行测试或构建**
-- **不要创建包含代码变更的 PR**（仅文档变更可提交 PR）
+- **不要创建包含代码变更的 MR/PR**（文档变更的 MR/PR 在 `in-acceptance` 验收通过后创建）
 - 必须考虑现有系统的影响，明确标注 breaking change
 
 ## 质量标准

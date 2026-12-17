@@ -16,6 +16,7 @@ const updateTaskInvoke = vi.fn();
 const boardError = vi.hoisted(() => ({ current: undefined as unknown }));
 const boardVisible = vi.hoisted(() => ({ current: true }));
 const taskRequiredRole = vi.hoisted(() => ({ current: undefined as string | undefined }));
+const taskStatus = vi.hoisted(() => ({ current: 'ready-for-release' as string }));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -75,7 +76,7 @@ vi.mock('@renderer/pages/projects/hooks/useProjectBoard', () => ({
                 title: 'Remote work',
                 projectId: 'p1',
                 number: 1,
-                status: 'todo',
+                status: taskStatus.current,
                 priority: 'medium',
                 position: 0,
                 userId: null,
@@ -164,6 +165,7 @@ beforeEach(() => {
   boardError.current = undefined;
   boardVisible.current = true;
   taskRequiredRole.current = undefined;
+  taskStatus.current = 'ready-for-release';
   agentsInvoke.mockResolvedValue([
     {
       id: 'agent-remote',
@@ -239,6 +241,7 @@ test('surfaces a retry when the selected project can no longer be loaded', async
 test('warns when no roster agent covers a required role and can hand it to a human', async () => {
   projectsInvoke.mockResolvedValue({ projects: [{ id: 'p1', name: 'One', slug: 'one', teamId: 't1' }] });
   taskRequiredRole.current = 'devops';
+  taskStatus.current = 'ready-for-release';
   selection.current = 'p1';
 
   render(<TeamBoardPanel team={team('t5')} />);
@@ -247,4 +250,16 @@ test('warns when no roster agent covers a required role and can hand it to a hum
   expect(screen.getByTestId('team-board-missing-roles')).toHaveTextContent('devops');
   screen.getByText('Hand “Remote work” to a human').click();
   await waitFor(() => expect(updateTaskInvoke).toHaveBeenCalledWith({ taskId: 'task-1', requiredRole: 'human' }));
+});
+
+test('does not hand work to a person from an earlier agent gate', async () => {
+  projectsInvoke.mockResolvedValue({ projects: [{ id: 'p1', name: 'One', slug: 'one', teamId: 't1' }] });
+  taskRequiredRole.current = 'code-review';
+  taskStatus.current = 'in-review';
+  selection.current = 'p1';
+
+  render(<TeamBoardPanel team={team('t6')} />);
+
+  await waitFor(() => expect(screen.getByTestId('team-board-panel')).toBeInTheDocument());
+  expect(screen.queryByTestId('team-board-missing-roles')).not.toBeInTheDocument();
 });

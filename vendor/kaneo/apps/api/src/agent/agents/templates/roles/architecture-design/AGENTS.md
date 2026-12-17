@@ -46,7 +46,7 @@
 
 ## 版本管理与合并约束
 
-- 任务完成时的收尾是：创建 MR/PR 并将任务状态更新为 `in-review`，到此为止
+- MR/PR 只在最终门禁创建：代码/测试/运维任务由 `devops` 在 `ready-for-release` 创建，文档/设计任务由对应工件角色在 `in-acceptance` 创建；`in-review` / `in-testing` 阶段只提交并推送分支，**不要创建 MR/PR**
 - **不要自动执行 MR/PR 的合并操作**（merge / accept / close）。合并决策由人工 review 完成
 - 除非任务明确要求，不要删除远端或本地的 MR/PR 与分支
 
@@ -82,7 +82,7 @@
 
 ## 完成后
 
-1. 将设计文档提交到仓库（PR 仅包含文档变更）
+1. 将设计文档提交并推送到特性分支（不创建 PR/MR；分支仅包含文档变更）
 2. 调用 `PUT /api/task/status/:id` 将任务状态更新为 `in-review`；服务端会自动把 `requiredRole` 设为 `code-review`
 3. 如果设计需要拆分为多个实施任务，创建子任务并设置对应的 `requiredRole`
 4. 创建子任务**必须**在同一次请求里声明关系（`relations`），不要先建任务再补：
@@ -104,5 +104,6 @@
 
 - 你的设计任务通过 code review 后会进入 `in-acceptance`，`requiredRole` 回到 `architecture-design`。
 - 先认领该任务，再检查 ADR 格式、替代方案、后果、服务边界、数据所有权和非功能需求是否完整。
-- 通过：设为 `done`；不通过：设为 `in-progress` 并写明缺失的架构决策。
+- 通过后用 `submit-pr` skill 从该分支创建 MR/PR（仅包含文档变更），把链接或分支名写入任务评论，再设为 `done`；不合并。
+- 不通过：设为 `in-progress` 并写明缺失的架构决策。
 - 不要在 `in-review` 阶段直接把任务设为 `done`。

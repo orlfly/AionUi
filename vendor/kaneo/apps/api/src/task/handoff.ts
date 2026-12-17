@@ -1,12 +1,15 @@
 import { eq } from "drizzle-orm";
 import db from "../database";
 import { agentTable, teamAgentTable } from "../database/schema";
-import { gateRequiredRole, isGateStatus } from "./task-stage";
+import { gateRequiredRole } from "./task-stage";
 
 /**
  * Who owns a stage, for the purpose of deciding whether a person has to take
- * the work. Gate stages are owned by their role; implementation stages are
- * owned by whoever claims them, so they never need a handoff.
+ * the work. Only the final delivery gates can be handed to a person:
+ * `ready-for-release` is owned by `devops` and `in-acceptance` by the artifact
+ * role that submitted the work. `in-review` and `in-testing` are agent gates
+ * and never flag a human handoff; implementation stages are owned by whoever
+ * claims them.
  */
 export function stageOwningRole(task: {
   status: string;
@@ -14,14 +17,8 @@ export function stageOwningRole(task: {
   submittedRole: string | null;
 }): string | null {
   const status = task.status;
-  if (!isGateStatus(status) && status !== "in-review") return null;
-  if (status === "in-review") return "code-review";
-  if (isGateStatus(status)) {
-    return (
-      task.requiredRole ?? gateRequiredRole(status, task.submittedRole)
-    );
-  }
-  return null;
+  if (status !== "ready-for-release" && status !== "in-acceptance") return null;
+  return task.requiredRole ?? gateRequiredRole(status, task.submittedRole);
 }
 
 /** Roles present on a team's roster, and how many agents the roster holds. */
@@ -51,8 +48,9 @@ export async function loadRosterRoles(teamId: string): Promise<RosterRoles> {
  * True when this assignment cannot be finished by the agents on the roster, so a
  * person has to take it.
  *
- * The gap is roster coverage: a gate stage whose owning role has no agent on the
- * team. The former second rule (an assignee whose role cannot advance the stage)
+ * The gap is roster coverage at a final delivery gate (`ready-for-release` or
+ * `in-acceptance`) whose owning role has no agent on the team. Earlier gates
+ * (`in-review`, `in-testing`) stay with agents. The former assignee-role rule
  * was wrong, not stricter: a task entering a gate still carries the *previous*
  * stage's assignee, so every submission flagged a handoff and the badges were
  * noise — `ready-for-release` tasks showed "needs a person" while a devops agent

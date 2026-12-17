@@ -125,7 +125,7 @@ test('hides itself when the service has no answer', () => {
 test('offers a one-click handoff on a task no roster agent can advance', async () => {
   render(
     <BoardView
-      board={board({ handoffRequired: true }) as never}
+      board={board({ handoffRequired: true, status: 'ready-for-release' }) as never}
       onOpenTask={vi.fn()}
       onMoveTask={vi.fn()}
       onAddTask={vi.fn()}
@@ -136,6 +136,21 @@ test('offers a one-click handoff on a task no roster agent can advance', async (
   const badge = await waitFor(() => screen.getByTestId('task-handoff-task-1'));
   badge.click();
   expect(onHandToHuman).toHaveBeenCalledWith('task-1');
+});
+
+test('keeps the handoff badge off earlier agent gates even if the board flags them', async () => {
+  render(
+    <BoardView
+      board={board({ handoffRequired: true, status: 'in-review' }) as never}
+      onOpenTask={vi.fn()}
+      onMoveTask={vi.fn()}
+      onAddTask={vi.fn()}
+      onHandToHuman={onHandToHuman}
+    />
+  );
+
+  await waitFor(() => expect(screen.getByText('Needs a person')).toBeInTheDocument());
+  expect(screen.queryByTestId('task-handoff-task-1')).not.toBeInTheDocument();
 });
 
 test('marks a task whose assignee is paused with the reason', async () => {

@@ -5,7 +5,7 @@ description: 编写 Dockerfile、Helm chart、CI/CD 流水线配置
 
 # Skill: Write IaC
 
-> 编写基础设施即代码（IaC）配置：Dockerfile、Helm charts、CI/CD 流水线。所有变更通过 PR 提交并经 dry-run 验证。
+> 编写基础设施即代码（IaC）配置：Dockerfile、Helm charts、CI/CD 流水线。所有变更通过 MR/PR 提交并经 dry-run 验证（MR/PR 在 `ready-for-release` 创建）。
 
 ## 触发时机
 
@@ -244,12 +244,12 @@ act -j test  # 使用 nektos/act 本地运行 GitHub Actions
 - Dockerfile 通过 `docker build` 验证（多阶段、非 root、最小基础镜像）
 - Helm chart 通过 `helm lint` 验证，`values.yaml` 可配置化
 - CI/CD 配置在 dry-run 模式下通过
-- 所有变更通过 PR 提交，不直接修改集群
+- 所有变更通过 MR/PR 提交，不直接修改集群（MR/PR 在 `ready-for-release` 创建）
 - 配置文件模板化（values.yaml / env vars），不硬编码环境特定值
 - 健康检查端点（liveness/readiness probe）已配置
 
 ## 完成后
 
 1. 运行验证命令（`docker build` / `helm lint` / `kubectl dry-run`）
-2. 使用 `submit-pr` skill 提交 PR
+2. 使用 `submit-pr` skill 提交并推送分支（不创建 MR/PR；MR/PR 在 `ready-for-release` 创建）
 3. 调用 `PUT /api/task/status/{taskId}` 将任务状态更新为 `in-review`

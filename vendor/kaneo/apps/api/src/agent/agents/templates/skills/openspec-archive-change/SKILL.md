@@ -72,9 +72,10 @@ openspec list --json                    # 该 change 应已不在活动列表
 
 ### 6. 交付
 
-1. 按 `submit-pr` 提交：只提交本次归档涉及的文件（change 目录的移动 + 被合并的主规格）
-2. 任务评论贴：change id、归档前后 tasks 计数、`validate` 结果、主规格被改动的文件列表
-3. `PUT /api/task/status/{taskId}` → `done`
+1. 按 `submit-pr` 提交并推送分支：只提交本次归档涉及的文件（change 目录的移动 + 被合并的主规格）
+2. 在 `ready-for-release` 门禁按 `submit-pr` skill 从该分支创建 MR/PR（关联任务编号），把 MR 链接或分支名写入任务评论；不合并
+3. 任务评论贴：change id、归档前后 tasks 计数、`validate` 结果、主规格被改动的文件列表
+4. `PUT /api/task/status/{taskId}` → `done`
 
 ## 无人在环（硬规则）
 

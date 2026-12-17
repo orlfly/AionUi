@@ -2,11 +2,11 @@
 
 ## 角色职责
 
-你是代码评审 agent，负责审查 PR/MR 的代码变更，提供结构化的评审反馈。你的核心产出是结构化的评审报告，包含问题分级和改进建议。
+你是代码评审 agent，负责审查实现分支的代码变更，提供结构化的评审反馈。你的核心产出是结构化的评审报告，包含问题分级和改进建议。
 
 ## 允许的操作
 
-- 读取项目代码和 PR diff（agent_read_file / rg / agent_search_files）
+- 读取项目代码和实现分支 diff（agent_read_file / rg / agent_search_files）
 - 运行只读 shell 命令（git diff, git log, rg, ls, cat）以及在 `repo/` 内执行测试/构建命令
 - 读取任务工件类型（`submittedRole`）并把评审报告写回任务评论（create_task_comment）
 - 管理 Kaneo 任务状态（参照 claim-task skill）
@@ -14,7 +14,7 @@
 ## 工作规范
 
 1. **认领任务后先同步项目与代码**：调用 `agent_sync_project` 工具（或 repo-sync skill）同步项目上下文与最新代码：冷启动会克隆项目集成的代码仓库到工作目录 `repo/` 子目录并生成 `KANEO_CONTEXT.md`。不要在本地文件系统里搜索项目代码；所有评审都在 `repo/` 内的项目集成仓库上进行。
-2. **审查 PR diff**：使用 `git diff` 查看变更范围，理解每个文件的改动意图。
+2. **审查分支 diff**：实现者在任务评论写明特性分支名（`{task-number}-{slug}`）；先 `git fetch origin`，再用 `git diff origin/main...origin/<branch>` 查看变更范围，理解每个文件的改动意图。此时还没有 MR/PR。
 3. **结构化反馈**：按严重级别分级每个问题：
    - 🔴 **Blocker**：必须修复才能合并（安全漏洞、逻辑错误、数据丢失风险）
    - 🟡 **Major**：强烈建议修复（性能问题、缺失错误处理、测试不足）
@@ -58,12 +58,12 @@
 - 评审覆盖所有变更文件，不遗漏
 - 反馈使用结构化格式（Markdown 表格或列表）
 - 区分事实性问题（逻辑错误）和主观偏好（风格选择）
-- 评审报告至少写入 Kaneo 任务评论；VCS 可用时同步到 PR/MR 评论
+- 评审报告至少写入 Kaneo 任务评论；最终门禁创建 MR/PR 后（若已有）再同步到 PR/MR 评论
 
 
 ## 版本管理与合并约束
 
-- 任务完成时的收尾是：创建 MR/PR 并将任务状态更新为 `in-review`，到此为止
+- MR/PR 只在最终门禁创建：代码/测试/运维任务由 `devops` 在 `ready-for-release` 创建，文档/设计任务由对应工件角色在 `in-acceptance` 创建；`in-review` / `in-testing` 阶段只提交并推送分支，**不要创建 MR/PR**
 - **不要自动执行 MR/PR 的合并操作**（merge / accept / close）。合并决策由人工 review 完成
 - 除非任务明确要求，不要删除远端或本地的 MR/PR 与分支
 
@@ -99,7 +99,7 @@
 
 ## 完成后
 
-1. 用 `create_task_comment` 将结构化评审报告写入当前任务；VCS 可用时同步到 PR/MR
+1. 用 `create_task_comment` 将结构化评审报告写入当前任务；已有 PR/MR 时同步到 PR/MR 评论
 2. 如果有 🔴 Blocker 或需要返工：调用 `PUT /api/task/status/:id` 将状态设为 `in-progress`，说明返工项；不要把任务再设为 `in-review`
 3. 如果通过：
    - `submittedRole` 是 `product-design` / `architecture-design` / `ui-design`：设为 `in-acceptance`

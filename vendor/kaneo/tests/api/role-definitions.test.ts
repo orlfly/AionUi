@@ -50,4 +50,39 @@ describe("Kaneo role template definitions", () => {
     expect(Object.keys(ui)).toContain("frontend-design");
     expect(Object.keys(ui)).not.toContain("run-tests");
   });
+
+  it("defers MR creation to the final delivery gate in every role", async () => {
+    const roles = await listRoleDefinitions();
+    const byName = new Map(roles.map((role) => [role.name, role.content]));
+    for (const role of roles) {
+      expect(role.content, role.name).not.toContain(
+        "创建 MR/PR 并将任务状态更新为 `in-review`",
+      );
+      expect(role.content, role.name).toContain("MR/PR 只在最终门禁创建");
+    }
+    expect(byName.get("devops")).toContain(
+      "通过前用 `submit-pr` skill 从实现分支创建 MR/PR",
+    );
+    for (const role of ["product-design", "architecture-design", "ui-design"]) {
+      expect(byName.get(role), role).toContain(
+        "通过后用 `submit-pr` skill 从该分支创建 MR/PR",
+      );
+    }
+    expect(byName.get("code-review")).toContain("此时还没有 MR/PR");
+  });
+
+  it("ships submit-pr for artifact roles and reviews the branch diff", async () => {
+    const coding = await readSkillContents("coding");
+    expect(coding["submit-pr"]).toContain(
+      "`in-review` / `in-testing` 阶段不创建 MR/PR",
+    );
+    expect(coding["submit-pr"]).toContain("`ready-for-release` 门禁创建");
+
+    const ui = await readSkillContents("ui-design");
+    expect(Object.keys(ui)).toContain("submit-pr");
+
+    const review = await readSkillContents("code-review");
+    expect(review["review-pr"]).toContain("查看分支 diff");
+    expect(review["review-pr"]).toContain("git fetch origin");
+  });
 });

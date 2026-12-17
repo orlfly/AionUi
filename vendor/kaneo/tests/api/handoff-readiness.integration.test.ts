@@ -1,7 +1,8 @@
 /**
- * Handoff readiness: the board read says which tasks no agent on the roster can
- * advance, and the transition that enters such a stage records the gap without
- * rejecting the move.
+ * Handoff readiness: only the final delivery gates (`ready-for-release` and
+ * `in-acceptance`) are handed to a person when no roster agent owns their role.
+ * `in-review` and `in-testing` stay with agents, and a transition into an
+ * uncovered final gate records the gap without rejecting the move.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -128,36 +129,57 @@ describe.skipIf(!enabled)('Kaneo handoff readiness', () => {
     return { cookie, team, project, agentIds, createTask, boardTask, records };
   }
 
-  it('flags a gate stage no roster agent owns', async () => {
+  it('flags only final gates no roster agent owns', async () => {
     const ctx = await setup(['coding', 'testing']);
     const review = await ctx.createTask({ status: 'in-review' });
     const testing = await ctx.createTask({ status: 'in-testing' });
+    const release = await ctx.createTask({ status: 'ready-for-release' });
+    const acceptance = await ctx.createTask({ status: 'in-acceptance' });
 
-    expect((await ctx.boardTask(review.id)).handoffRequired).toBe(true);
+    expect((await ctx.boardTask(review.id)).handoffRequired).toBe(false);
     expect((await ctx.boardTask(testing.id)).handoffRequired).toBe(false);
+    expect((await ctx.boardTask(release.id)).handoffRequired).toBe(true);
+    expect((await ctx.boardTask(acceptance.id)).handoffRequired).toBe(true);
   });
 
   it('never flags a single-agent project', async () => {
     const ctx = await setup(['coding']);
-    const review = await ctx.createTask({ status: 'in-review' });
-    expect((await ctx.boardTask(review.id)).handoffRequired).toBe(false);
+    const release = await ctx.createTask({ status: 'ready-for-release' });
+    expect((await ctx.boardTask(release.id)).handoffRequired).toBe(false);
   });
 
   it('does not flag a covered stage that is still held by the previous role', async () => {
-    const ctx = await setup(['coding', 'testing']);
-    // The task enters in-testing while the coding agent is still its assignee:
-    // the testing agent on the roster is about to claim it, so nobody needs a
-    // person here.
+    const ctx = await setup(['coding', 'devops']);
+    // The task enters ready-for-release while the coding agent is still its
+    // assignee: the devops agent on the roster is about to claim it, so nobody
+    // needs a person here.
     const task = await ctx.createTask({
-      status: 'in-testing',
-      requiredRole: 'testing',
+      status: 'ready-for-release',
+      requiredRole: 'devops',
       userId: ctx.agentIds.get('coding'),
     });
 
     expect((await ctx.boardTask(task.id)).handoffRequired).toBe(false);
   });
 
-  it('records the gap when a transition enters an uncovered stage', async () => {
+  it('records the gap when a transition enters an uncovered final gate', async () => {
+    const ctx = await setup(['coding', 'testing']);
+    const task = await ctx.createTask();
+
+    const moved = await request(`/api/task/status/${task.id}`, {
+      method: 'PUT',
+      body: { status: 'ready-for-release' },
+      cookie: ctx.cookie,
+    });
+    expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+
+    const rows = await ctx.records(task.id);
+    const gap = rows.find((row) => row.type === 'handoff_required');
+    expect(gap, 'no handoff_required record').toBeTruthy();
+    expect(gap?.eventData).toMatchObject({ status: 'ready-for-release', role: 'devops' });
+  });
+
+  it('does not record a gap when an earlier gate has no roster owner', async () => {
     const ctx = await setup(['coding', 'testing']);
     const task = await ctx.createTask();
 
@@ -169,8 +191,6 @@ describe.skipIf(!enabled)('Kaneo handoff readiness', () => {
     expect(moved.status, JSON.stringify(moved.body)).toBe(200);
 
     const rows = await ctx.records(task.id);
-    const gap = rows.find((row) => row.type === 'handoff_required');
-    expect(gap, 'no handoff_required record').toBeTruthy();
-    expect(gap?.eventData).toMatchObject({ status: 'in-review', role: 'code-review' });
+    expect(rows.find((row) => row.type === 'handoff_required')).toBeUndefined();
   });
 });

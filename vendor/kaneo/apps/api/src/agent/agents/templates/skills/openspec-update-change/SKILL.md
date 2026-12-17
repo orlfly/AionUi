@@ -55,7 +55,7 @@ openspec validate "<id>" --no-interactive
 
 ### 5. 交付
 
-1. 按 `submit-pr` 提交
+1. 按 `submit-pr` 提交并推送分支（不创建 MR/PR；MR/PR 在最终门禁创建）
 2. 任务评论贴：改哪个 artifact、为什么改、`openspec validate` 结果
 3. `PUT /api/task/status/{taskId}` → `in-review`（`requiredRole` 自动变 `code-review`）
 

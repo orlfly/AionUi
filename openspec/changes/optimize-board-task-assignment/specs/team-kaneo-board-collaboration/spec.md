@@ -26,23 +26,28 @@ When the board cannot be loaded or a mutation conflicts with newer server state,
 
 ## ADDED Requirements
 
-### Requirement: Gate roles are ready before work enters a gate
+### Requirement: Only the final delivery gates hand uncovered work to a person
 
-A board stage that only its owning role can advance SHALL be entered only when that role is present in the team roster. When a task would enter such a stage and no roster agent holds the role, the board SHALL record the gap and mark the task for explicit human handoff, and the team view SHALL show the task as needing a person. The gap is roster coverage alone: a stage that a roster agent covers MUST NOT be flagged merely because the task still carries the previous stage's assignee, since a task entering a gate is claimed by the covering agent rather than handed to a person.
+Only the final delivery gates (`ready-for-release` and `in-acceptance`) are candidates for human handoff. `in-review` and `in-testing` are agent gates: entering them MUST NOT record a gap or mark the task for human handoff, even when no roster agent holds the review or testing role. At a final gate, when no roster agent holds its owning role (`devops` for `ready-for-release`, or the submitted artifact role for `in-acceptance`), the board SHALL record the gap and mark the task for explicit human handoff, and the team view SHALL show the task as needing a person. The gap is roster coverage alone: a final gate that a roster agent covers MUST NOT be flagged merely because the task still carries the previous stage's assignee, since a task entering a gate is claimed by the covering agent rather than handed to a person.
 
-#### Scenario: No reviewer on the roster
+#### Scenario: No devops agent on the roster
 
-- **WHEN** a task moves to a review stage and no roster agent holds the review role
+- **WHEN** a task moves to `ready-for-release` and no roster agent holds the `devops` role
 - **THEN** the gap is recorded, the task is marked for human handoff, and the team board shows it as awaiting a person
 
-#### Scenario: Role present advances normally
+#### Scenario: No artifact role on the roster
 
-- **WHEN** a task moves to a stage whose role has a roster agent
-- **THEN** no handoff is recorded and the normal wake and claim path applies
+- **WHEN** an artifact task moves to `in-acceptance` and no roster agent holds its submitted artifact role
+- **THEN** the gap is recorded, the task is marked for human handoff, and the team board shows it as awaiting a person
 
-#### Scenario: Covered stage still carries the previous assignee
+#### Scenario: Earlier agent gates never hand off
 
-- **WHEN** a task enters a gate stage whose role a roster agent holds, and the task's assignee is still the agent of the previous stage
+- **WHEN** a task moves to `in-review` or `in-testing` and no roster agent holds `code-review` or `testing`
+- **THEN** no handoff is recorded and the team board shows no handoff action for the task
+
+#### Scenario: Covered final gate still carries the previous assignee
+
+- **WHEN** a task enters a final gate whose role a roster agent holds, and the task's assignee is still the agent of the previous stage
 - **THEN** no handoff is recorded, so the covering agent's normal claim and wake path stays the only signal
 
 ### Requirement: Assignment health is visible from the records

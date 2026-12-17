@@ -1,16 +1,16 @@
 ---
 for_roles: [code-review]
-description: 结构化 PR 评审，按 Blocker/Major/Minor/Info 分级提供反馈
+description: 结构化分支评审，按 Blocker/Major/Minor/Info 分级提供反馈
 ---
 
-# Skill: Review PR
+# Skill: Review Branch
 
-> 对 PR/MR 的代码变更进行结构化评审，按严重级别（Blocker / Major / Minor / Info）分级提供反馈，输出可操作的修改建议。
+> 对实现分支的代码变更进行结构化评审，按严重级别（Blocker / Major / Minor / Info）分级给出反馈，输出可操作的修改建议。
 
 ## 触发时机
 
 - 收到 code-review 角色的任务（任务状态为 `in-review`）
-- 团队请求评审 PR
+- 团队请求评审分支
 - 自动化 CI 标记需要人工评审
 
 ## 前置条件
@@ -21,18 +21,20 @@ description: 结构化 PR 评审，按 Blocker/Major/Minor/Info 分级提供反�
 
 ## 工作流程
 
-### 1. 查看 PR diff
+### 1. 查看分支 diff
+
+实现者在任务评论写明了特性分支名（`{task-number}-{slug}`）；此时通常还没有 MR/PR。
 
 ```bash
-# 克隆并查看 PR（如果还没有）
-gh pr checkout <pr-number>
-
-# 查看变更范围
-git diff main...HEAD --stat
+# 拉取实现者推送的分支
+git fetch origin
+git diff origin/main...origin/<branch> --stat
 
 # 查看完整 diff
-git diff main...HEAD
+git diff origin/main...origin/<branch>
 ```
+
+如果最终门禁已创建 MR/PR，也可以用 `gh pr checkout <pr-number>` 查看。
 
 ### 2. 结构化评审：按严重级别分类
 
@@ -162,7 +164,7 @@ logger.error({ err, userId }, "login failed");
 
 ### 6. 输出评审报告
 
-评审报告写入 Kaneo 任务评论（`create_task_comment`），VCS 可用时同步到 PR/MR 评论：
+评审报告写入 Kaneo 任务评论（`create_task_comment`）；已有 PR/MR 时再同步到 PR/MR 评论：
 
 ```markdown
 ## Code Review
@@ -208,12 +210,12 @@ logger.error({ err, userId }, "login failed");
 - 评审覆盖所有变更文件，不遗漏
 - 反馈使用结构化格式（Markdown 表格或列表）
 - 区分事实性问题（逻辑错误）和主观偏好（风格选择）
-- 评审报告在 PR 评论中提交（不是 email / Slack / 其他渠道）
+- 评审报告在 Kaneo 任务评论中提交（不是 email / Slack / 其他渠道）；已有 PR/MR 时可再同步一份
 
 ## 完成后
 
 1. 先在 `repo/` 内运行受影响的测试或构建；无法运行时在报告中写明原因和 CI 证据链接
-2. 用 `create_task_comment` 把评审报告写入任务；VCS 可用时同步到 PR/MR
+2. 用 `create_task_comment` 把评审报告写入任务；已有 PR/MR 时同步到 PR/MR 评论
 3. 通过 `claim-task` 认领任务时，code-review 领到的是 `in-review` 任务（评审锁），**不会**改动 `userId` / `claimedBy`；评审结束要通过变更任务状态来释放评审锁：
    - **评审通过且 `submittedRole` 是文档/设计角色**：调用 `PUT /api/task/status/{taskId}`，`{"status":"in-acceptance"}`，交给工件所有者验收
    - **评审通过且是代码/测试/运维任务**：调用 `PUT /api/task/status/{taskId}`，`{"status":"in-testing"}`，交给测试门禁

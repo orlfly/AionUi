@@ -93,7 +93,7 @@ openspec validate "<name>" --no-interactive
 
 ### 6. 交付
 
-1. 按 `submit-pr` 提交（PR 里必须包含 change 目录下的文件）
+1. 按 `submit-pr` 提交并推送分支（分支里必须包含 change 目录下的文件；MR/PR 在最终门禁创建）
 2. 任务评论贴：change 名、生成的 artifact 列表、`openspec validate` 结果、未解决的假设
 3. `PUT /api/task/status/{taskId}` → `in-review`（`requiredRole` 自动变 `code-review`）
 

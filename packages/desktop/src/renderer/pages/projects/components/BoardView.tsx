@@ -21,7 +21,7 @@ import {
 } from '@dnd-kit/core';
 import type { KaneoBoard, KaneoTask } from '@/common/types/kaneoProjects';
 import { formatShortDate, isDueSoon, isOverdue } from '../utils/dates';
-import { priorityColor, priorityTranslationKey, taskDisplayKey } from '../utils/tasks';
+import { isHumanHandoffStage, priorityColor, priorityTranslationKey, taskDisplayKey } from '../utils/tasks';
 import { usePersistentScroll } from '../hooks/usePersistentScroll';
 
 type BoardViewProps = {
@@ -307,7 +307,7 @@ const TaskCard: React.FC<{
             {formatShortDate(task.dueDate, locale)}
           </span>
         )}
-        {task.handoffRequired && (
+        {task.handoffRequired && isHumanHandoffStage(task.status) && (
           <Tooltip content={t('team.board.handoffBadge', { defaultValue: 'No roster agent can finish this stage' })}>
             <Tag
               size='small'

@@ -1,23 +1,22 @@
 ---
-for_roles: [coding, testing, devops]
-description: 创建分支、提交变更、推送并创建 PR
+for_roles: [coding, testing, devops, product-design, architecture-design, ui-design]
+description: 提交并推送实现分支（in-review 前不建 MR），在最终门禁创建 MR/PR
 ---
 
-# Skill: Submit PR
+# Skill: Submit Branch & MR
 
-> 创建特性分支、提交代码变更、推送并创建合并请求，将 PR 链接回 Kaneo 任务。
+> 创建特性分支、提交并推送变更；**MR/PR 只在最终门禁创建**：代码/测试/运维任务由 `devops` 在 `ready-for-release` 创建，文档/设计任务由对应工件角色在 `in-acceptance` 创建。
 
 ## 触发时机
 
-- 代码变更完成
-- 测试通过后
-- **任务收尾**：`submit-pr`（提交 + 推送 + 建 PR）是本轮任务的最后一步，只在整个任务的代码改动完成、测试通过、且你要变更任务状态之前/同时执行
+- 实现完成、准备转 `in-review`：只提交 + 推送分支，**不创建 MR/PR**
+- 到了最终门禁（`ready-for-release` / `in-acceptance`）：从已推送的分支创建 MR/PR 并回写任务
 
 ## 前置条件
 
 - repo-sync 完成（且推送前已把远端最新代码 `git pull --rebase` 同步到本地，避免与其它 agent 的提交冲突）
 - run-tests 通过
-- 工作树有未提交的变更
+- 工作树有未提交的变更（或最终门禁需要创建 MR/PR 时分支已推送）
 
 ## 工作流程
 
@@ -64,11 +63,29 @@ git pull --rebase origin main
 git push -u origin ${branch-name}
 ```
 
-### 4. 创建合并请求
+### 4. 提交到 in-review（不创建 MR/PR）
 
-通过项目连接的 VCS（GitHub/GitLab/Gitea）创建 MR。
+```bash
+curl -X PUT "${KANEO_API_URL}/api/task/status/${taskId}" \
+  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "in-review"
+  }'
+```
 
-MR 描述模板：
+用 `create_task_comment` 把分支名写入任务评论，供 `code-review` 拉取分支做 diff 评审；`in-review` / `in-testing` 阶段不创建 MR/PR。
+
+> 服务端会自动把任务的 `requiredRole` 设为 `code-review`，无需手动传值。
+
+### 5. 在最终门禁创建 MR/PR
+
+只有最终门禁才创建合并请求：
+
+- 代码/测试/运维类任务：`devops` 在 `ready-for-release` 门禁创建
+- 文档/设计类任务：对应工件角色（`product-design` / `architecture-design` / `ui-design`）在 `in-acceptance` 门禁创建
+
+确认分支已推送后，通过项目连接的 VCS（GitHub/GitLab/Gitea）创建 MR/PR。MR 描述模板：
 
 ```markdown
 ## 关联任务
@@ -87,32 +104,21 @@ Closes #{task-number}
 - [x] 无新增依赖（或已说明原因）
 ```
 
-### 5. 回写 Kaneo 任务
-
-```bash
-# 更新任务状态为 in-review（使用专用的状态更新端点，只传 status）
-curl -X PUT "${KANEO_API_URL}/api/task/status/${taskId}" \
-  -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "status": "in-review"
-  }'
-```
+用 `create_task_comment` 把 MR 链接（或分支名）写入任务评论，再按门禁流程更新状态。
 
 > 注：PR/MR 的外部链接由 VCS 集成（GitHub/GitLab/Gitea）自动创建，
 > 无需手动调用 external-link API。external-link 目前只有 GET 端点用于查询，
 > 没有手动创建端点。
->
-> 注：将状态设为 `in-review` 时，服务端会自动把任务的 `requiredRole` 设为
-> `code-review`，无需手动传值。
 
 ## 关键约束
 
 - 不要 force push 到 main/master
-- 不要直接 push 到 main 分支，必须通过 PR
+- 不要直接 push 到 main 分支，必须通过 MR/PR
 - commit message 必须包含任务编号（Closes #KIA-3）
-- PR 必须关联到 Kaneo 任务，通过 API 更新状态和创建 external link
-- 如果 VCS 集成不可用，仅做 git push 并在任务描述中注明分支名
+- **`in-review` / `in-testing` 阶段不创建 MR/PR**；MR/PR 只在最终门禁（`ready-for-release` / `in-acceptance`）创建
+- PR 必须关联到 Kaneo 任务，通过任务评论回写链接或分支名
+- 如果 VCS 集成不可用：仍完成 `git push` 并在任务评论注明分支名，到最终门禁说明 MR 未创建
 - 不要删除本地分支（CI 可能需要）
 - **只改动和提交当前任务关联的 Kaneo 项目集成代码库**，不要触碰其他代码库
-- **不要自动执行 MR/PR 的合并操作**。收尾是创建 MR 并把任务置为 `in-review`，合并由人工 review 完成
+- **不要自动执行 MR/PR 的合并操作**。合并由人工 review 完成
+- **不要创建包含代码变更的文档 PR**：文档/设计任务的分支只包含文档与原型静态文件

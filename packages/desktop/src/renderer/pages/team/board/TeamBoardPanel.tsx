@@ -31,7 +31,7 @@ import TaskDetailPanel from '@renderer/pages/projects/components/TaskDetailPanel
 import NewTaskDialog, { type NewTaskValues } from '@renderer/pages/projects/components/NewTaskDialog';
 import { DEFAULT_ASSIGNMENT_HEALTH_WINDOW } from '@renderer/pages/projects/hooks/useAssignmentHealth';
 import AssignmentHealthStrip from './AssignmentHealthStrip';
-import { moveTaskInBoard } from '@renderer/pages/projects/utils/tasks';
+import { isHumanHandoffStage, moveTaskInBoard } from '@renderer/pages/projects/utils/tasks';
 import { toKaneoDate } from '@renderer/pages/projects/utils/dates';
 import {
   EMPTY_TASK_FILTERS,
@@ -170,7 +170,11 @@ const TeamBoardPanel: React.FC<Props> = ({ team, slotWorkBySlot }) => {
     return displayBoard.columns
       .flatMap((column) => column.tasks)
       .filter(
-        (task) => Boolean(task.requiredRole) && task.requiredRole !== 'human' && !rosterRoles.has(task.requiredRole!)
+        (task) =>
+          isHumanHandoffStage(task.status) &&
+          Boolean(task.requiredRole) &&
+          task.requiredRole !== 'human' &&
+          !rosterRoles.has(task.requiredRole!)
       );
   }, [displayBoard, rosterRoles]);
   const missingRoles = useMemo(

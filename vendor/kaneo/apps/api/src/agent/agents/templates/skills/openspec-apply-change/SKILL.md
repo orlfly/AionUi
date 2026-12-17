@@ -68,7 +68,7 @@ openspec instructions apply --change "<id>" --json
 
 ### 5. 交付
 
-1. 按 `submit-pr` 提交：只提交你改的文件，不要 `git checkout` / `git reset` / `git stash` 别人的改动（7 个 slot 共用同一工作树）
+1. 按 `submit-pr` 提交并推送分支（不创建 MR/PR）：只提交你改的文件，不要 `git checkout` / `git reset` / `git stash` 别人的改动（7 个 slot 共用同一工作树）
 2. 任务评论贴：实现的 tasks 条数、剩余条数、测试结果
 3. `PUT /api/task/status/{taskId}` → `in-review`（`requiredRole` 自动变 `code-review`）
 

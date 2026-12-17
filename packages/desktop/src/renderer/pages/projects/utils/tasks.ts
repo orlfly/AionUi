@@ -26,6 +26,14 @@ export const priorityColor = (priority?: string | null): string => {
 export const priorityTranslationKey = (priority?: string | null): string =>
   `projects.priority.${(priority || 'no-priority').replace(/-/g, '_')}`;
 
+/**
+ * Final delivery gates where a task can be handed to a person when no roster
+ * agent owns its role: `ready-for-release` (devops) and `in-acceptance`
+ * (artifact owner). Earlier gates (`in-review`, `in-testing`) stay with agents.
+ */
+export const isHumanHandoffStage = (status?: string | null): boolean =>
+  status === 'ready-for-release' || status === 'in-acceptance';
+
 export const taskDisplayKey = (task: KaneoTask | undefined, projectSlug?: string | null): string => {
   if (!task) return '';
   if (task.number == null) return '';

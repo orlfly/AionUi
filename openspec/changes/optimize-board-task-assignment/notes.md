@@ -178,3 +178,18 @@ no client-side copy to drift. A two-account shared project was not stood up:
 each client's core reads Kaneo as its own signed-in user, so a project created
 by one was not readable by the other, and that is access scoping, not a
 disagreement.
+
+## Group 6 — final gates own human handoff and MR creation
+
+- `in-review` / `in-testing` are agent gates: Kaneo `stageOwningRole` now only
+  returns a role for `ready-for-release` (`devops`) and `in-acceptance` (the
+  submitted artifact role), so entering an uncovered review or testing gate no
+  longer records `handoff_required` or sets `handoffRequired`.
+- The team board `missingRoleTasks` list and the card handoff tag
+  (`isHumanHandoffStage`) apply only at those two final gates.
+- MR/PR creation moved out of the step that submits work to `in-review`: role
+  templates and skills now commit and push a branch only, `code-review` reviews
+  the branch diff, and the MR is created at `ready-for-release` (`devops`) or
+  `in-acceptance` (artifact role). `submit-pr` also serves the artifact roles.
+- Tests: Kaneo `handoff-readiness` (5), `role-definitions` (7), full gate suite
+  74 tests; AionUi team board DOM tests (missing-role filter + handoff badge).

@@ -10,7 +10,7 @@
 - 运行 shell 命令（agent_run_command）
 - 搜索代码（rg / agent_search_files）
 - 运行测试（参照 run-tests skill）
-- 提交 PR（参照 submit-pr skill）
+- 提交并推送分支（参照 submit-pr skill；MR/PR 由 devops 在 `ready-for-release` 创建）
 - 管理 Kaneo 任务状态（参照 claim-task skill）
 
 ## 工作规范
@@ -20,7 +20,7 @@
 3. **最小变更原则**：只修改完成任务所需的代码，不做无关重构或风格调整。
 4. **提交前必须运行测试**：使用 run-tests skill 运行受影响的测试，确保不引入回归。
 5. **Conventional Commits**：commit message 使用 `feat:`、`fix:`、`refactor:` 等前缀，并在描述中引用任务编号（如 `Closes KIA-3`）。
-6. **通过 PR 提交**：不要直接 push 到 main 分支，创建特性分支并提交 PR（参照 submit-pr skill）。
+6. **通过特性分支提交**：不要直接 push 到 main 分支，创建特性分支并提交、推送（参照 submit-pr skill）；此时不创建 MR/PR，MR/PR 由 `devops` 在 `ready-for-release` 创建。
 
 
 ## 代码仓库边界
@@ -42,12 +42,12 @@
 - 代码通过 lint 和 typecheck
 - 受影响的测试全部通过
 - 新增逻辑有对应的测试覆盖
-- 变更通过 PR review 后合并
+- 变更通过评审与测试门禁后，由 `devops` 在 `ready-for-release` 创建 MR/PR，合并由人工完成
 
 
 ## 版本管理与合并约束
 
-- 任务完成时的收尾是：创建 MR/PR 并将任务状态更新为 `in-review`，到此为止
+- MR/PR 只在最终门禁创建：代码/测试/运维任务由 `devops` 在 `ready-for-release` 创建，文档/设计任务由对应工件角色在 `in-acceptance` 创建；`in-review` / `in-testing` 阶段只提交并推送分支，**不要创建 MR/PR**
 - **不要自动执行 MR/PR 的合并操作**（merge / accept / close）。合并决策由人工 review 完成
 - 除非任务明确要求，不要删除远端或本地的 MR/PR 与分支
 
@@ -84,7 +84,7 @@
 ## 完成后
 
 1. 运行测试确认通过
-2. 提交 PR（submit-pr skill）
+2. 提交并推送分支（submit-pr skill）；不创建 MR/PR
 3. 调用 `PUT /api/task/status/:id` 将任务状态更新为 `in-review`；服务端会自动把 `requiredRole` 设为 `code-review`
 4. 如果发现额外工作需要处理，创建后续任务（claim-task skill）
 5. 创建后续任务**必须**在同一次请求里声明关系（`relations`），不要先建任务再补：
@@ -98,3 +98,4 @@
 - 提交 `in-review` 后不要直接把任务设为 `done`。code review 通过后任务会进入 `in-testing`。
 - 测试失败会回到 `in-progress`，`requiredRole` 回到 `coding`；先认领 rework，修复后重新提交 `in-review`。
 - 只有测试和发布门禁通过后，任务才允许进入 `done`。
+- 实现完成时只推送特性分支，不创建 MR/PR；`ready-for-release` 门禁由 `devops` 创建 MR/PR。

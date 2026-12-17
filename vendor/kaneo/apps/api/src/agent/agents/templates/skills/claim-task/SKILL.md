@@ -58,7 +58,7 @@ curl -X GET "${KANEO_API_URL}/api/task/${taskId}" \
 ### 2. 更新任务状态
 
 ```bash
-# 更新状态（如提交 PR 后设为 in-review）。使用专用的状态端点，只传 status
+# 更新状态（如推送分支后设为 in-review）。使用专用的状态端点，只传 status
 curl -X PUT "${KANEO_API_URL}/api/task/status/${taskId}" \
   -H "Authorization: Bearer ${KANEO_AGENT_TOKEN}" \
   -H "Content-Type: application/json" \
@@ -208,7 +208,7 @@ curl "${KANEO_API_URL}/api/task-relation/${taskId}"   -H "Authorization: Bearer 
 返回里看两个方向：
 
 - `blockedBy`：**必须先完成**的任务。非空说明你现在不能开工 —— 正常情况下调度器不会派给你，除非依赖是认领之后才加上的
-- `blocks`：**被你挡住**的任务。你完成它们才能开始，所以不要跳过收尾（提 PR + 转 `in-review`），也不要长期挂在 `in-progress`
+- `blocks`：**被你挡住**的任务。你完成它们才能开始，所以不要跳过收尾（推送分支 + 转 `in-review`），也不要长期挂在 `in-progress`
 
 **认领后才发现被阻塞**：不要硬做，也不要去接前置任务：
 
@@ -244,7 +244,7 @@ curl -X DELETE "${KANEO_API_URL}/api/task-relation/<relationId>" \
 - **禁止直接操作数据库变更任务状态**：所有任务状态变更（认领、流转、暂停、释放）必须且只能通过 Kaneo API（`claim-next` / `PUT /api/task/status/{taskId}` / `pause` / `release`）或对应 MCP 工具完成，这是唯一的合法路径。不要尝试连接 PostgreSQL / 查询或 UPDATE 任务表，即使拥有数据库连接串或在数据库可访问的宿主上运行。API 返回 409（状态冲突 / 评审锁被占）等错误时，**不要绕过或重试绕开**，直接 `POST /api/task/pause/{taskId}` 挂起任务并说明冲突原因，等待人工处理
 - **认领后先同步项目与仓库（必做）**：优先调用 `agent_sync_project` 工具（冷启动克隆 + 写入项目上下文，热启动仅增量对齐）；旧实例退回 `git pull --rebase`，见 `repo-sync` skill
 - **处理任务期间禁止提交并推送**：在任务**处理完成并变更任务状态之前**，不得 `git commit` + `git push` 到远端（本地临时提交可以，但推送只能在任务收尾一次性进行，见 `submit-pr` skill）；这样可以避免把半成品/与其它 agent 冲突的代码推上去
-- 变更任务状态完成本轮任务后，才执行 `submit-pr`（提交 + 推送 + 建 PR），再把状态流转到 `in-review` / `done`
+- 变更任务状态完成本轮任务后，才执行 `submit-pr`（提交 + 推送分支；MR/PR 只在最终门禁创建），再把状态流转到 `in-review` / `done`
 - API key 的 agent role 决定能认领哪些任务：
   - 非 `code-review` 角色：只认领 `to-do` 任务，且 `requiredRole` 为 null 或等于 agent 角色
   - `code-review` 角色：只认领 `in-review` 任务（忽略 `requiredRole` 与 `claim_by`/`userId`），领取时**不修改**原实现者的 `userId` / `claimedBy`，任务状态保持 `in-review`

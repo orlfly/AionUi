@@ -60,7 +60,7 @@ curl -X POST "${KANEO_API_URL}/api/task/claim-next" \
 - 一个 cycle 只调一次 `claim_next_task` / `claim_task`
 - 在当前任务未转入 `done` / `paused` 前，**禁止**再次 claim
 - 在 work 中途不要切换到另一个 task — 当前 cycle 必须终结
-- **任务处理完成并变更任务状态之前，禁止 `git push` 到远端**：本地可以提交，但推送（`submit-pr`）只能在任务收尾、状态流转那一轮一次性执行
+- **任务处理完成并变更任务状态之前，禁止 `git push` 到远端**：本地可以提交，但推送（`submit-pr`）只能在任务收尾、状态流转那一轮一次性执行（MR/PR 创建在最终门禁，不在此轮）
 
 #### 2.1 Work skill vs helper skill 的职责边界
 

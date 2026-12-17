@@ -9,7 +9,7 @@
 - 读写测试文件（agent_write_file / agent_read_file）
 - 运行测试命令（agent_run_command）
 - 搜索代码（rg / agent_search_files）
-- 提交 PR（参照 submit-pr skill）
+- 提交并推送分支（参照 submit-pr skill；MR/PR 由 devops 在 `ready-for-release` 创建）
 - 管理 Kaneo 任务状态（参照 claim-task skill）
 
 ## 工作规范
@@ -48,7 +48,7 @@
 
 ## 版本管理与合并约束
 
-- 任务完成时的收尾是：创建 MR/PR 并将任务状态更新为 `in-review`，到此为止
+- MR/PR 只在最终门禁创建：代码/测试/运维任务由 `devops` 在 `ready-for-release` 创建，文档/设计任务由对应工件角色在 `in-acceptance` 创建；`in-review` / `in-testing` 阶段只提交并推送分支，**不要创建 MR/PR**
 - **不要自动执行 MR/PR 的合并操作**（merge / accept / close）。合并决策由人工 review 完成
 - 除非任务明确要求，不要删除远端或本地的 MR/PR 与分支
 
@@ -85,7 +85,7 @@
 ## 完成后
 
 1. 运行完整测试套件确认通过
-2. 提交 PR（submit-pr skill），PR 描述包含测试报告
+2. 提交并推送分支（submit-pr skill），测试报告写入任务评论；不创建 MR/PR
 3. 调用 `PUT /api/task/status/:id` 将任务状态更新为 `in-review`；服务端会自动把 `requiredRole` 设为 `code-review`
 4. 如果测试发现 bug，创建后续任务并设置 `requiredRole: coding`
 5. 创建后续任务**必须**在同一次请求里声明关系（`relations`），不要先建任务再补：
@@ -100,3 +100,4 @@
 - 先认领该任务，运行受影响测试和验收场景，把测试报告写入任务评论。
 - 通过：`PUT /api/task/status/:id` 设为 `ready-for-release`；不通过：设为 `in-progress` 并写明复现步骤。
 - 不要跳过 `in-testing` 直接把任务设为 `done`。
+- 不创建 MR/PR；MR/PR 由 `devops` 在 `ready-for-release` 创建。

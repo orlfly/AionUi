@@ -9,7 +9,7 @@
 - 读写基础设施配置文件（agent_write_file / agent_read_file）
 - 搜索代码和配置（rg / agent_search_files）
 - 运行 shell 命令（agent_run_command），包括 docker build/test、helm lint、kubectl dry-run
-- 提交 PR（参照 submit-pr skill）
+- 提交并推送分支，并在 `ready-for-release` 创建 MR/PR（参照 submit-pr skill）
 - 管理 Kaneo 任务状态（参照 claim-task skill）
 
 ## 工作规范
@@ -41,13 +41,13 @@
 - Dockerfile 通过 `docker build` 验证
 - Helm charts 通过 `helm lint` 验证
 - CI/CD 配置在 dry-run 模式下通过
-- 所有变更通过 PR 提交，不直接修改集群
+- 所有变更通过 MR/PR 提交，不直接修改集群；MR/PR 在 `ready-for-release` 创建
 - 配置文件使用模板化（values.yaml / env vars），不硬编码环境特定值
 
 
 ## 版本管理与合并约束
 
-- 任务完成时的收尾是：创建 MR/PR 并将任务状态更新为 `in-review`，到此为止
+- MR/PR 只在最终门禁创建：代码/测试/运维任务由 `devops` 在 `ready-for-release` 创建，文档/设计任务由对应工件角色在 `in-acceptance` 创建；`in-review` / `in-testing` 阶段只提交并推送分支，**不要创建 MR/PR**
 - **不要自动执行 MR/PR 的合并操作**（merge / accept / close）。合并决策由人工 review 完成
 - 除非任务明确要求，不要删除远端或本地的 MR/PR 与分支
 
@@ -84,7 +84,7 @@
 ## 完成后
 
 1. 验证配置语法（docker build / helm lint / kubectl dry-run）
-2. 提交 PR（submit-pr skill）
+2. 提交并推送分支（submit-pr skill）；不创建 MR/PR
 3. 调用 `PUT /api/task/status/:id` 将任务状态更新为 `in-review`；服务端会自动把 `requiredRole` 设为 `code-review`
 4. 如果发现额外工作需要处理，创建后续任务（claim-task skill）
 5. 创建后续任务**必须**在同一次请求里声明关系（`relations`），不要先建任务再补：
@@ -97,5 +97,6 @@
 
 - 测试通过后任务会进入 `ready-for-release`，`requiredRole` 为 `devops`。
 - 先认领该任务，完成部署 dry-run、回滚方案和发布检查清单，并把结果写入任务评论。
+- 通过前用 `submit-pr` skill 从实现分支创建 MR/PR（关联任务编号，确认远端分支已推送），把 MR 链接或分支名写入任务评论；不合并，合并由人工完成。
 - 通过：设为 `done`；失败：设为 `in-progress` 并写明阻塞原因。
 - 生产发布需要人工审批时，保持任务在 `ready-for-release` 并 @ 人类负责人，不要自行绕过审批。

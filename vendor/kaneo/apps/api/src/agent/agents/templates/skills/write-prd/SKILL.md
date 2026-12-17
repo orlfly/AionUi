@@ -102,4 +102,4 @@ PRD 输出到 `repo/docs/requirements/<feature-name>.md`（项目集成仓库内
 1. 确认 PRD 文件已保存到 `repo/docs/requirements/<feature-name>.md`（项目集成仓库内）
 2. 如果需求拆分为多个开发任务，使用 `claim-task` skill 创建子任务并设置对应的 `requiredRole`（如 `coding`、`ui-design`）
 3. 调用 `PUT /api/task/status/{taskId}` 将任务状态更新为 `in-review`
-4. 提交仅包含文档变更的 PR（通过 `submit-pr` 已被禁止，但可在评论中说明文档位置）
+4. 不创建 PR/MR（MR/PR 在 `in-acceptance` 验收通过后创建）；在任务评论说明文档位置
